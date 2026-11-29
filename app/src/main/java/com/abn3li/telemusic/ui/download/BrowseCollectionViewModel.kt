@@ -34,6 +34,7 @@ data class BrowseCollectionUiState(
     val artist: ArtistPage? = null,
     // A playlist's place in the signed-in account (its own, or saved) - see PlaylistAccount.
     val account: com.abn3li.telemusic.data.browse.PlaylistAccount? = null,
+    val albumPlaylistId: String? = null,
     // How the songs are listed here; YouTube keeps its own order.
     val sort: PlaylistSort = PlaylistSort.PLAYLIST,
     val errorMessage: String? = null,
@@ -88,6 +89,7 @@ class BrowseCollectionViewModel(
                     header = content.header,
                     artist = content.artist,
                     account = content.account,
+                    albumPlaylistId = content.albumPlaylistId,
                     // Not "check your connection" - the request almost always succeeds fine
                     // (see DiscoveryRepository.browse's own diagnostic logging); an empty result
                     // here is far more often the page genuinely having nothing playable, or a

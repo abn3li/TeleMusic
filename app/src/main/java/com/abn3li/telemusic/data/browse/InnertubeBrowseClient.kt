@@ -86,6 +86,14 @@ class InnertubeBrowseClient(
         check(!response.has("error")) { "YouTube didn't change the library" }
     }
 
+    /** Subscribes the account to an artist's channel, or stops. */
+    internal fun setSubscribed(channelId: String, subscribed: Boolean) {
+        val headers = checkNotNull(auth()) { "Sign in to YouTube first" }
+        val response = post(if (subscribed) "subscription/subscribe" else "subscription/unsubscribe",
+            JSONObject().put("channelIds", org.json.JSONArray().put(channelId)), headers)
+        check(!response.has("error")) { "YouTube didn't change the subscription" }
+    }
+
     internal fun renamePlaylist(playlistId: String, title: String) = editPlaylist(playlistId, listOf(
         JSONObject().put("action", "ACTION_SET_PLAYLIST_NAME").put("playlistName", title)
     ))

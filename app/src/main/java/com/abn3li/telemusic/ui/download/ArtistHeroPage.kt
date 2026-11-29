@@ -1,5 +1,8 @@
 package com.abn3li.telemusic.ui.download
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.rounded.PersonRemove
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.runtime.CompositionLocalProvider
 import com.abn3li.telemusic.ui.library.PlayingBarsLayer
 import com.abn3li.telemusic.ui.library.LocalPlayingBarsLayer
@@ -120,10 +123,20 @@ internal fun ArtistHeroPage(
     onOpenCollection: (BrowseCollection) -> Unit,
     onPlay: (List<BrowseTrack>, Int, Boolean) -> Unit,
     onPlayNext: (BrowseTrack) -> Unit,
-    onDownload: (BrowseTrack) -> Unit
+    onDownload: (BrowseTrack) -> Unit,
+    libraryViewModel: com.abn3li.telemusic.ui.library.LibraryViewModel? = null,
+    libraryCallbacks: com.abn3li.telemusic.ui.library.LibraryCallbacks? = null
 ) {
     val context = LocalContext.current
     val songs = artist.topSongs
+    // The artist's songs kept in the app (Telegram, downloaded, from the phone), read only here.
+    val kept by androidx.compose.runtime.remember(artist.name) {
+        (context.applicationContext as com.abn3li.telemusic.TgMusicApp).musicRepository
+            .observeSongsByArtist(artist.name, com.abn3li.telemusic.repository.SortField.TITLE, true)
+    }.collectAsState(initial = emptyList())
+    val keptActions = if (libraryViewModel != null && libraryCallbacks != null)
+        com.abn3li.telemusic.ui.library.rememberLibrarySongActions(libraryViewModel, libraryCallbacks.onPlayNext,
+            libraryCallbacks.onOpenArtist, libraryCallbacks.onOpenAlbum) else null
     val allSongs = artist.allSongsBrowseId?.let { id ->
         { onOpenCollection(BrowseCollection(id, artist.allSongsParams, "${artist.name}: Songs", null, null, BrowseKind.PLAYLIST)) }
     }
@@ -141,7 +154,20 @@ internal fun ArtistHeroPage(
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
             context.startActivity(Intent.createChooser(send, artist.name))
         },
-        searchHint = "Search in ${artist.name}"
+        searchHint = "Search in ${artist.name}",
+        menu = { close ->
+            val channel = artist.channelId ?: browseId
+            val onAccount = com.abn3li.telemusic.ui.library.AccountLibrary.artists(context).collectAsState().value
+                .any { it.browseId == channel || it.title.equals(artist.name, true) }
+            val followed = onAccount || com.abn3li.telemusic.ui.library.LibraryFollows.artists(context).collectAsState().value
+                .any { it.name.equals(artist.name, true) }
+            com.abn3li.telemusic.ui.library.LibraryMenuItem(if (followed) "Unfollow" else "Follow",
+                if (followed) Icons.Rounded.PersonRemove else Icons.Rounded.PersonAdd) {
+                com.abn3li.telemusic.ui.library.LibraryFollows.setFollowed(context, artist.name, !followed, channel, artist.thumbnailUrl)
+                com.abn3li.telemusic.ui.library.AccountLibrary.sendArtist(context.applicationContext as com.abn3li.telemusic.TgMusicApp, artist.name, channel, !followed)
+                close()
+            }
+        }
     ) { searching, query ->
         if (searching) {
             val found = if (query.isBlank()) songs else songs.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
@@ -156,6 +182,29 @@ internal fun ArtistHeroPage(
             item("songs_header") { SectionHeader("Top Songs", allSongs) }
         }
         trackRows(songs.take(5), state, onPlay, onPlayNext, onDownload)
+        if (kept.isNotEmpty() && keptActions != null && libraryCallbacks != null) {
+            val keptIds = kept.map { it.telegramMessageId }
+            item("library_header") {
+                SectionHeader("In Your Library", { libraryCallbacks.onOpenArtistSongs(artist.name) })
+            }
+            kept.take(5).forEachIndexed { index, song ->
+                item("library_${song.telegramMessageId}") {
+                    androidx.compose.runtime.CompositionLocalProvider(com.abn3li.telemusic.ui.library.LocalSongSourceMark provides { s -> listOf(com.abn3li.telemusic.ui.library.songSourceMark(s)) }) {
+                        com.abn3li.telemusic.ui.library.LibrarySongRow(
+                        song = song, actions = keptActions,
+                        onClick = { libraryCallbacks.onPlay(keptIds, index) },
+                        subtitle = when {
+                            song.telegramFileId != 0 -> "Telegram"
+                            song.isLocalImport -> "On this phone"
+                            song.isExplicitDownload -> "Downloaded"
+                            else -> "In your library"
+                        },
+                        horizontalPadding = 18.dp
+                    )
+                    }
+                }
+            }
+        }
         artist.shelves.forEachIndexed { index, shelf ->
             item("shelf_title_$index") { SectionHeader(shelf.title, null) }
             item("shelf_$index") {

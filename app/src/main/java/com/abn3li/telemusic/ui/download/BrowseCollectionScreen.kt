@@ -1,5 +1,7 @@
 package com.abn3li.telemusic.ui.download
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.LaunchedEffect
 import com.abn3li.telemusic.ui.library.LibrarySortMenu
 import com.abn3li.telemusic.ui.library.LibrarySubmenu
 import com.abn3li.telemusic.ui.library.LibraryMenuItem
@@ -100,7 +102,10 @@ fun BrowseCollectionScreen(
     onOpenCollection: (BrowseCollection) -> Unit,
     // Plays [tracks] as the queue from [index] (shuffled when [shuffle]) - see NavGraph.
     onPlayTracks: (tracks: List<BrowseTrack>, index: Int, shuffle: Boolean) -> Unit,
-    onPlayNext: (BrowseTrack) -> Unit
+    onPlayNext: (BrowseTrack) -> Unit,
+    // For an artist page's In Your Library section: the artist's songs kept in the app.
+    libraryViewModel: com.abn3li.telemusic.ui.library.LibraryViewModel? = null,
+    libraryCallbacks: com.abn3li.telemusic.ui.library.LibraryCallbacks? = null
 ) {
     val app = LocalContext.current.applicationContext as TgMusicApp
     // viewModel(), not remember{}: cleared with this screen's back-stack entry, and kept across
@@ -121,7 +126,7 @@ fun BrowseCollectionScreen(
     state.downloadConflict?.let { conflict -> DownloadAnywayPrompt(conflict, viewModel::dismissDownloadConflict) }
 
     state.artist?.let { artist ->
-        ArtistHeroPage(artist, browseId, state, onBack, onOpenCollection, onPlayTracks, onPlayNext, onDownload)
+        ArtistHeroPage(artist, browseId, state, onBack, onOpenCollection, onPlayTracks, onPlayNext, onDownload, libraryViewModel, libraryCallbacks)
         return
     }
     // An artist (a channel id) still loading: the artist page's own frame, not the album one.
@@ -176,6 +181,21 @@ fun BrowseCollectionScreen(
 
     val pageTitle = header?.title ?: state.title
     var chooseImport by remember { mutableStateOf(false) }
+    // An album brought in as an album is one the user keeps: it shows in the Library.
+    val savedName = state.header?.title ?: state.title
+    LaunchedEffect(state.importedAsAlbum) {
+        if (state.importedAsAlbum) com.abn3li.telemusic.ui.library.LibraryFollows.setSaved(app, savedName, true,
+            artist = state.header?.artist, youtubeId = browseId, coverUrl = state.header?.thumbnailUrl)
+    }
+    // The album's songs kept in the app, for its In Your Library part.
+    val keptAlbum by remember(pageTitle) {
+        app.musicRepository.observeSongsByAlbum(pageTitle, com.abn3li.telemusic.repository.SortField.TITLE, true, true)
+    }.collectAsState(initial = emptyList())
+    val keptActions = if (libraryViewModel != null && libraryCallbacks != null)
+        com.abn3li.telemusic.ui.library.rememberLibrarySongActions(libraryViewModel, libraryCallbacks.onPlayNext,
+            libraryCallbacks.onOpenArtist, libraryCallbacks.onOpenAlbum) else null
+    val albumSaved = com.abn3li.telemusic.ui.library.AccountLibrary.albums(app).collectAsState().value.any { it.browseId == browseId || it.title.equals(pageTitle, true) } ||
+        com.abn3li.telemusic.ui.library.LibraryFollows.albums(app).collectAsState().value.any { it.title.equals(pageTitle, true) }
     val progress = state.importProgress
     val imported = state.importedPlaylistId != null || state.importedAsAlbum
     val canEdit = app.settingsStore.sync.collectAsState().value.playlistsEditable
@@ -226,8 +246,20 @@ fun BrowseCollectionScreen(
         },
         searchHint = "Search in $pageTitle",
         // Import is in the menu there.
-        searchBesidePlay = playlistPage,
-        menu = if (!playlistPage) null else { close ->
+        // Search beside Play on albums too: an album is added to the Library from its ••• menu,
+        // so the old Import button there is gone.
+        searchBesidePlay = playlistPage || isAlbum,
+        menu = if (!playlistPage) {
+            if (!isAlbum) null else { close ->
+                LibraryMenuItem(if (albumSaved) "Remove from Library" else "Add to Library",
+                    if (albumSaved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) {
+                    com.abn3li.telemusic.ui.library.LibraryFollows.setSaved(app, pageTitle, !albumSaved,
+                        artist = artistName, youtubeId = browseId, coverUrl = cover)
+                    com.abn3li.telemusic.ui.library.AccountLibrary.sendAlbum(app, pageTitle, artistName, browseId, state.albumPlaylistId, !albumSaved)
+                    close()
+                }
+            }
+        } else { close ->
             LibrarySortMenu(sort.label, gapBefore = false) {
                 PlaylistSort.entries.forEachIndexed { index, option ->
                     if (index > 0) LibraryMenuDivider()
@@ -308,6 +340,28 @@ fun BrowseCollectionScreen(
             }
         }
         trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload)
+        if (isAlbum && keptAlbum.isNotEmpty() && keptActions != null && libraryCallbacks != null) {
+            val keptIds = keptAlbum.map { it.telegramMessageId }
+            item("library_header") {
+                Text("In Your Library", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 8.dp))
+            }
+            keptAlbum.forEachIndexed { index, song ->
+                item("library_${song.telegramMessageId}") {
+                    androidx.compose.runtime.CompositionLocalProvider(com.abn3li.telemusic.ui.library.LocalSongSourceMark provides { s -> listOf(com.abn3li.telemusic.ui.library.songSourceMark(s)) }) {
+                        com.abn3li.telemusic.ui.library.LibrarySongRow(song = song, actions = keptActions,
+                        onClick = { libraryCallbacks.onPlay(keptIds, index) },
+                        subtitle = when {
+                            song.telegramFileId != 0 -> "Telegram"
+                            song.isLocalImport -> "On this phone"
+                            song.isExplicitDownload -> "Downloaded"
+                            else -> "In your library"
+                        },
+                        horizontalPadding = 18.dp)
+                    }
+                }
+            }
+        }
     }
     }
     renaming?.let { name ->

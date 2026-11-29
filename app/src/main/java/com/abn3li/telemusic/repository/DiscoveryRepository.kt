@@ -185,6 +185,42 @@ class DiscoveryRepository(
         }
     }
 
+    /** Every page of [browseId] in the account's library (saved albums, subscribed artists), or
+     * null when it couldn't be read. */
+    suspend fun accountLibrary(browseId: String, kind: BrowseKind): List<BrowseCollection>? = withContext(Dispatchers.IO) {
+        try {
+            val found = LinkedHashMap<String, BrowseCollection>()
+            val seenTokens = HashSet<String>()
+            var page = client.browse(browseId)
+            while (true) {
+                BrowseParser.parseBrowseContent(page).collections.filter { it.kind == kind }.forEach { found.putIfAbsent(it.browseId, it) }
+                val token = BrowseParser.findContinuationToken(page) ?: break
+                if (!seenTokens.add(token)) break
+                page = client.browseContinuation(token)
+            }
+            found.values.toList()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.w("DiscoveryRepo", "Account library $browseId could not be loaded", error)
+            null
+        }
+    }
+
+    /** Saves an album in the account's library, or takes it out, by its own playlist. */
+    suspend fun setAlbumSaved(albumPlaylistId: String, saved: Boolean): Boolean = withContext(Dispatchers.IO) {
+        runCatching { client.setPlaylistSaved(albumPlaylistId, saved) }.isSuccess
+    }
+
+    /** An album page's own playlist id, read from the page (for albums added before it was known). */
+    suspend fun albumPlaylistId(albumBrowseId: String): String? = withContext(Dispatchers.IO) {
+        runCatching { Regex("OLAK5uy_[A-Za-z0-9_-]+").find(client.browse(albumBrowseId).toString())?.value }.getOrNull()
+    }
+
+    suspend fun setArtistSubscribed(channelId: String, subscribed: Boolean): Boolean = withContext(Dispatchers.IO) {
+        runCatching { client.setSubscribed(channelId, subscribed) }.isSuccess
+    }
+
     /** The signed-in account's name and picture, or nulls when they couldn't be read. */
     suspend fun accountProfile(): Pair<String?, String?> = withContext(Dispatchers.IO) {
         runCatching { BrowseParser.parseAccountProfile(client.accountMenu()) }
@@ -414,6 +450,8 @@ class DiscoveryRepository(
             val ownSongs = if (browseId.startsWith("VL")) BrowseParser.playlistSongs(raw) else null
             var content = BrowseParser.parseBrowseContent(raw, includeSongCards = isCategory, songs = ownSongs ?: raw)
             if (browseId.startsWith("VL")) content = content.copy(account = BrowseParser.parsePlaylistAccount(raw))
+            if (browseId.startsWith("MPRE")) content = content.copy(
+                albumPlaylistId = Regex("OLAK5uy_[A-Za-z0-9_-]+").find(raw.toString())?.value)
             if (content.tracks.isEmpty() && content.collections.isEmpty()) {
                 // A real HTTP 200 with a page shape the parser doesn't recognize looks identical
                 // to a genuinely empty page from the outside - this cheap summary (booleans only,

@@ -55,7 +55,9 @@ data class BrowseContent(
     val header: CollectionHeader? = null,
     val artist: ArtistPage? = null,
     // A playlist's place in the signed-in account; null on other pages, or when signed out.
-    val account: PlaylistAccount? = null
+    val account: PlaylistAccount? = null,
+    // An album's own playlist (OLAK5uy_...), what YouTube saves when an album is added to the library.
+    val albumPlaylistId: String? = null
 )
 
 /** Whether a playlist is the account's own ([privacy] then says who can see it), and whether
