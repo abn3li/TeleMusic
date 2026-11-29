@@ -616,13 +616,16 @@ private fun QueueRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    song.artist,
-                    color = Color.White.copy(alpha = 0.5f),
-                    fontSize = 12.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.songSourceMark(song))
+                    Text(
+                        song.artist,
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             if (reorderEnabled) {
                 Box(

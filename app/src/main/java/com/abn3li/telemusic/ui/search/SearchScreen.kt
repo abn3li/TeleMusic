@@ -1,6 +1,7 @@
 package com.abn3li.telemusic.ui.search
 import com.abn3li.telemusic.ui.theme.appFontFamily
 import com.abn3li.telemusic.ui.library.PinnedAccountSize
+import com.abn3li.telemusic.ui.library.LibraryHeaderButton
 import com.abn3li.telemusic.ui.library.AccountBadge
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.ui.graphics.Brush
@@ -281,14 +282,11 @@ fun DiscoverScreen(onOpenCollection: (BrowseCollection) -> Unit, onOpenSettings:
     if (showImport) ImportPlaylistPrompt(discovery) { showImport = false }
     // No top bar, like Home: the large title sits at the same height on both tabs.
     val account by app.youtubeAccount.state.collectAsState()
-    LargeTitleList(title = "Discover", coverGlow = true, showTopBar = false, pinnedButton = { AccountBadge(account, null, PinnedAccountSize) },
-        onPinnedClick = onOpenSettings, pinnedDescription = "Settings") {
-        item("imported_header") { Header("Your Imported Playlists", action = if (feed.importedPlaylists.isEmpty()) null else {
-            {
-                Icon(Icons.Rounded.Add, "Import playlist", tint = AppAccent,
-                    modifier = Modifier.size(30.dp).clickable { showImport = true })
-            }
-        }) }
+    LargeTitleList(title = "Discover", showTopBar = false, pinnedButton = { AccountBadge(account, null, PinnedAccountSize) },
+        onPinnedClick = onOpenSettings, pinnedDescription = "Settings",
+        // Import sits in the title's row, as the Library's buttons do.
+        titleTrailing = { LibraryHeaderButton(Icons.Rounded.Add, "Import playlist") { showImport = true } }) {
+        item("imported_header") { Header("Your Imported Playlists") }
         if (feed.importedPlaylists.isEmpty()) item("imported_empty") {
             ImportInvite { showImport = true }
         } else item("imported") {
@@ -653,7 +651,10 @@ private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiSt
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)) {
             Text(result.title, color = if (current) AppAccent else ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(prefix + result.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.YouTubeMark)
+                Text(prefix + result.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         // Quiet, and a full 44 dp target: a row of accent-pink arrows made every result shout,
         // and the arrow itself was a 23 dp hit area.

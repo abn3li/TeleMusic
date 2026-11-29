@@ -166,7 +166,10 @@ class MusicService : MediaLibraryService() {
                 if (player.currentMediaItem?.localConfiguration?.uri?.scheme == "quality") {
                     android.util.Log.i("FlacTransfer", "FLAC playback error: ${error.errorCodeName}")
                 }
-                if (flacUpgrade?.fallback() != true) refreshExpiredStreamLink(error)
+                if (flacUpgrade?.fallback() != true) {
+                    refreshExpiredStreamLink(error)
+                    playYouTubeTwin(error)
+                }
             }
 
             // The end-of-song advance lives here, in the service, so the queue keeps playing
@@ -436,6 +439,42 @@ class MusicService : MediaLibraryService() {
             }
             // The user may have moved on to another song while the link was being fetched.
             if (player.currentMediaItem?.mediaId != item.mediaId) return@launch
+            player.setMediaItem(item.buildUpon().setUri(uri).build(), positionMs)
+            player.prepare()
+        }
+    }
+
+    private var twinJob: Job? = null
+    private var lastTwinSongId: Long? = null
+    private var lastTwinAtMs = 0L
+
+    /**
+     * A Telegram song that fails to play (not downloadable, Telegram signed out) carries on from
+     * the same place as its YouTube copy, when one is known (see SongTwins). Once per song a
+     * minute, so a copy that fails too stays a normal playback error. The queue still holds the
+     * Telegram song: nothing about it changes.
+     */
+    private fun playYouTubeTwin(error: PlaybackException) {
+        // An HTTP error is a YouTube stream already (see refreshExpiredStreamLink).
+        if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) return
+        val item = player.currentMediaItem ?: return
+        val songId = item.mediaId.toLongOrNull() ?: return
+        // Already on its YouTube copy.
+        if (item.localConfiguration?.uri?.scheme.let { it == "http" || it == "https" || it == YouTubeAudioCache.CACHED_SCHEME }) return
+        if (twinJob?.isActive == true) return
+        val now = SystemClock.elapsedRealtime()
+        if (songId == lastTwinSongId && now - lastTwinAtMs < LINK_REFRESH_COOLDOWN_MS) return
+        val positionMs = player.currentPosition
+        val repository = (application as TgMusicApp).musicRepository
+        twinJob = serviceScope.launch {
+            val song = withContext(Dispatchers.IO) { repository.getSongById(songId) } ?: return@launch
+            if (song.telegramFileId == 0 || song.youtubeVideoId != null) return@launch
+            val uri = withContext(Dispatchers.IO) { repository.resolveYouTubeTwin(song) } ?: return@launch
+            // The user may have moved on to another song meanwhile.
+            if (player.currentMediaItem?.mediaId != item.mediaId) return@launch
+            lastTwinSongId = songId
+            lastTwinAtMs = SystemClock.elapsedRealtime()
+            android.util.Log.i("MusicService", "Telegram copy failed (${error.errorCodeName}); playing its YouTube copy")
             player.setMediaItem(item.buildUpon().setUri(uri).build(), positionMs)
             player.prepare()
         }

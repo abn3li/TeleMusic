@@ -158,6 +158,17 @@ internal class LibrarySongActions(
             onGoToAlbum, onDownloadSongs, remove)
 }
 
+/** The small marks before a song's subtitle saying where it comes from. Every song row shows its
+ * own; a page can give more (Liked Songs adds the YouTube copy's beside a Telegram song's). */
+internal val LocalSongSourceMark = androidx.compose.runtime.staticCompositionLocalOf<((SongEntity) -> List<Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color>>)?> { null }
+
+/** A source mark on its own, for rows that aren't library song rows (YouTube results, the queue). */
+@Composable
+internal fun SourceMark(mark: Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color>) {
+    Icon(mark.first, contentDescription = null, tint = mark.second, modifier = Modifier.size(13.dp))
+    Spacer(Modifier.width(5.dp))
+}
+
 internal sealed interface SongRowLeading {
     data object Artwork : SongRowLeading
     data class TrackNumber(val number: Int) : SongRowLeading
@@ -249,7 +260,15 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 1.dp))
                 if (subtitle != null) {
-                    Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val marks = LocalSongSourceMark.current?.invoke(song) ?: listOf(songSourceMark(song))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        marks.forEachIndexed { i, (icon, tint) ->
+                            if (i > 0) Spacer(Modifier.width(3.dp))
+                            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+                        }
+                        if (marks.isNotEmpty()) Spacer(Modifier.width(5.dp))
+                        Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             when {

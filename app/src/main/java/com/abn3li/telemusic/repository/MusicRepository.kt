@@ -362,6 +362,7 @@ class MusicRepository(
     suspend fun setFavorite(song: SongEntity, isFavorite: Boolean) {
         if (isFavorite) saveIfStreamOnly(song.telegramMessageId)
         songDao.setFavorite(song.telegramMessageId, isFavorite)
+        com.abn3li.telemusic.ui.library.LibraryFollows.setLiked(appContext, song.telegramMessageId, isFavorite)
         // Signed in, a YouTube song's star is also its like in the account.
         withContext(Dispatchers.IO) {
             (appContext as com.abn3li.telemusic.TgMusicApp).youtubeLibrary.favoriteChanged(song, isFavorite)
@@ -769,9 +770,24 @@ class MusicRepository(
             current.isLocalImport -> PlaybackResolution.Unplayable("file may have been moved or deleted")
             current.youtubeVideoId != null -> resolveYouTubePlayback(current)
             // A Telegram song with no copy on the phone needs Telegram (not set up, or logged out).
-            !tdlibManager.isStarted -> PlaybackResolution.Unplayable("set up Telegram in Settings > Telegram to play it")
+            // Its YouTube copy plays instead, when one is known.
+            !tdlibManager.isStarted -> resolveYouTubeTwin(current)
+                ?.let { PlaybackResolution.Playable(it) }
+                ?: PlaybackResolution.Unplayable("set up Telegram in Settings > Telegram to play it")
             else -> PlaybackResolution.Playable(TdlibDataSource.uriFor(getFreshFileIdForSong(current)))
         }
+    }
+
+    /**
+     * A stream of the YouTube copy of a Telegram (or phone) song, when one is known (see
+     * SongTwins) - for when the Telegram copy can't play. Resolved as that video's own stream-only
+     * song, so nothing about the Telegram song's row is changed.
+     */
+    suspend fun resolveYouTubeTwin(song: SongEntity): Uri? {
+        val videoId = com.abn3li.telemusic.data.youtube.SongTwins.youtubeTwin(appContext, song) ?: return null
+        val stand = song.copy(telegramMessageId = com.abn3li.telemusic.data.download.ytDlpStableSongId(videoId),
+            telegramFileId = 0, youtubeVideoId = videoId, localFilePath = null, isExplicitDownload = false, isLocalImport = false)
+        return (resolveYouTubePlayback(stand) as? PlaybackResolution.Playable)?.uri
     }
 
     private suspend fun resolveYouTubePlayback(song: SongEntity): PlaybackResolution {
@@ -1816,6 +1832,10 @@ class MusicRepository(
     var pinnedPlaylists: List<String>
         get() = settingsStore.pinnedPlaylists
         set(value) { settingsStore.pinnedPlaylists = value }
+
+    var defaultPinsAdded: Boolean
+        get() = settingsStore.defaultPinsAdded
+        set(value) { settingsStore.defaultPinsAdded = value }
 
     var showSongIndex: Boolean
         get() = settingsStore.showSongIndex

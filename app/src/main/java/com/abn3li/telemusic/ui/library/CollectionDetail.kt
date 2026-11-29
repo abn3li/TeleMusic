@@ -1,5 +1,11 @@
 package com.abn3li.telemusic.ui.library
 
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.PersonRemove
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -209,6 +215,17 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
         },
         menu = { close ->
             val editing = LocalLibraryEditing.current
+            val context = LocalContext.current
+            val app = context.applicationContext as TgMusicApp
+            val onAccount = AccountLibrary.albums(context).collectAsState().value.any { it.title.equals(album, true) }
+            val saved = onAccount || LibraryFollows.albums(context).collectAsState().value.any { it.title.equals(album, true) }
+            LibraryMenuItem(if (saved) "Remove from Library" else "Add to Library", if (saved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) {
+                LibraryFollows.setSaved(context, album, !saved, artist = albumArtist,
+                    coverUrl = list.firstNotNullOfOrNull { it.displayArtwork })
+                AccountLibrary.sendAlbum(app, album, albumArtist, null, null, !saved)
+                close()
+            }
+            LibraryMenuDivider()
             LibraryMenuItem("Play Next", Icons.Outlined.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
             val custom = editing?.isCustom == true
             val current = when {
@@ -300,6 +317,16 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
         loaded = songs != null,
         searchHint = "Search in $artist",
         menu = { close ->
+            val context = LocalContext.current
+            val app = context.applicationContext as TgMusicApp
+            val onAccount = AccountLibrary.artists(context).collectAsState().value.any { it.title.equals(artist, true) }
+            val followed = onAccount || LibraryFollows.artists(context).collectAsState().value.any { it.name.equals(artist, true) }
+            LibraryMenuItem(if (followed) "Unfollow" else "Follow", if (followed) Icons.Rounded.PersonRemove else Icons.Rounded.PersonAdd) {
+                LibraryFollows.setFollowed(context, artist, !followed, photoUrl = list.firstNotNullOfOrNull { it.displayArtwork })
+                AccountLibrary.sendArtist(app, artist, LibraryFollows.artists(context).value.firstOrNull { it.name.equals(artist, true) }?.youtubeId, !followed)
+                close()
+            }
+            LibraryMenuDivider()
             LibraryMenuItem("Play Next", Icons.Rounded.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
         }
     ) { searching, query ->
@@ -563,23 +590,62 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
             SmartPlaylistKind.DOWNLOADED -> repository.observeHideDownloadedFromTracks()
         }
     }.collectAsState()
+    // Liked Songs, signed in: the YouTube account's likes too, in one list with the app's, newest
+    // like first. Read from YouTube each time the page opens; nothing waits on it.
+    val app = context.applicationContext as TgMusicApp
+    val signedIn = app.youtubeAccount.state.collectAsState().value.signedIn
+    // Saved on the phone, so they show with the page; refreshed from YouTube as it opens.
+    val youtubeTracks by YouTubeLikes.tracks(context).collectAsState()
+    LaunchedEffect(kind, signedIn) { if (kind == SmartPlaylistKind.LIKED && signedIn) YouTubeLikes.refresh(app) }
+    val youtubeLiked by produceState<List<SongEntity>>(emptyList(), kind, signedIn, youtubeTracks) {
+        if (kind != SmartPlaylistKind.LIKED || !signedIn) { value = emptyList(); return@produceState }
+        value = repository.queueIdsForStreams(youtubeTracks).mapNotNull { repository.getSongById(it) }
+    }
+    val likedResult = remember(songs, youtubeLiked) {
+        val local = songs ?: return@remember null
+        if (kind != SmartPlaylistKind.LIKED) return@remember MergedLikes(local, emptyMap())
+        mergeLikes(context, local, youtubeLiked)
+    }
+    val likedMerged = likedResult?.songs
+    // Songs that are both a Telegram (or phone) file and a YouTube song: one row, both marks.
+    val twins = likedResult?.twins.orEmpty()
+    // Liked Songs' Show choice: everything, Telegram (with songs from the phone's files), or
+    // YouTube. Kept on the phone; the order stays newest like first.
+    val showPrefs = remember { context.getSharedPreferences("liked_show", android.content.Context.MODE_PRIVATE) }
+    var likedShow by remember { mutableStateOf(showPrefs.getString("show", "ALL") ?: "ALL") }
+    // A song in both places counts under Telegram and under YouTube.
+    fun inTelegram(song: SongEntity) = song.telegramFileId != 0 || song.isLocalImport
+    fun inYouTube(song: SongEntity) = !inTelegram(song) || song.telegramMessageId in twins
+    val likedShown = remember(likedMerged, likedShow, twins) {
+        when {
+            kind != SmartPlaylistKind.LIKED || likedShow == "ALL" -> likedMerged
+            likedShow == "TELEGRAM" -> likedMerged?.filter(::inTelegram)
+            else -> likedMerged?.filter(::inYouTube)
+        }
+    }
     val cachedSongs = cached
-    val list = (if (cachedTab) cachedSongs?.songs else songs).orEmpty()
+    val list = (if (cachedTab) cachedSongs?.songs else likedShown).orEmpty()
     val pinnedKeys by viewModel.pinnedKeys.collectAsState()
     val pinned = smartPinKey(kind) in pinnedKeys
     var confirmClear by remember { mutableStateOf(false) }
     fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
     fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
 
+    val sourceMark: ((SongEntity) -> List<Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color>>)? =
+        if (kind != SmartPlaylistKind.LIKED) null else { song ->
+            if (song.telegramMessageId in twins) listOf(songSourceMark(song), YouTubeMark) else listOf(songSourceMark(song))
+        }
+    CompositionLocalProvider(LocalSongSourceMark provides sourceMark) {
     PlaylistLikePage(
         title = if (kind == SmartPlaylistKind.DOWNLOADED) "Downloads" else kind.label,
         collectionKey = if (cachedTab) "smart:CACHED" else "smart:${kind.name}",
-        songs = if (cachedTab) cachedSongs?.songs else songs,
+        songs = if (cachedTab) cachedSongs?.songs else likedShown,
         placeholder = kind.icon(),
+        fixedOrder = kind == SmartPlaylistKind.LIKED,
         viewModel = viewModel,
         callbacks = callbacks,
         // Cached: the song played last first, like the cache keeps them.
-        titleOrderByDefault = !cachedTab,
+        titleOrderByDefault = !cachedTab && kind != SmartPlaylistKind.LIKED,
         recentLabel = if (cachedTab) "Recently Played" else "Recently Added",
         detailLine = if (cachedTab) cachedSongs?.let { songCountLine(it.songs) + if (it.bytes > 0) " · " + size(it.bytes) else "" } else null,
         heroFooter = if (kind == SmartPlaylistKind.DOWNLOADED) { { DownloadsTabs(cached = showCached, onSelect = { showCached = it }) } } else null,
@@ -603,6 +669,22 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
         menu = { close ->
             LibraryMenuItem("Play Next", Icons.Outlined.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
             if (cachedTab) return@PlaylistLikePage
+            if (kind == SmartPlaylistKind.LIKED) {
+                val all = likedMerged.orEmpty()
+                val labels = listOf("ALL" to "All", "TELEGRAM" to "Telegram", "YOUTUBE" to "YouTube")
+                LibraryMenuGroupGap()
+                LibrarySubmenu("Show", labels.first { it.first == likedShow }.second, gapBefore = false) {
+                    // Counted only while this page of the menu is open.
+                    val counts = remember(all, twins) { mapOf("TELEGRAM" to all.count(::inTelegram), "YOUTUBE" to all.count(::inYouTube)) }
+                    labels.forEachIndexed { i, (key, label) ->
+                        if (i == 1) LibraryMenuGroupGap() else if (i > 1) LibraryMenuDivider()
+                        LibraryMenuItem(label, null, checked = likedShow == key,
+                            detail = "${if (key == "ALL") all.size else counts[key] ?: 0}") {
+                            likedShow = key; showPrefs.edit().putString("show", key).apply(); close()
+                        }
+                    }
+                }
+            }
             LibraryMenuGroupGap()
             PinMenuItem(pinned) { viewModel.togglePin(smartPinKey(kind)); close() }
             LibraryMenuDivider()
@@ -625,6 +707,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
             LibraryMenuItem("Clear Cached Songs", Icons.Outlined.Delete, destructive = true) { confirmClear = true; close() }
         } else null
     )
+    }
 
     if (confirmClear) {
         val shown = cachedSongs
@@ -696,6 +779,7 @@ private fun PlaylistLikePage(
     heroFooter: (@Composable ColumnScope.() -> Unit)? = null,
     // The second sort's name: what the songs' own order is when not by title.
     recentLabel: String = "Recently Added",
+    fixedOrder: Boolean = false,
     // Rows above the songs.
     listHeader: (LazyListScope.() -> Unit)? = null,
     emptyText: String = "No songs here yet",
@@ -709,6 +793,8 @@ private fun PlaylistLikePage(
     val source = songs.orEmpty()
     val heroCovers = covers ?: remember(source) { autoPlaylistCovers(source) }
     var byTitle by rememberSaveable(collectionKey) { mutableStateOf(titleOrderByDefault) }
+    // A list with one set order (Liked Songs: newest like first) offers no sort choices.
+    if (fixedOrder) { byTitle = titleOrderByDefault }
     // Flips the chosen order. Title starts A to Z; the other order starts newest first.
     var reversed by rememberSaveable(collectionKey) { mutableStateOf(false) }
     val list = remember(source, byTitle, reversed) {
@@ -744,7 +830,7 @@ private fun PlaylistLikePage(
             menu(close)
             val editing = LocalLibraryEditing.current
             val custom = editing?.isCustom == true
-            LibrarySortMenu(if (custom) "Custom" else if (byTitle) "Title" else recentLabel) {
+            if (!fixedOrder) LibrarySortMenu(if (custom) "Custom" else if (byTitle) "Title" else recentLabel) {
                 LibraryMenuItem("Title", Icons.Rounded.SortByAlpha,
                     checked = byTitle && !custom) { editing?.resetOrder(); byTitle = true; reversed = false; close() }
                 LibraryMenuDivider()
@@ -776,6 +862,52 @@ private fun PlaylistLikePage(
             }
         }
     }
+}
+
+/** Liked Songs' list, and which of its songs also have a YouTube copy (song id to video id). */
+private class MergedLikes(val songs: List<SongEntity>, val twins: Map<Long, String>)
+
+/**
+ * One Liked Songs list from the app's likes and the YouTube account's: newest like first. Likes
+ * made in the app since their time was kept come first, newest first; then YouTube's list in its
+ * own order (newest first), using the app's copy of a song when it has one; then the app's older
+ * likes that aren't on YouTube.
+ *
+ * A song in both places shows once, as the app's copy (a Telegram or phone file plays without
+ * internet and falls back to YouTube): the same video, or a Telegram song whose YouTube copy is
+ * known (see SongTwins).
+ */
+private fun mergeLikes(context: android.content.Context, local: List<SongEntity>, youtube: List<SongEntity>): MergedLikes {
+    val twins = HashMap<Long, String>()
+    fun key(song: SongEntity): String {
+        song.youtubeVideoId?.let { return "v:$it" }
+        val twin = com.abn3li.telemusic.data.youtube.SongTwins.youtubeTwin(context, song)
+        if (twin != null) { twins[song.telegramMessageId] = twin; return "v:$twin" }
+        return com.abn3li.telemusic.data.youtube.SongTwins.key(song).takeIf { it.isNotEmpty() }?.let { "n:$it" } ?: "id:${song.telegramMessageId}"
+    }
+    val localKeys = local.associateWith(::key)
+    val timed = local.mapNotNull { s -> LibraryFollows.likeTime(context, s.telegramMessageId)?.let { s to it } }
+        .sortedByDescending { it.second }.map { it.first }
+    // Several app copies of one song: the first liked one stands for it.
+    val localByKey = HashMap<String, SongEntity>().apply { local.forEach { putIfAbsent(localKeys.getValue(it), it) } }
+    val seen = HashSet<String>()
+    val out = ArrayList<SongEntity>(local.size + youtube.size)
+    timed.forEach { if (seen.add(localKeys.getValue(it))) out += it }
+    youtube.forEach { yt -> val k = key(yt); if (seen.add(k)) out += localByKey[k] ?: yt }
+    local.forEach { if (seen.add(localKeys.getValue(it))) out += it }
+    // Only songs actually shown keep a twin.
+    val shown = out.mapTo(HashSet()) { it.telegramMessageId }
+    return MergedLikes(out, twins.filterKeys { it in shown })
+}
+
+/** The YouTube mark, beside a Telegram or phone song's own when it has a YouTube copy too. */
+internal val YouTubeMark = Icons.Rounded.PlayCircle to androidx.compose.ui.graphics.Color(0xFFFF3B5C)
+
+/** Where a song comes from, as a small coloured mark: Telegram, the phone, or YouTube. */
+internal fun songSourceMark(song: SongEntity): Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color> = when {
+    song.telegramFileId != 0 -> Icons.AutoMirrored.Rounded.Send to androidx.compose.ui.graphics.Color(0xFF2AA3DF)
+    song.isLocalImport -> Icons.Rounded.PhoneAndroid to androidx.compose.ui.graphics.Color(0xFF8E8E93)
+    else -> Icons.Rounded.PlayCircle to androidx.compose.ui.graphics.Color(0xFFFF3B5C)
 }
 
 private fun songCountLine(songs: List<SongEntity>): String {
