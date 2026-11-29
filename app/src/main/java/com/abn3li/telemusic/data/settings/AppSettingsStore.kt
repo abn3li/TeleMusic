@@ -16,7 +16,7 @@ enum class NewPlaylistPlace { ASK, YOUTUBE, PHONE }
 /** Who can see a playlist made on YouTube; the names are YouTube's own. */
 enum class PlaylistPrivacy { PRIVATE, UNLISTED, PUBLIC }
 
-/** What's shared with the signed-in YouTube account. Telegram songs are off until asked for. */
+/** What's shared with the signed-in YouTube account. Everything is on at first. */
 data class SyncSettings(
     val likes: Boolean = true,
     val unlikes: Boolean = true,
@@ -24,9 +24,11 @@ data class SyncSettings(
     val editPlaylists: Boolean = true,
     val newPlaylists: NewPlaylistPlace = NewPlaylistPlace.ASK,
     val privacy: PlaylistPrivacy = PlaylistPrivacy.PRIVATE,
-    val telegramLikes: Boolean = false,
-    val telegramPlaylists: Boolean = false,
-    val askFirst: Boolean = true
+    val telegramLikes: Boolean = true,
+    val telegramPlaylists: Boolean = true,
+    val askFirst: Boolean = true,
+    // Add to Library and Follow also save the album and subscribe to the artist on YouTube.
+    val albumsArtists: Boolean = true
 ) {
     /** Playlists that aren't shown can't be changed either. */
     val playlistsEditable: Boolean get() = showPlaylists && editPlaylists
@@ -242,6 +244,11 @@ class AppSettingsStore(context: Context) {
         get() = prefs.getString(KEY_PINNED_PLAYLISTS, "").orEmpty().split(',').filter { it.isNotBlank() }
         set(value) = prefs.edit().putString(KEY_PINNED_PLAYLISTS, value.joinToString(",")).apply()
 
+    /** Set once the Library's default pins (Songs, Liked, Telegram, Downloads) have been added. */
+    var defaultPinsAdded: Boolean
+        get() = prefs.getBoolean("default_pins_added", false)
+        set(value) = prefs.edit().putBoolean("default_pins_added", value).apply()
+
     /** Songs page's A–Z index strip, toggled from its ••• menu. Off by default. */
     var showSongIndex: Boolean
         get() = prefs.getBoolean(KEY_SHOW_SONG_INDEX, false)
@@ -352,30 +359,32 @@ class AppSettingsStore(context: Context) {
 
     private val _sync = MutableStateFlow(SyncSettings().let { base ->
         SyncSettings(
-            likes = prefs.getBoolean("sync_likes", base.likes),
-            unlikes = prefs.getBoolean("sync_unlikes", base.unlikes),
-            showPlaylists = prefs.getBoolean("sync_show_playlists", base.showPlaylists),
-            editPlaylists = prefs.getBoolean("sync_edit_playlists", base.editPlaylists),
+            likes = prefs.getBoolean("sync2_likes", base.likes),
+            unlikes = prefs.getBoolean("sync2_unlikes", base.unlikes),
+            showPlaylists = prefs.getBoolean("sync2_show_playlists", base.showPlaylists),
+            editPlaylists = prefs.getBoolean("sync2_edit_playlists", base.editPlaylists),
             newPlaylists = runCatching { NewPlaylistPlace.valueOf(prefs.getString("sync_new_playlists", null).orEmpty()) }.getOrDefault(base.newPlaylists),
             privacy = runCatching { PlaylistPrivacy.valueOf(prefs.getString("sync_playlist_privacy", null).orEmpty()) }.getOrDefault(base.privacy),
-            telegramLikes = prefs.getBoolean("sync_telegram_likes", base.telegramLikes),
-            telegramPlaylists = prefs.getBoolean("sync_telegram_playlists", base.telegramPlaylists),
-            askFirst = prefs.getBoolean("sync_ask_first", base.askFirst)
+            telegramLikes = prefs.getBoolean("sync2_telegram_likes", base.telegramLikes),
+            telegramPlaylists = prefs.getBoolean("sync2_telegram_playlists", base.telegramPlaylists),
+            askFirst = prefs.getBoolean("sync2_ask_first", base.askFirst),
+            albumsArtists = prefs.getBoolean("sync2_albums_artists", base.albumsArtists)
         )
     })
     val sync: StateFlow<SyncSettings> = _sync
 
     fun updateSync(transform: (SyncSettings) -> SyncSettings) {
         val updated = transform(_sync.value)
-        prefs.edit().putBoolean("sync_likes", updated.likes)
-            .putBoolean("sync_unlikes", updated.unlikes)
-            .putBoolean("sync_show_playlists", updated.showPlaylists)
-            .putBoolean("sync_edit_playlists", updated.editPlaylists)
+        prefs.edit().putBoolean("sync2_likes", updated.likes)
+            .putBoolean("sync2_unlikes", updated.unlikes)
+            .putBoolean("sync2_show_playlists", updated.showPlaylists)
+            .putBoolean("sync2_edit_playlists", updated.editPlaylists)
             .putString("sync_new_playlists", updated.newPlaylists.name)
             .putString("sync_playlist_privacy", updated.privacy.name)
-            .putBoolean("sync_telegram_likes", updated.telegramLikes)
-            .putBoolean("sync_telegram_playlists", updated.telegramPlaylists)
-            .putBoolean("sync_ask_first", updated.askFirst).apply()
+            .putBoolean("sync2_telegram_likes", updated.telegramLikes)
+            .putBoolean("sync2_telegram_playlists", updated.telegramPlaylists)
+            .putBoolean("sync2_ask_first", updated.askFirst)
+            .putBoolean("sync2_albums_artists", updated.albumsArtists).apply()
         _sync.value = updated
     }
 

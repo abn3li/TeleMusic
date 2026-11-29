@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.settings
 
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -92,6 +93,7 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
                             !account.signedIn -> "To sync your likes and playlists"
                             waiting == 1 -> "1 like waiting"
                             waiting > 1 -> "$waiting likes waiting"
+                            sync.likes && sync.albumsArtists -> "Likes, albums and artists are up to date"
                             sync.likes -> "Likes are up to date"
                             else -> "Connected to YouTube"
                         },
@@ -102,9 +104,9 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
         }
         if (!account.signedIn) return@LargeTitleList
         syncCard("likes", Icons.Rounded.Star, Color(0xFFFF375F), "Likes", listOf(
-            "Songs you add to Favorites are saved on this phone and in your YouTube account.",
-            "Offline likes are added when you're back online.",
-            "When off, likes stay in the app only."
+            "Liked Songs shows your likes from the app and from YouTube in one list.",
+            "A song in both plays from Telegram, and from YouTube if Telegram can't.",
+            "Offline likes are sent when you're back online."
         )) {
             SyncSwitch("Also Like on YouTube", sync.likes) { on ->
                 change { it.copy(likes = on) }
@@ -113,6 +115,12 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
             AnimatedVisibility(sync.likes) {
                 SyncSwitch("Also Unlike on YouTube", sync.unlikes) { on -> change { it.copy(unlikes = on) } }
             }
+        }
+        syncCard("albums_artists", Icons.Rounded.Album, Color(0xFFFF9F0A), "Albums and Artists", listOf(
+            "Albums you add and artists you follow are saved in your YouTube account too.",
+            "The ones already in your account show in the Library."
+        )) {
+            SyncSwitch("Also Save on YouTube", sync.albumsArtists) { on -> change { it.copy(albumsArtists = on) } }
         }
         syncCard("playlists", Icons.AutoMirrored.Rounded.QueueMusic, Color(0xFFAF52DE), "Playlists", listOf(
             "Create and edit playlists for YouTube songs.",
@@ -133,7 +141,7 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
         }
         syncCard("telegram", Icons.AutoMirrored.Rounded.Send, Color(0xFF0A84FF), "Sync Telegram Songs with YouTube", listOf(
             "The app looks for the same song on YouTube.",
-            "If it isn't found, the song stays on this phone."
+            "When the Telegram copy can't play, the YouTube one plays instead."
         )) {
             SyncSwitch("Also Like on YouTube", sync.telegramLikes) { on ->
                 change { it.copy(telegramLikes = on) }
@@ -160,6 +168,7 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
         }
         item("end") { Spacer(Modifier.height(12.dp)) }
     }
+
 
     oldLikes?.let { ids ->
         if (ids.isEmpty()) AppAlert(
