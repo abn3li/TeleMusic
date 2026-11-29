@@ -419,9 +419,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                     LibraryHomeScreen(
                         viewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
-                        onOpenPlaylists = { navController.navigate(Routes.LIBRARY_PLAYLISTS) },
-                        onOpenArtists = { navController.navigate(Routes.LIBRARY_ARTISTS) },
-                        onOpenAlbums = { navController.navigate(Routes.LIBRARY_ALBUMS) },
+                        onOpenSearch = { navController.navigate(Routes.LIBRARY_SEARCH) },
                         onOpenSongs = { navController.navigate(Routes.LIBRARY_SONGS) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                         onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
@@ -429,8 +427,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         onOpenDownloads = { navController.navigate(Routes.smartPlaylist(SmartPlaylistKind.DOWNLOADED)) },
                         onOpenLocalMusic = { navController.navigate(Routes.LIBRARY_LOCAL_MUSIC) },
                         onOpenRecentlyAdded = { navController.navigate(Routes.LIBRARY_RECENTLY_ADDED) },
-                        onOpenYouTubePlaylist = { browseId, title, params -> navController.navigate(Routes.youtubeBrowse(browseId, title, params)) },
-                        onOpenYouTubePlaylists = { navController.navigate(Routes.LIBRARY_YOUTUBE_PLAYLISTS) }
+                        onOpenYouTubePlaylist = { browseId, title, params -> navController.navigate(Routes.youtubeBrowse(browseId, title, params)) }
                     )
                 }
                 composable(Routes.LIBRARY_YOUTUBE_PLAYLISTS) {
@@ -494,7 +491,9 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         onPlayNext = { track ->
                             playerViewModel.playNext(app.musicRepository.queueIdsForStreams(listOf(track)).first())
                             Toast.makeText(app, "Playing next", Toast.LENGTH_SHORT).show()
-                        }
+                        },
+                        libraryViewModel = libraryViewModel,
+                        libraryCallbacks = libraryCallbacks
                     )
                 }
                 composable(Routes.YOUTUBE_SIGN_IN) {

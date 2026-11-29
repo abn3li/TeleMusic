@@ -252,7 +252,13 @@ private fun LargeTitleListBody(
         ) {
             item("large_title") {
                 if (LocalLibraryEditing.current?.active != true) {
-                    LargeTitle(title, if (pinnedButton != null) { { Spacer(Modifier.size(PinnedButtonSize)) } } else titleTrailing, { titleAlpha })
+                    // With a pinned button, the title's own buttons sit just before its place.
+                    LargeTitle(title, if (pinnedButton != null) { {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (titleTrailing != null) { titleTrailing(); Spacer(Modifier.width(10.dp)) }
+                            Spacer(Modifier.size(PinnedButtonSize))
+                        }
+                    } } else titleTrailing, { titleAlpha })
                 }
             }
             if (stickyContent != null) item("sticky_space") { Spacer(Modifier.height(stickyHeight)) }
@@ -268,7 +274,9 @@ private fun LargeTitleListBody(
                     .height(stickyHeight)
                     .then(
                         if (showSmallTitle) Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
-                        else Modifier.background(paper)
+                        // At rest nothing scrolls under it yet: see-through, so a page's colour
+                        // glow runs on behind it instead of stopping at a black band.
+                        else if (coverGlow) Modifier else Modifier.background(paper)
                     )
             ) { stickyContent() }
         }
@@ -287,13 +295,20 @@ private fun LargeTitleListBody(
             coverGlow = coverGlow,
             modifier = Modifier.onSizeChanged { barHeightPx = it.height }
         )
-        if (pinnedButton != null && LocalLibraryEditing.current?.active != true) {
+        // With no title bar, the status bar strip above a stuck sticky row is glass too, so the
+        // list doesn't show through behind the clock.
+        if (!showTopBar && stickyContent != null && showSmallTitle) {
+            Box(Modifier.fillMaxWidth().height(statusBar).frostedSurface(backdrop, shape = RectangleShape, drawBorder = false))
+        }
+        // Over a sticky row it leaves with the large title, instead of sitting on the row.
+        if (pinnedButton != null && LocalLibraryEditing.current?.active != true && (stickyContent == null || titleAlpha > 0f)) {
             // Centred on the large title's line at rest (8dp above it, 40sp line).
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = statusBar + 6.dp, end = 14.dp)
                     .size(PinnedButtonSize)
+                    .graphicsLayer { alpha = if (stickyContent == null) 1f else titleAlpha }
                     .frostedSurface(backdrop, shape = CircleShape, glass = pinnedGlass(LocalPalette.current.isLight))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

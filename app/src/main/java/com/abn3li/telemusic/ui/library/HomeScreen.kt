@@ -185,7 +185,6 @@ fun HomeScreen(
         }
     }) {
     LargeTitleList(
-        coverGlow = true,
         title = "Home",
         listState = listState,
         showTopBar = false,
@@ -208,7 +207,8 @@ fun HomeScreen(
                 items(moods, key = { moodKeyOf(it) }) { mood ->
                     val key = moodKeyOf(mood)
                     val on = key == moodKey
-                    FilterPill(if (on) "${mood.title}  ✕" else mood.title, on, glass = true) {
+                    // The Library's pills: tap another to switch, tap the picked one again to clear.
+                    FilterChip(mood.title, null, selected = on) {
                         moodFailed = null
                         if (!on) moodTap++
                         moodKey = if (on) null else key

@@ -56,6 +56,9 @@ data class PinnedPlaylist(
 )
 
 fun playlistPinKey(id: Long) = "p:$id"
+
+/** What the Library pins on top at first: Songs, Liked, Telegram, Downloads. */
+private val DEFAULT_PINS = listOf("page:songs", "s:LIKED", "s:TELEGRAM", "s:DOWNLOADED")
 fun smartPinKey(kind: SmartPlaylistKind) = "s:${kind.name}"
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
@@ -162,7 +165,14 @@ class LibraryViewModel(private val repository: MusicRepository) : ViewModel() {
         _songsFilter.value = filter
     }
 
-    private val _pinnedKeys = MutableStateFlow(repository.pinnedPlaylists)
+    private val _pinnedKeys = MutableStateFlow(repository.pinnedPlaylists.let { pins ->
+        // Once: Songs, Liked, Telegram and Downloads start pinned on top (each can be unpinned).
+        if (repository.defaultPinsAdded) pins
+        else (DEFAULT_PINS + pins.filterNot { it in DEFAULT_PINS || it == "page:recent" }).also {
+            repository.pinnedPlaylists = it
+            repository.defaultPinsAdded = true
+        }
+    })
     val pinnedKeys: StateFlow<List<String>> = _pinnedKeys
 
     /** Pins resolved against the current playlists: pin order kept, pins of deleted playlists dropped. */
