@@ -10,6 +10,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.local.displayArtworkUri
+import com.abn3li.telemusic.repository.DiscoveryRepository
 import com.abn3li.telemusic.repository.MusicRepository
 import com.abn3li.telemusic.repository.SortField
 import com.google.common.collect.ImmutableList
@@ -32,6 +33,17 @@ private const val PLAYLIST_PREFIX = "playlist:"
 private const val ALBUM_PREFIX = "album:"
 private const val ARTIST_PREFIX = "artist:"
 private const val MAX_REMEMBERED_SONG_LISTS = 4
+private val NotLetters = Regex("""[^\p{L}\p{N}]+""")
+
+/** Lowercased, punctuation gone, and Arabic letter forms that speech writes either way made one
+ * (أ إ آ to ا, ة to ه, ى to ي), so a spoken name matches the one saved. */
+private fun normalizeSpoken(text: String?): String = text.orEmpty().lowercase()
+    .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي')
+    .replace(NotLetters, " ").trim()
+
+// What a spoken request for the liked songs may say, in English and Arabic.
+private val LikedNames = setOf("liked songs", "liked", "my likes", "favorites", "favourites", "my favorites", "likes",
+    "الاغاني المفضله", "المفضله", "الاغاني المفضلة", "المفضلة", "اللايكات", "الاعجابات", "اغاني المفضله").map(::normalizeSpoken).toSet()
 
 /**
  * Android Auto/Automotive's browse tree - mirrors the phone app's own Library tabs (Playlists,
@@ -52,7 +64,8 @@ private const val MAX_REMEMBERED_SONG_LISTS = 4
 class AutoLibraryCallback(
     private val repository: MusicRepository,
     private val playbackQueue: PlaybackQueue,
-    private val serviceScope: CoroutineScope
+    private val serviceScope: CoroutineScope,
+    private val discovery: () -> DiscoveryRepository
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 
     // The song lists the car showed most recently, newest last. A song tapped in the car queues
@@ -175,6 +188,20 @@ class AutoLibraryCallback(
             return Futures.immediateFuture(mediaItems)
         }
         val result = SettableFuture.create<List<MediaItem>>()
+        // A spoken request ("play X on TeleMusic") comes as a search, with no song id.
+        val spoken = mediaItems.singleOrNull()?.takeIf { it.mediaId.isEmpty() && it.localConfiguration == null }
+        if (spoken != null) {
+            serviceScope.launch {
+                try {
+                    // Nothing found: an error leaves what's playing alone (an empty list would stop it).
+                    result.set(playSpoken(spoken.requestMetadata.searchQuery.orEmpty(), spoken.requestMetadata.extras))
+                } catch (e: Exception) {
+                    Log.w("AutoLibraryCallback", "Couldn't play the spoken request", e)
+                    result.setException(e)
+                }
+            }
+            return result
+        }
         serviceScope.launch {
             // The future must always complete - left unset, the car waits on it forever.
             try {
@@ -205,6 +232,143 @@ class AutoLibraryCallback(
         }
         return result
     }
+
+    /**
+     * What a spoken request plays, first found wins: Liked Songs, a playlist, an artist or an
+     * album by name, songs on the phone by title or artist, then YouTube. A request with nothing
+     * after "play" plays what was played last. The whole list is queued; only the first song is
+     * opened now, the rest open as they come up, like a list tapped in the car.
+     */
+    private suspend fun playSpoken(query: String, extras: android.os.Bundle?): List<MediaItem> {
+        val q = normalize(query)
+        val focus = extras?.getString(android.provider.MediaStore.EXTRA_MEDIA_FOCUS)
+        val ids = when {
+            q.isEmpty() -> repository.getRecentlyPlayed().map { it.telegramMessageId }
+                .ifEmpty { firstSnapshot(repository.observeFavorites(SortField.TITLE, true)).map { it.telegramMessageId } }
+            else -> spokenList(q, focus, extras) ?: emptyList()
+        }
+        // Each song in turn until one opens (Telegram not connected yet, no internet for one).
+        for ((index, id) in ids.withIndex().take(10)) {
+            val song = repository.getSongById(id) ?: continue
+            val uri = runCatching { repository.resolvePlaybackUri(song) }.getOrNull() ?: continue
+            repository.stampLastPlayed(song)
+            playbackQueue.setQueue(ids, index)
+            return listOf(buildPlayableItem(song, uri))
+        }
+        throw IllegalStateException("Nothing found for \"$query\"")
+    }
+
+    private suspend fun spokenList(q: String, focus: String?, extras: android.os.Bundle?): List<Long>? {
+        val wantsPlaylist = focus == android.provider.MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE
+        val wantsArtist = focus == android.provider.MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE
+        val wantsAlbum = focus == android.provider.MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE
+        // The assistant may name the playlist, artist or album on its own besides the full phrase.
+        val named = { key: String -> extras?.getString(key)?.let(::normalize)?.takeIf { it.isNotEmpty() } ?: q }
+
+        if (q in LikedNames || (wantsPlaylist && named(android.provider.MediaStore.EXTRA_MEDIA_PLAYLIST) in LikedNames)) {
+            firstSnapshot(repository.observeFavorites(SortField.TITLE, true)).map { it.telegramMessageId }.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        val playlistName = named(android.provider.MediaStore.EXTRA_MEDIA_PLAYLIST)
+        val playlists = firstSnapshot(repository.observePlaylistSummaries())
+        (playlists.firstOrNull { normalize(it.name) == playlistName }
+            ?: if (wantsPlaylist) playlists.firstOrNull { playlistName in normalize(it.name) } else null)
+            ?.let { p -> firstSnapshot(repository.observeSongsInPlaylist(p.id)).map { it.telegramMessageId }.takeIf { it.isNotEmpty() }?.let { return it } }
+
+        val artistName = named(android.provider.MediaStore.EXTRA_MEDIA_ARTIST)
+        if (!wantsAlbum) firstSnapshot(repository.observeArtists()).firstOrNull { normalize(it.artist) == artistName }?.let { a ->
+            firstSnapshot(repository.observeSongsByArtist(a.artist, SortField.TITLE, true)).map { it.telegramMessageId }
+                .takeIf { it.isNotEmpty() }?.let { return it.shuffled() }
+        }
+        val albumName = named(android.provider.MediaStore.EXTRA_MEDIA_ALBUM)
+        if (!wantsArtist) firstSnapshot(repository.observeAlbums()).firstOrNull { normalize(it.album) == albumName }?.let { a ->
+            firstSnapshot(repository.observeSongsByAlbum(a.album, SortField.TITLE, true)).map { it.telegramMessageId }
+                .takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        if (wantsPlaylist) return null
+
+        // Songs on the phone: an exact title first, then any title or artist containing it.
+        val title = named(android.provider.MediaStore.EXTRA_MEDIA_TITLE)
+        val local = localSongs(title)
+        if (local.isNotEmpty()) return local.map { it.telegramMessageId }
+        return youtubeSongs(q)
+    }
+
+    private suspend fun localSongs(q: String): List<SongEntity> {
+        if (q.isEmpty()) return emptyList()
+        val library = firstSnapshot(repository.observeLibrary(SortField.TITLE, true))
+        // Off the main thread: a big library is a lot of names to compare.
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            library.mapNotNull { song ->
+                val title = normalize(song.title)
+                val artist = normalize(song.artist)
+                if (q in title || q in artist || q in "$title $artist") song to (title == q) else null
+            }.sortedByDescending { it.second }.map { it.first }
+        }
+    }
+
+    private suspend fun youtubeSongs(q: String): List<Long> {
+        val tracks = runCatching { discovery().searchSongs(q) }.getOrNull().orEmpty()
+        return if (tracks.isEmpty()) emptyList() else repository.queueIdsForStreams(tracks.take(20))
+    }
+
+    // The car's own search: its results are kept until the next search asks for them.
+    private var lastSearch: Pair<String, List<MediaItem>>? = null
+
+    override fun onSearch(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<Void>> {
+        val result = SettableFuture.create<LibraryResult<Void>>()
+        serviceScope.launch {
+            val items = runCatching { searchItems(query) }.getOrElse { e ->
+                Log.w("AutoLibraryCallback", "Car search failed", e); emptyList()
+            }
+            lastSearch = query to items
+            session.notifySearchResultChanged(browser, query, items.size, params)
+            result.set(LibraryResult.ofVoid())
+        }
+        return result
+    }
+
+    override fun onGetSearchResult(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        val items = lastSearch?.takeIf { it.first == query }?.second ?: searchItems(query)
+        val from = (page * pageSize).coerceAtMost(items.size)
+        val shown = items.subList(from, (from + pageSize).coerceAtMost(items.size))
+        rememberSongList(items.filter { it.mediaMetadata.isPlayable == true }.mapNotNull { it.mediaId.toLongOrNull() })
+        LibraryResult.ofItemList(ImmutableList.copyOf(shown), params)
+    }
+
+    /** Playlists, artists and albums by name, then songs on the phone, then songs on YouTube. */
+    private suspend fun searchItems(query: String): List<MediaItem> {
+        val q = normalize(query)
+        if (q.isEmpty()) return emptyList()
+        val folders = buildList {
+            firstSnapshot(repository.observePlaylistSummaries()).filter { q in normalize(it.name) }.forEach {
+                add(folderItem(PLAYLIST_PREFIX + it.id, it.name, artUri = it.artworkUrl?.let(Uri::parse), mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST))
+            }
+            firstSnapshot(repository.observeArtists()).filter { q in normalize(it.artist) }.take(5).forEach {
+                add(folderItem(ARTIST_PREFIX + encode(it.artist), it.artist, artUri = it.albumArtUrl?.let(Uri::parse), mediaType = MediaMetadata.MEDIA_TYPE_ARTIST))
+            }
+            firstSnapshot(repository.observeAlbums()).filter { q in normalize(it.album) }.take(5).forEach {
+                add(folderItem(ALBUM_PREFIX + encode(it.album), it.album, subtitle = it.artist, artUri = it.albumArtUrl?.let(Uri::parse), mediaType = MediaMetadata.MEDIA_TYPE_ALBUM))
+            }
+        }
+        val local = localSongs(q).take(30)
+        val localIds = local.map { it.telegramMessageId }.toSet()
+        val online = youtubeSongs(q).filter { it !in localIds }.mapNotNull { repository.getSongById(it) }
+        return folders + (local + online).map { it.toMediaItem() }
+    }
+
+    private fun normalize(text: String?): String = normalizeSpoken(text)
 
     private fun buildPlayableItem(song: SongEntity, uri: Uri): MediaItem =
         MediaItem.Builder()

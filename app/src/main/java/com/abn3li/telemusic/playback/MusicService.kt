@@ -222,7 +222,7 @@ class MusicService : MediaLibraryService() {
         )
 
         mediaSession = MediaLibrarySession.Builder(
-            this, queueAwarePlayer, AutoLibraryCallback(app.musicRepository, app.playbackQueue, serviceScope)
+            this, queueAwarePlayer, AutoLibraryCallback(app.musicRepository, app.playbackQueue, serviceScope) { app.discoveryRepository }
         )
             .setSessionActivity(sessionActivity)
             .build()
