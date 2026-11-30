@@ -27,6 +27,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -48,18 +49,18 @@ import kotlinx.coroutines.withContext
 private data class YouTubeMenuRequest(val track: BrowseTrack?, val collection: BrowseCollection?,
     val anchor: Float, val play: () -> Unit, val download: (() -> Unit)? = null,
     val beforeOpen: () -> Unit = {}, val remove: (() -> Unit)? = null,
-    val removeTrack: ((BrowseTrack) -> Unit)? = null)
+    val removeTrack: ((BrowseTrack) -> Unit)? = null, val button: androidx.compose.ui.geometry.Rect? = null)
 
 /** Only the open menu observes library state; cards hold no timers or network jobs. */
 @Stable
 internal class YouTubeMenus internal constructor(
-    private val show: (BrowseTrack?, BrowseCollection?, Float, () -> Unit, (() -> Unit)?, () -> Unit, (() -> Unit)?, ((BrowseTrack) -> Unit)?) -> Unit
+    private val show: (BrowseTrack?, BrowseCollection?, Float, () -> Unit, (() -> Unit)?, () -> Unit, (() -> Unit)?, ((BrowseTrack) -> Unit)?, androidx.compose.ui.geometry.Rect?) -> Unit
 ) {
     fun track(track: BrowseTrack, anchor: Float, play: () -> Unit, download: (() -> Unit)? = null,
-        beforeOpen: () -> Unit = {}, removeTrack: ((BrowseTrack) -> Unit)? = null) =
-        show(track, null, anchor, play, download, beforeOpen, null, removeTrack)
+        beforeOpen: () -> Unit = {}, removeTrack: ((BrowseTrack) -> Unit)? = null, button: androidx.compose.ui.geometry.Rect? = null) =
+        show(track, null, anchor, play, download, beforeOpen, null, removeTrack, button)
     fun collection(collection: BrowseCollection, anchor: Float, open: () -> Unit, remove: (() -> Unit)? = null) =
-        show(null, collection, anchor, open, null, {}, remove, null)
+        show(null, collection, anchor, open, null, {}, remove, null, null)
 }
 
 /** On a playlist's own page: takes one of its songs out (offered only where the account can). */
@@ -67,6 +68,28 @@ internal val LocalRemoveFromYouTubePlaylist = staticCompositionLocalOf<((BrowseT
 
 internal val LocalYouTubeMenus = staticCompositionLocalOf<YouTubeMenus> {
     error("YouTube menu provider is missing")
+}
+
+/** A YouTube track's ••• at the end of its row: opens the same menu as a long press, beside the button. */
+@Composable
+internal fun YouTubeTrackMoreButton(track: BrowseTrack, onClick: () -> Unit, onDownload: (() -> Unit)?, downloading: Boolean) {
+    val menus = LocalYouTubeMenus.current
+    val removeTrack = LocalRemoveFromYouTubePlaylist.current?.takeIf { track.setVideoId != null }
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        if (downloading) CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
+        Box(
+            Modifier.size(44.dp)
+                .onPlaced { coordinates[0] = it }
+                .clickable(onClickLabel = "Options for ${track.title}",
+                    interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    val c = coordinates[0]?.takeIf { it.isAttached }
+                    menus.track(track, c?.positionInWindow()?.y ?: 0f, onClick, onDownload, removeTrack = removeTrack,
+                        button = c?.boundsInWindow())
+                },
+            contentAlignment = Alignment.Center
+        ) { MoreDots(lit = false) }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -133,8 +156,8 @@ internal fun YouTubeContextHost(content: @Composable () -> Unit) {
     var conflict by remember { mutableStateOf<DownloadConflict?>(null) }
     val downloads = remember { mutableStateListOf<String>() }
     val imports = remember { mutableStateListOf<String>() }
-    val menus = remember { YouTubeMenus { track, collection, anchor, play, download, beforeOpen, remove, removeTrack ->
-        request = YouTubeMenuRequest(track, collection, anchor, play, download, beforeOpen, remove, removeTrack)
+    val menus = remember { YouTubeMenus { track, collection, anchor, play, download, beforeOpen, remove, removeTrack, button ->
+        request = YouTubeMenuRequest(track, collection, anchor, play, download, beforeOpen, remove, removeTrack, button)
     } }
     CompositionLocalProvider(LocalYouTubeMenus provides menus) {
         content()
@@ -187,13 +210,13 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
         val page = app.discoveryRepository.browse(collection!!.browseId, collection.params)
         return page.tracks.ifEmpty { page.artist?.topSongs.orEmpty() }
     }
-    LibraryContextMenu(request.anchor, onDismiss) { maxHeight, onAction ->
+    LibraryContextMenu(request.anchor, onDismiss, button = request.button) { maxHeight, onAction ->
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
             .graphicsLayer { shape = RoundedCornerShape(18.dp); clip = true }
             .background(LibraryCardColor)
             .border(0.5.dp, ink.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})) {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Thumbnail(artwork, Modifier.size(44.dp), 6, 150)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(title, color = ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,

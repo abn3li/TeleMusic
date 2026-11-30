@@ -110,6 +110,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -189,7 +191,8 @@ internal fun LibrarySongRow(
     onClick: () -> Unit,
     leading: SongRowLeading = SongRowLeading.Artwork,
     subtitle: String? = song.artist,
-    horizontalPadding: Dp = 22.dp
+    horizontalPadding: Dp = 22.dp,
+    showDownloadMark: Boolean = true
 ) {
     val editing = LocalLibraryEditing.current
     if (editing != null) {
@@ -198,28 +201,31 @@ internal fun LibrarySongRow(
             LibrarySongRowContent(song, actions,
                 onClick = { if (editing.selecting) editing.toggle(song.telegramMessageId) else if (!editing.reordering) onClick() },
                 leading = leading, subtitle = subtitle, horizontalPadding = 0.dp,
-                editing = editing.active)
+                editing = editing.active, showDownloadMark = showDownloadMark)
         }
-    } else LibrarySongRowContent(song, actions, onClick, leading, subtitle, horizontalPadding, editing = false)
+    } else LibrarySongRowContent(song, actions, onClick, leading, subtitle, horizontalPadding, editing = false, showDownloadMark = showDownloadMark)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions, onClick: () -> Unit,
-    leading: SongRowLeading, subtitle: String?, horizontalPadding: Dp, editing: Boolean) {
+    leading: SongRowLeading, subtitle: String?, horizontalPadding: Dp, editing: Boolean, showDownloadMark: Boolean) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var rowTopInWindow by remember { mutableFloatStateOf(0f) }
     // Plain holder, not state: only read at the moment of a long-press.
-    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(2) }
     var menuOpen by remember { mutableStateOf(false) }
+    // The ••• button's place on screen when it was tapped; null when the menu came from a long press.
+    var menuButton by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // Kept across a rotation, so Find Artwork stays open when the phone turns.
     var artworkOpen by androidx.compose.runtime.saveable.rememberSaveable(song.telegramMessageId) { mutableStateOf(false) }
     val albumTrack = leading is SongRowLeading.TrackNumber
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(song.telegramMessageId, song.youtubeVideoId)
-    fun openMenu() {
+    fun openMenu(fromButton: Boolean = false) {
         rowTopInWindow = coordinates[0]?.takeIf { it.isAttached }?.positionInWindow()?.y ?: 0f
+        menuButton = if (fromButton) coordinates[1]?.takeIf { it.isAttached }?.boundsInWindow() else null
         menuOpen = true
     }
 
@@ -243,7 +249,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                         openMenu()
                     }
                 )
-                .padding(horizontal = horizontalPadding, vertical = 6.dp),
+                .padding(start = horizontalPadding, end = if (editing) horizontalPadding else (horizontalPadding - 10.dp).coerceAtLeast(0.dp), top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             when (leading) {
@@ -277,23 +283,25 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
             when {
                 song.telegramMessageId in actions.downloadingIds ->
                     CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
-                song.isExplicitDownload ->
+                song.isExplicitDownload && showDownloadMark && !albumTrack ->
                     Icon(Icons.Rounded.ArrowCircleDown, contentDescription = "Downloaded", tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
             }
-            if (albumTrack && !editing) {
+            if (!editing) {
                 Box(
-                    Modifier.size(44.dp).clickable(onClickLabel = "Options for ${song.title}") { openMenu() },
+                    Modifier.size(44.dp)
+                        .onPlaced { coordinates[1] = it }
+                        .clickable(onClickLabel = "Options for ${song.title}",
+                            interactionSource = remember { MutableInteractionSource() }, indication = null) { openMenu(fromButton = true) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.MoreHoriz, contentDescription = "Options for ${song.title}",
-                        tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
+                    MoreDots(lit = menuOpen && menuButton != null)
                 }
             }
         }
     }
 
     if (menuOpen) {
-        SongContextMenu(song = song, actions = actions, anchorTopPx = rowTopInWindow, onDismiss = { menuOpen = false },
+        SongContextMenu(song = song, actions = actions, anchorTopPx = rowTopInWindow, button = menuButton, onDismiss = { menuOpen = false },
             onFindArtwork = { menuOpen = false; artworkOpen = true })
     }
     if (artworkOpen) ArtworkPicker(song, finder = actions.onFindArtwork, onDismiss = { artworkOpen = false })
@@ -422,9 +430,9 @@ private val LARGE_TILE = 96.dp
 /** The long-press card: song header, then actions. Pops in at the pressed row. */
 @Composable
 internal fun SongContextMenu(song: SongEntity, actions: LibrarySongActions, anchorTopPx: Float, onDismiss: () -> Unit,
-    onFindArtwork: () -> Unit) {
+    onFindArtwork: () -> Unit, button: androidx.compose.ui.geometry.Rect? = null) {
     val context = LocalContext.current
-    LibraryContextMenu(anchorTopPx, onDismiss) { maxHeight, onAction ->
+    LibraryContextMenu(anchorTopPx, onDismiss, button = button) { maxHeight, onAction ->
         SongContextCard(song, actions, maxHeight, onAction,
             onFindArtwork = onFindArtwork,
             onToast = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() })
@@ -434,6 +442,7 @@ internal fun SongContextMenu(song: SongEntity, actions: LibrarySongActions, anch
 /** Shared anchor and animation so remote items use the same card as library songs. */
 @Composable
 internal fun LibraryContextMenu(anchorTopPx: Float, onDismiss: () -> Unit, centered: Boolean = false,
+    button: androidx.compose.ui.geometry.Rect? = null,
     content: @Composable (maxHeight: Dp, onAction: (() -> Unit) -> Unit) -> Unit) {
     var show by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
@@ -477,6 +486,10 @@ internal fun LibraryContextMenu(anchorTopPx: Float, onDismiss: () -> Unit, cente
                 ) else Modifier)
         ) {
             val density = LocalDensity.current
+            if (button != null && !centered) {
+                ButtonAnchoredMenu(button, show, maxHeight, content = { h -> content(h) { action -> close(action) } })
+                return@BoxWithConstraints
+            }
             val anchorTop = with(density) { anchorTopPx.toDp() }
             val maxTop = maxHeight - MenuEstimatedHeight
             val top = if (maxTop > 16.dp) anchorTop.coerceIn(16.dp, maxTop) else 16.dp
@@ -504,6 +517,62 @@ internal fun LibraryContextMenu(anchorTopPx: Float, onDismiss: () -> Unit, cente
       }
     }
 
+}
+
+/** The ••• at the end of a song row; [lit] gives it a soft circle while its menu is open. */
+@Composable
+internal fun MoreDots(lit: Boolean) {
+    Box(
+        Modifier.size(30.dp).then(if (lit) Modifier.background(ink.copy(alpha = 0.14f), CircleShape) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Rounded.MoreHoriz, contentDescription = null,
+            tint = if (lit) ink else ink.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
+    }
+}
+
+/**
+ * The song menu opened from a row's ••• button: the card sits at the right edge, just below the
+ * button, or just above it when there's no room below. The button is drawn again over the dim so
+ * it stays lit while the menu is open. [button] is in window coordinates.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.ButtonAnchoredMenu(
+    button: androidx.compose.ui.geometry.Rect, show: Boolean, maxHeight: Dp,
+    content: @Composable (maxHeight: Dp) -> Unit
+) {
+    val density = LocalDensity.current
+    // This box starts below the status bar; the button's place is measured from the window's top.
+    val barTop = androidx.compose.foundation.layout.WindowInsets.systemBars.getTop(density)
+    val buttonTop = with(density) { (button.top - barTop).toDp() }
+    val buttonBottom = with(density) { (button.bottom - barTop).toDp() }
+    val gap = 4.dp
+    val roomBelow = maxHeight - buttonBottom - gap - 16.dp
+    val roomAbove = buttonTop - gap - 16.dp
+    val below = roomBelow >= MenuEstimatedHeight || roomBelow >= roomAbove
+    val spec = spring<Float>(dampingRatio = 0.72f, stiffness = 360f)
+    val origin = TransformOrigin(1f, if (below) 0f else 1f)
+
+    Box(
+        Modifier
+            .offset { IntOffset(button.left.toInt(), (button.top - barTop).toInt()) }
+            .size(with(density) { button.width.toDp() }, with(density) { button.height.toDp() }),
+        contentAlignment = Alignment.Center
+    ) { if (show) MoreDots(lit = true) }
+
+    AnimatedVisibility(
+        visible = show,
+        enter = fadeIn(androidx.compose.animation.core.tween(140)) + scaleIn(spec, initialScale = 0.82f, transformOrigin = origin),
+        exit = fadeOut(androidx.compose.animation.core.tween(160)) +
+            scaleOut(spring(dampingRatio = 0.86f, stiffness = 520f), targetScale = 0.88f, transformOrigin = origin),
+        modifier = Modifier
+            .align(if (below) Alignment.TopEnd else Alignment.BottomEnd)
+            .padding(end = 14.dp)
+            .then(if (below) Modifier.padding(top = buttonBottom + gap) else Modifier.padding(bottom = maxHeight - buttonTop + gap))
+            .fillMaxWidth(0.72f)
+    ) {
+        content((if (below) roomBelow else roomAbove).coerceAtLeast(0.dp))
+    }
 }
 
 /** All song-action surfaces share the context card's exact material and edge treatment. */
@@ -539,7 +608,7 @@ private fun SongContextCard(
             .libraryContextCardSurface()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SongArtwork(song, 44.dp, 6.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(song.title, color = ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

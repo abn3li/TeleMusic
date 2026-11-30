@@ -544,7 +544,7 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
     item("top_header") { Header("Top Results", compact = true) }
     itemsIndexed(top) { index, value ->
         when (value) {
-            is YtDlpSearchResult -> YoutubeSongRow(value, state, false, "Song · ", play, playNext, download)
+            is YtDlpSearchResult -> YoutubeSongRow(value, state, "Song · ", play, playNext, download)
             is BrowseCollection -> CollectionRow(value, open)
         }
         if (index < top.lastIndex) LibraryDivider(80.dp)
@@ -552,7 +552,7 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
     if (state.results.isNotEmpty()) {
         item("songs_header") { Header("Songs", { show(ResultSection.SONGS) }) }
         itemsIndexed(state.results.take(4), key = { index, it -> "song_preview_${index}_${it.videoId}" }) { index, song ->
-            YoutubeSongRow(song, state, true, "", play, playNext, download); if (index < state.results.take(4).lastIndex) LibraryDivider(80.dp)
+            YoutubeSongRow(song, state, "", play, playNext, download); if (index < state.results.take(4).lastIndex) LibraryDivider(80.dp)
         }
     }
     youtubeShelf("Albums", ResultSection.ALBUMS, state.albums, show, open)
@@ -600,7 +600,7 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
 private fun LazyListScope.songRows(songs: List<YtDlpSearchResult>, state: YouTubeDownloadUiState,
     play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
     if (songs.isEmpty()) item("no_songs") { CenteredMessage("No songs found") }
-    itemsIndexed(songs, key = { index, it -> "song_${index}_${it.videoId}" }) { i, song -> YoutubeSongRow(song, state, true, "", play, playNext, download); if (i < songs.lastIndex) LibraryDivider(80.dp) }
+    itemsIndexed(songs, key = { index, it -> "song_${index}_${it.videoId}" }) { i, song -> YoutubeSongRow(song, state, "", play, playNext, download); if (i < songs.lastIndex) LibraryDivider(80.dp) }
 }
 
 private fun LazyListScope.librarySongs(songs: List<SongEntity>, actions: LibrarySongActions, callbacks: LibraryCallbacks) {
@@ -637,9 +637,9 @@ private fun <T> LazyListScope.libraryShelf(title: String, section: ResultSection
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiState, showDownload: Boolean,
+private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiState,
     prefix: String, play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
-    val downloading = result.videoId in state.downloadingIds; val downloaded = result.videoId in state.downloadedIds
+    val downloading = result.videoId in state.downloadingIds
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(null, result.videoId)
     // Tap plays, swipe right queues it next, hold opens the menu - like a library song row.
@@ -657,16 +657,9 @@ private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiSt
                 Text(prefix + result.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        // Quiet, and a full 44 dp target: a row of accent-pink arrows made every result shout,
-        // and the arrow itself was a 23 dp hit area.
-        if (showDownload) Box(
-            Modifier.size(44.dp).clickable(enabled = !downloading && !downloaded) { download(result) },
-            contentAlignment = Alignment.Center
-        ) {
-            when { downloading -> CalmSpinner(Modifier.size(20.dp), ink, 2.dp)
-                downloaded -> Icon(Icons.Rounded.Check, "Downloaded", tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
-                else -> Icon(Icons.Rounded.Download, "Download", tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(23.dp)) }
-        }
+        // The same ••• as a library song: Download is in its menu.
+        com.abn3li.telemusic.ui.download.YouTubeTrackMoreButton(BrowseTrack(result.videoId, result.title, result.artist,
+            result.thumbnailUrl, result.durationSeconds), { play(result) }, { download(result) }, downloading = downloading)
 
     }
     }

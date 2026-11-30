@@ -99,7 +99,6 @@ internal fun TrackResultRow(
     artist: String,
     thumbnailUrl: String?,
     isDownloading: Boolean,
-    isDownloaded: Boolean,
     onDownloadClick: () -> Unit,
     onPlayClick: () -> Unit,
     onPlayNext: () -> Unit
@@ -127,20 +126,8 @@ internal fun TrackResultRow(
                 Text(artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        // Quiet and a full 44 dp target, the same as a search result's: a pink arrow on every row
-        // made the page shout. A fixed slot, so the row doesn't shift when it turns into a spinner.
-        Box(Modifier.size(44.dp).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            enabled = !isDownloading && !isDownloaded,
-            onClick = onDownloadClick
-        ), contentAlignment = Alignment.Center) {
-            when {
-                isDownloading -> CalmSpinner(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                isDownloaded -> Icon(Icons.Rounded.Check, contentDescription = "Downloaded", tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
-                else -> Icon(Icons.Rounded.Download, contentDescription = "Download", tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(23.dp))
-            }
-        }
+        // The same ••• as a library song: Download is in its menu.
+        YouTubeTrackMoreButton(track, onPlayClick, onDownloadClick, downloading = isDownloading)
     }
     }
 }

@@ -357,7 +357,7 @@ fun BrowseCollectionScreen(
                             song.isExplicitDownload -> "Downloaded"
                             else -> "In your library"
                         },
-                        horizontalPadding = 18.dp)
+                        horizontalPadding = 18.dp, showDownloadMark = false)
                     }
                 }
             }
@@ -498,7 +498,6 @@ internal fun LazyListScope.trackRows(
             artist = track.artist,
             thumbnailUrl = track.thumbnailUrl,
             isDownloading = track.videoId in state.downloadingIds,
-            isDownloaded = track.videoId in state.downloadedIds,
             onDownloadClick = { onDownload(track) },
             // The whole list is the queue, starting here: Next/Previous work as in the library.
             onPlayClick = { onPlay(tracks, index, false) },
