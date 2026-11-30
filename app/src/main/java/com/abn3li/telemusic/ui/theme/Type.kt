@@ -36,10 +36,12 @@ object AppFonts {
         else Typeface.create(base, if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
-    /** The weight each SF Pro cut draws. */
-    private val sfSteps = mapOf("Thin" to listOf(100), "Ultralight" to listOf(200), "Light" to listOf(300),
-        "Regular" to listOf(400), "Medium" to listOf(500), "Semibold" to listOf(600),
-        "Bold" to listOf(700), "Heavy" to listOf(800), "Black" to listOf(900))
+    /** The weights each SF Pro cut draws. The Display cut is thin at small sizes, so text up to
+     * Semibold is drawn one cut heavier (Regular text in Medium, and so on); Bold titles and up
+     * stay as they were. */
+    private val sfSteps = mapOf("Thin" to listOf(100), "Ultralight" to listOf(200),
+        "Regular" to listOf(300), "Medium" to listOf(400), "Semibold" to listOf(500),
+        "Bold" to listOf(600, 700), "Heavy" to listOf(800, 900))
 
     /** SF Pro files in the app's assets, as path and weight, for "Text" or "Display". */
     private fun sfPro(context: Context, cut: String): List<Pair<String, Int>> {
@@ -98,8 +100,9 @@ object AppFonts {
                 R.font.inter_medium to 500, R.font.inter_semibold to 600, R.font.inter_bold to 700,
                 R.font.inter_extrabold to 800, R.font.inter_black to 900)
         }
-        val arabic = resFam(R.font.noto_sans_arabic_regular to 400, R.font.noto_sans_arabic_medium to 500,
-            R.font.noto_sans_arabic_semibold to 600, R.font.noto_sans_arabic_bold to 700)
+        // One cut heavier, like the Latin text, so Arabic isn't thinner than the English beside it.
+        val arabic = resFam(R.font.noto_sans_arabic_regular to 300, R.font.noto_sans_arabic_medium to 400,
+            R.font.noto_sans_arabic_semibold to 500, R.font.noto_sans_arabic_bold to 600, R.font.noto_sans_arabic_bold to 700)
         return Typeface.CustomFallbackBuilder(latin)
             .addCustomFallback(arabic)
             .setSystemFallback("sans-serif")
