@@ -568,7 +568,9 @@ fun PlayerSheetOverlay(
                         if (!coverFlying()) return@graphicsLayer
                         val shown = flyingCoverShown(cardGrowth(expansionFraction.value), transition.miniBounds,
                             size.width, size.height, parentHeightPx, miniArtSide)
-                        val zoom = (shown / size.height).coerceIn(size.width / size.height, 1f)
+                        // A box wider than tall (a frame mid-grow, or the phone turned) would put
+                        // the lower bound above 1; capped so the range is never empty.
+                        val zoom = (shown / size.height).coerceIn((size.width / size.height).coerceAtMost(1f), 1f)
                         transformOrigin = TransformOrigin(0.5f, 0f)
                         scaleX = zoom
                         scaleY = zoom

@@ -212,6 +212,8 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     // Plain holder, not state: only read at the moment of a long-press.
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var menuOpen by remember { mutableStateOf(false) }
+    // Kept across a rotation, so Find Artwork stays open when the phone turns.
+    var artworkOpen by androidx.compose.runtime.saveable.rememberSaveable(song.telegramMessageId) { mutableStateOf(false) }
     val albumTrack = leading is SongRowLeading.TrackNumber
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(song.telegramMessageId, song.youtubeVideoId)
@@ -290,8 +292,10 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     }
 
     if (menuOpen) {
-        SongContextMenu(song = song, actions = actions, anchorTopPx = rowTopInWindow, onDismiss = { menuOpen = false })
+        SongContextMenu(song = song, actions = actions, anchorTopPx = rowTopInWindow, onDismiss = { menuOpen = false },
+            onFindArtwork = { menuOpen = false; artworkOpen = true })
     }
+    if (artworkOpen) FindArtworkDialog(song, finder = actions.onFindArtwork, onDismiss = { artworkOpen = false })
 }
 
 /**
@@ -416,16 +420,13 @@ private val LARGE_TILE = 96.dp
 
 /** The long-press card: song header, then actions. Pops in at the pressed row. */
 @Composable
-internal fun SongContextMenu(song: SongEntity, actions: LibrarySongActions, anchorTopPx: Float, onDismiss: () -> Unit) {
+internal fun SongContextMenu(song: SongEntity, actions: LibrarySongActions, anchorTopPx: Float, onDismiss: () -> Unit,
+    onFindArtwork: () -> Unit) {
     val context = LocalContext.current
-    var showArtworkDialog by remember { mutableStateOf(false) }
     LibraryContextMenu(anchorTopPx, onDismiss) { maxHeight, onAction ->
         SongContextCard(song, actions, maxHeight, onAction,
-            onFindArtwork = { showArtworkDialog = true },
+            onFindArtwork = onFindArtwork,
             onToast = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() })
-        if (showArtworkDialog) FindArtworkDialog(song,
-            finder = actions.onFindArtwork,
-            onDismiss = { showArtworkDialog = false; onAction {} })
     }
 }
 
@@ -803,15 +804,23 @@ internal class ArtworkFinder(
     val use: suspend (SongEntity, String, String, ArtworkChoice) -> Unit
 )
 
+/** Find Artwork's covers as plain strings, so they survive a rotation. */
+private val ArtworkChoicesSaver = androidx.compose.runtime.saveable.Saver<List<ArtworkChoice>?, ArrayList<String>>(
+    save = { list -> list?.flatMapTo(ArrayList()) { listOf(it.artworkUrl, it.album ?: "\u0000", it.artist ?: "\u0000") } },
+    restore = { flat -> flat.chunked(3).map { (url, album, artist) ->
+        ArtworkChoice(url, album.takeIf { it != "\u0000" }, artist.takeIf { it != "\u0000" }) } }
+)
+
 /** Correct the song's title/artist, search, then pick a cover from the results. */
 @Composable
 private fun FindArtworkDialog(song: SongEntity, finder: ArtworkFinder, onDismiss: () -> Unit) {
-    var title by remember { mutableStateOf(song.title) }
-    var artist by remember { mutableStateOf(song.artist) }
+    // All of it kept across a rotation: what was typed, the covers found and the one picked.
+    var title by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(song.title) }
+    var artist by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(song.artist) }
     var busy by remember { mutableStateOf(false) }
-    var notFound by remember { mutableStateOf(false) }
-    var choices by remember { mutableStateOf<List<ArtworkChoice>?>(null) }
-    var picked by remember { mutableIntStateOf(0) }
+    var notFound by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var choices by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = ArtworkChoicesSaver) { mutableStateOf<List<ArtworkChoice>?>(null) }
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val shown = choices
     if (shown == null) {

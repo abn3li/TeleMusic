@@ -284,8 +284,9 @@ fun DiscoverScreen(onOpenCollection: (BrowseCollection) -> Unit, onOpenSettings:
     val account by app.youtubeAccount.state.collectAsState()
     LargeTitleList(title = "Discover", showTopBar = false, pinnedButton = { AccountBadge(account, null, PinnedAccountSize) },
         onPinnedClick = onOpenSettings, pinnedDescription = "Settings",
-        // Import sits in the title's row, as the Library's buttons do.
-        titleTrailing = { LibraryHeaderButton(Icons.Rounded.Add, "Import playlist") { showImport = true } }) {
+        // Import is the card's button while nothing is imported; after that the card is gone,
+        // so it moves to the title's row. Never both at once.
+        titleTrailing = if (feed.importedPlaylists.isEmpty()) null else { { LibraryHeaderButton(Icons.Rounded.Add, "Import playlist") { showImport = true } } }) {
         item("imported_header") { Header("Your Imported Playlists") }
         if (feed.importedPlaylists.isEmpty()) item("imported_empty") {
             ImportInvite { showImport = true }

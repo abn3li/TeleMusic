@@ -149,11 +149,6 @@ internal fun ArtistHeroPage(
         onPlay = { onPlay(songs, 0, false) },
         onAllSongs = allSongs,
         onBack = onBack,
-        onShare = {
-            val link = "https://music.youtube.com/channel/${artist.channelId ?: browseId}"
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-            context.startActivity(Intent.createChooser(send, artist.name))
-        },
         searchHint = "Search in ${artist.name}",
         menu = { close ->
             val channel = artist.channelId ?: browseId
@@ -166,6 +161,14 @@ internal fun ArtistHeroPage(
                 com.abn3li.telemusic.ui.library.LibraryFollows.setFollowed(context, artist.name, !followed, channel, artist.thumbnailUrl)
                 com.abn3li.telemusic.ui.library.AccountLibrary.sendArtist(context.applicationContext as com.abn3li.telemusic.TgMusicApp, artist.name, channel, !followed)
                 close()
+            }
+            // In the menu, not the bar: beside the title it ran into the name.
+            com.abn3li.telemusic.ui.library.LibraryMenuDivider()
+            com.abn3li.telemusic.ui.library.LibraryMenuItem("Share", Icons.Rounded.Share) {
+                close()
+                val link = "https://music.youtube.com/channel/$channel"
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+                runCatching { context.startActivity(Intent.createChooser(send, artist.name)) }
             }
         }
     ) { searching, query ->
