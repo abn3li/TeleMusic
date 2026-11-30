@@ -307,7 +307,7 @@ fun SettingsScreen(
 
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().drawWithContent { if (!pageCovers) drawContent() }) {
-    LargeTitleList(title = "Settings", onBack = onBack, grouped = true, coverGlow = true) {
+    LargeTitleList(title = "Settings", onBack = onBack, grouped = true) {
         item("accounts") {
             GroupHeader("Accounts")
             GroupCard {
@@ -324,8 +324,6 @@ fun SettingsScreen(
                     onSignIn = onSpotifySignIn,
                     onHelp = { uriHandler.openUri("https://developer.spotify.com/dashboard") }
                 )
-                GroupDivider(start = 57.dp)
-                SectionRow("TeleMusic Tweaks", Icons.Rounded.Sync, TilePurple) { openPage(SettingsPage.SYNC) }
             }
         }
 
@@ -346,6 +344,8 @@ fun SettingsScreen(
             GroupHeader("Library and Data")
             GroupCard {
                 SectionRow("Library", Icons.Rounded.LibraryMusic, TileBlue) { openPage(SettingsPage.LIBRARY) }
+                GroupDivider(start = 57.dp)
+                SectionRow("TeleMusic Tweaks", Icons.Rounded.Sync, TilePurple) { openPage(SettingsPage.SYNC) }
                 GroupDivider(start = 57.dp)
                 val cacheLabel = AppSettingsStore.CACHE_PRESETS.firstOrNull { it.second == cacheLimit }?.first ?: "Custom"
                 SectionRow("Storage", Icons.Rounded.SdStorage, TileGrey, cacheLabel) { openPage(SettingsPage.STORAGE) }

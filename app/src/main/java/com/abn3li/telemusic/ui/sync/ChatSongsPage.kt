@@ -82,7 +82,8 @@ internal fun ChatSongsPage(chat: TelegramChatInfo, title: String, onBack: () -> 
     val allPicked = pickable.isNotEmpty() && selected.containsAll(pickable)
 
     LargeTitleList(
-        title = title,
+        // Chat names often use styled letters (𝑨𝒃𝒄, 𝔸𝕓𝕔): shown in the app's own font.
+        title = remember(title) { java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFKC) },
         onBack = onBack,
         barActions = {
             if (!loading && pickable.isNotEmpty()) {
@@ -99,7 +100,8 @@ internal fun ChatSongsPage(chat: TelegramChatInfo, title: String, onBack: () -> 
                 val count = selected.size
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = LocalMiniPlayerInset.current + 10.dp)
+                        // Clear of the mini player, like the Library's selection bar.
+                        .padding(start = 16.dp, end = 16.dp, bottom = LocalMiniPlayerInset.current + 24.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (syncing) AppAccent.copy(alpha = 0.4f) else AppAccent)
                         .clickable(enabled = !syncing) {
@@ -147,7 +149,7 @@ internal fun ChatSongsPage(chat: TelegramChatInfo, title: String, onBack: () -> 
                 }
             }
         }
-        if (selected.isNotEmpty()) item("button_space") { Spacer(Modifier.height(64.dp)) }
+        if (selected.isNotEmpty()) item("button_space") { Spacer(Modifier.height(80.dp)) }
     }
 }
 
