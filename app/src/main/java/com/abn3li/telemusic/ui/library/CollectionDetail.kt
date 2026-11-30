@@ -147,6 +147,7 @@ import com.abn3li.telemusic.repository.SortField
 import com.abn3li.telemusic.ui.nowplaying.LocalMiniPlayerInset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Navigation and playback hooks every detail page needs. */
@@ -161,7 +162,9 @@ class LibraryCallbacks(
     // For a page whose own list is the one playing: flip shuffle / play-pause without
     // starting the list over.
     val onToggleShuffle: () -> Unit = {},
-    val onTogglePlayPause: () -> Unit = {}
+    val onTogglePlayPause: () -> Unit = {},
+    // Several songs after what's playing, as one queue change.
+    val onPlayNextAll: (List<Long>) -> Unit = { ids -> ids.forEach(onPlayNext) }
 )
 
 /** What's playing, for a collection page's Shuffle and Play buttons: the list the queue was
@@ -900,6 +903,15 @@ private fun mergeLikes(context: android.content.Context, local: List<SongEntity>
     return MergedLikes(out, twins.filterKeys { it in shown })
 }
 
+/** Liked Songs as its page lists them (the app's and the YouTube account's likes, newest first), as queue ids. */
+internal suspend fun likedSongIds(app: TgMusicApp): List<Long> {
+    val repository = app.musicRepository
+    val local = repository.observeFavorites(SortField.TITLE, true).first()
+    if (!app.youtubeAccount.state.value.signedIn) return local.map { it.telegramMessageId }
+    val youtube = repository.queueIdsForStreams(YouTubeLikes.tracks(app).value).mapNotNull { repository.getSongById(it) }
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mergeLikes(app, local, youtube).songs.map { it.telegramMessageId } }
+}
+
 /** The YouTube mark, beside a Telegram or phone song's own when it has a YouTube copy too. */
 internal val YouTubeMark = Icons.Rounded.PlayCircle to androidx.compose.ui.graphics.Color(0xFFFF3B5C)
 
@@ -1043,7 +1055,7 @@ internal fun CollectionDetailPage(
     },
     body = { shown, searching ->
         body(shown, searching)
-        if (editing.selecting) item("editing_space") { Spacer(Modifier.height(80.dp)) }
+        if (editing.selecting) item("editing_space") { Spacer(Modifier.height(96.dp)) }
     }
 )
     LibraryEditingBar(editing, ordered, actions, callbacks.onPlayCollection)

@@ -96,6 +96,12 @@ object AccountLibrary {
     private fun enqueue(app: TgMusicApp, change: Change) {
         if (!app.youtubeAccount.state.value.signedIn || !app.settingsStore.sync.value.albumsArtists) return
         load(app)
+        // Taken off the Library at once; a refresh brings it back only if the change never lands.
+        if (!change.on) {
+            if (change.artist) _artists.value = _artists.value.filterNot { it.title.equals(change.name, true) || it.browseId == change.pageId }
+            else _albums.value = _albums.value.filterNot { it.title.equals(change.name, true) || it.browseId == change.pageId }
+            save(app)
+        }
         synchronized(pending) {
             // A newer change for the same artist or album replaces one still waiting.
             pending.removeAll { it.artist == change.artist && it.name.equals(change.name, true) }

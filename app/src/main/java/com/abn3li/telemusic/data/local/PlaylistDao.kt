@@ -70,6 +70,9 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET coverSongId = NULL WHERE coverSongId = :songId")
     suspend fun clearCoverSong(songId: Long)
 
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
     @Query("UPDATE playlists SET hiddenFromTracks = :hidden WHERE id = :id")
     suspend fun setHiddenFromTracks(id: Long, hidden: Boolean)
 

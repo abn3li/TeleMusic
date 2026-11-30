@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -237,6 +238,15 @@ private fun LargeTitleListBody(
                 ?: if (listState.firstVisibleItemIndex > 1) barHeightPx else info.viewportEndOffset
         }
     }
+    // The sticky row turns to glass only once it's stuck, when the list starts going under it.
+    val stuck by remember(listState) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.firstOrNull { it.index == 1 }
+                ?.let { it.offset - info.viewportStartOffset <= barHeightPx }
+                ?: (listState.firstVisibleItemIndex > 1)
+        }
+    }
     val bottomInset = LocalMiniPlayerInset.current + 24.dp
 
     Box(Modifier.fillMaxSize().extendBehindStatusBar(statusBar).background(paper)) {
@@ -245,7 +255,7 @@ private fun LargeTitleListBody(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().playingBarsLayer(barsLayer).libraryReorderGestures(LocalLibraryEditing.current, listState).then(
-                if ((captureForDock || showSmallTitle) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
+                if ((captureForDock || showSmallTitle || stuck) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
                 else Modifier
             ).then(if (coverGlow) Modifier.coverGlow() else Modifier),
             contentPadding = PaddingValues(top = statusBar + if (showTopBar) LibraryBarHeight else 0.dp)
@@ -273,7 +283,7 @@ private fun LargeTitleListBody(
                     .fillMaxWidth()
                     .height(stickyHeight)
                     .then(
-                        if (showSmallTitle) Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
+                        if (stuck) Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
                         // At rest nothing scrolls under it yet: see-through, so a page's colour
                         // glow runs on behind it instead of stopping at a black band.
                         else if (coverGlow) Modifier else Modifier.background(paper)
@@ -297,7 +307,7 @@ private fun LargeTitleListBody(
         )
         // With no title bar, the status bar strip above a stuck sticky row is glass too, so the
         // list doesn't show through behind the clock.
-        if (!showTopBar && stickyContent != null && showSmallTitle) {
+        if (!showTopBar && stickyContent != null && stuck) {
             Box(Modifier.fillMaxWidth().height(statusBar).frostedSurface(backdrop, shape = RectangleShape, drawBorder = false))
         }
         // Over a sticky row it leaves with the large title, instead of sitting on the row.
@@ -355,6 +365,15 @@ internal fun LargeTitleGrid(
                 ?: if (gridState.firstVisibleItemIndex > 1) barHeightPx else info.viewportEndOffset
         }
     }
+    // The sticky row turns to glass only once it's stuck, when the list starts going under it.
+    val stuck by remember(gridState) {
+        derivedStateOf {
+            val info = gridState.layoutInfo
+            info.visibleItemsInfo.firstOrNull { it.index == 1 }
+                ?.let { it.offset.y - info.viewportStartOffset <= barHeightPx }
+                ?: (gridState.firstVisibleItemIndex > 1)
+        }
+    }
     val bottomInset = LocalMiniPlayerInset.current + 24.dp
 
     Box(Modifier.fillMaxSize().extendBehindStatusBar(statusBar).background(paper)) {
@@ -362,7 +381,7 @@ internal fun LargeTitleGrid(
             state = gridState,
             columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize().then(
-                if ((captureForDock || showSmallTitle) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
+                if ((captureForDock || showSmallTitle || stuck) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
                 else Modifier
             ),
             horizontalArrangement = Arrangement.spacedBy(15.dp),
@@ -383,7 +402,7 @@ internal fun LargeTitleGrid(
                     .fillMaxWidth()
                     .height(SearchStickyHeight)
                     .then(
-                        if (showSmallTitle) Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
+                        if (stuck) Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
                         else Modifier.background(paper)
                     )
             ) { stickyContent() }
@@ -717,13 +736,30 @@ internal fun LibraryFloatingMenu(
                 }
                 x.coerceIn(margin, (maxWidth - menuWidth - margin).coerceAtLeast(margin))
             }
-            val top = with(density) { ((bounds?.top ?: 0f) + offsetY).toDp() }
+            // Under the anchor when it fits; above it when it doesn't (a row low on the screen),
+            // and never past the system bars, so every row stays reachable.
+            val anchorTop = bounds?.top ?: 0f
+            val leftPx = with(density) { left.roundToPx() }
+            val edgePx = with(density) { margin.roundToPx() }
+            val topLimit = WindowInsets.statusBars.getTop(density) + edgePx
+            val bottomInset = WindowInsets.navigationBars.getBottom(density) + edgePx
             val spec = spring<Float>(dampingRatio = 0.7f, stiffness = 340f)
             AnimatedVisibility(
                 visible = show,
                 enter = fadeIn(spec) + scaleIn(spec, initialScale = 0.618f, transformOrigin = origin),
                 exit = fadeOut(spec) + scaleOut(spec, targetScale = 0.618f, transformOrigin = origin),
-                modifier = Modifier.offset(x = left, y = top)
+                modifier = Modifier.layout { measurable, constraints ->
+                    val menu = measurable.measure(androidx.compose.ui.unit.Constraints())
+                    val bottomLimit = constraints.maxHeight - bottomInset
+                    val below = (anchorTop + offsetY).toInt()
+                    val above = (anchorTop - menu.height).toInt()
+                    val y = when {
+                        below + menu.height <= bottomLimit -> below
+                        offsetYPx != null && above >= topLimit -> above
+                        else -> (bottomLimit - menu.height).coerceAtLeast(topLimit)
+                    }
+                    layout(constraints.maxWidth, constraints.maxHeight) { menu.place(leftPx, y) }
+                }
             ) {
                 val nav = remember { MenuNav() }
                 CompositionLocalProvider(LocalMenuNav provides nav) {

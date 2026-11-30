@@ -216,6 +216,8 @@ class LibraryViewModel(private val repository: MusicRepository) : ViewModel() {
         val id = repository.createPlaylist(name)
         songs.forEach { repository.addSongToPlaylist(id, it) }
     }
+    fun renamePlaylist(playlistId: Long, name: String) = viewModelScope.launch { repository.renamePlaylist(playlistId, name) }
+
     fun deletePlaylist(playlistId: Long, removeSongs: Boolean) = viewModelScope.launch {
         if (playlistPinKey(playlistId) in _pinnedKeys.value) togglePin(playlistPinKey(playlistId))
         repository.deletePlaylist(playlistId, removeSongs)

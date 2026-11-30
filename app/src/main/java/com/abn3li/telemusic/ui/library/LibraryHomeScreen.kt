@@ -59,8 +59,17 @@ private class LibraryEntry(
     val creator: String,
     val addedAtMillis: Long,
     val offline: Boolean,
-    val onOpen: () -> Unit
+    val onOpen: () -> Unit,
+    // Its songs as queue ids, for Play, Shuffle and Add to Queue; empty when they can't be had.
+    val songs: (suspend () -> List<Long>)? = null,
+    val onRename: (() -> Unit)? = null,
+    val onDelete: (() -> Unit)? = null,
+    // Unfollow for an artist, Remove from Library for an album.
+    val onRemove: (() -> Unit)? = null
 )
+
+/** A playlist the Library is asked to rename or delete: one on the phone, or one on YouTube. */
+private class PlaylistTarget(val title: String, val phoneId: Long?, val youtubeId: String?, val youtube: com.abn3li.telemusic.data.browse.BrowseCollection? = null, val own: Boolean = true)
 
 private enum class LibraryFilter(val label: String) { PLAYLISTS("Playlists"), ARTISTS("Artists"), ALBUMS("Albums") }
 
@@ -76,8 +85,8 @@ private class LibraryViewPrefs(context: Context) {
     var grid: Boolean = prefs.getBoolean("grid", false)
         set(value) { field = value; prefs.edit { putBoolean("grid", value) } }
     /** The one-time "new look" sheet has been answered (or wasn't needed). */
-    var mergeDone: Boolean = prefs.getBoolean("merge_done_v2", false)
-        set(value) { field = value; prefs.edit { putBoolean("merge_done_v2", value) } }
+    var mergeDone: Boolean = prefs.getBoolean("merge_done_v3", false)
+        set(value) { field = value; prefs.edit { putBoolean("merge_done_v3", value) } }
 }
 
 /**
@@ -148,32 +157,71 @@ fun LibraryHomeScreen(
     var sort by remember { mutableStateOf(prefs.sort) }
     var grid by remember { mutableStateOf(prefs.grid) }
     var createPlaylist by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<PlaylistTarget?>(null) }
+    var deleting by remember { mutableStateOf<PlaylistTarget?>(null) }
     val scope = rememberCoroutineScope()
+    val repo = app.musicRepository
+    val sortTitle = com.abn3li.telemusic.repository.SortField.TITLE
+    // A YouTube page's songs: an artist's top songs, else the page's own list.
+    suspend fun youtubeSongs(browseId: String, params: String? = null): List<Long> {
+        val content = runCatching { app.discoveryRepository.browse(browseId, params) }.getOrNull() ?: return emptyList()
+        return repo.queueIdsForStreams(content.artist?.topSongs ?: content.tracks)
+    }
+    val sync by app.settingsStore.sync.collectAsState()
+    // Only the account's own YouTube playlists can be renamed or deleted; a saved one is
+    // removed from the library instead. Its page says which.
+    fun checkOwn(p: com.abn3li.telemusic.data.browse.BrowseCollection, then: (PlaylistTarget) -> Unit) {
+        scope.launch {
+            val page = runCatching { app.discoveryRepository.browse(p.browseId, p.params) }.getOrNull()
+            if (page == null || (page.tracks.isEmpty() && page.header == null)) {
+                android.widget.Toast.makeText(context, "Needs internet", android.widget.Toast.LENGTH_SHORT).show(); return@launch
+            }
+            then(PlaylistTarget(p.title, null, p.browseId, p, own = page.account?.own != false))
+        }
+    }
+    // Unfollow and Remove reach the account only with its switch on; without it, the account's
+    // own ones would come back, so they don't offer it.
+    val accountChanges = account.signedIn && sync.albumsArtists
 
-    val entries = remember(songCountAll, likedTotal, playlists, artists, albums, smartCounts, telegramCovers, youtubePlaylists, showYouTube, followedArtists, savedAlbums, accountAlbums, accountArtists) {
+    val entries = remember(songCountAll, likedTotal, playlists, artists, albums, smartCounts, telegramCovers, youtubePlaylists, showYouTube, followedArtists, savedAlbums, accountAlbums, accountArtists, sync, accountChanges) {
         buildList {
             add(LibraryEntry("page:songs", "Songs", songCount(songCountAll), EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(),
-                Icons.Rounded.MusicNote, "You", Long.MAX_VALUE, false, onOpenSongs))
+                Icons.Rounded.MusicNote, "You", Long.MAX_VALUE, false, onOpenSongs,
+                songs = { repo.observeLibrary(sortTitle, true).first().map { it.telegramMessageId } }))
             add(LibraryEntry(smartPinKey(SmartPlaylistKind.LIKED), SmartPlaylistKind.LIKED.label, songCount(likedTotal),
-                EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), SmartPlaylistKind.LIKED.icon(), "You", 0, false) { onOpenSmartPlaylist(SmartPlaylistKind.LIKED) })
+                EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), SmartPlaylistKind.LIKED.icon(), "You", 0, false,
+                { onOpenSmartPlaylist(SmartPlaylistKind.LIKED) }, songs = { likedSongIds(app) }))
             add(LibraryEntry(smartPinKey(SmartPlaylistKind.TELEGRAM), SmartPlaylistKind.TELEGRAM.label, songCount(smartCounts.telegram),
-                EntryKind.PLAYLIST, EntrySource.TELEGRAM, telegramCovers, SmartPlaylistKind.TELEGRAM.icon(), "Telegram", 0, false) { onOpenSmartPlaylist(SmartPlaylistKind.TELEGRAM) })
+                EntryKind.PLAYLIST, EntrySource.TELEGRAM, telegramCovers, SmartPlaylistKind.TELEGRAM.icon(), "Telegram", 0, false,
+                { onOpenSmartPlaylist(SmartPlaylistKind.TELEGRAM) }, songs = { repo.observeTelegramSongs(sortTitle, true).first().map { it.telegramMessageId } }))
             add(LibraryEntry(smartPinKey(SmartPlaylistKind.DOWNLOADED), "Downloads", songCount(smartCounts.downloaded),
-                EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), Icons.Rounded.FileDownload, "You", 0, true, onOpenDownloads))
+                EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), Icons.Rounded.FileDownload, "You", 0, true, onOpenDownloads,
+                songs = { repo.observeDownloadedSongs(sortTitle, true).first().map { it.telegramMessageId } }))
             if (smartCounts.local > 0) {
                 add(LibraryEntry("page:local", "Local music", songCount(smartCounts.local), EntryKind.PLAYLIST, EntrySource.PHONE,
-                    emptyList(), Icons.Outlined.Folder, "You", 0, true, onOpenLocalMusic))
+                    emptyList(), Icons.Outlined.Folder, "You", 0, true, onOpenLocalMusic,
+                    songs = { repo.observeLibrary(sortTitle, true).first().filter { it.isLocalImport }.map { it.telegramMessageId } }))
             }
             playlists.sortedByDescending { it.createdAtMillis }.forEach { p ->
                 add(LibraryEntry(playlistPinKey(p.id), p.name, if (showYouTube) "Playlist • On this phone" else "Playlist",
-                    EntryKind.PLAYLIST, EntrySource.PHONE, p.covers, null, "You", p.createdAtMillis, false) { onOpenPlaylist(p.id, p.name) })
+                    EntryKind.PLAYLIST, EntrySource.PHONE, p.covers, null, "You", p.createdAtMillis, false, { onOpenPlaylist(p.id, p.name) },
+                    songs = { repo.observeSongsInPlaylist(p.id).first().map { it.telegramMessageId } },
+                    onRename = { renaming = PlaylistTarget(p.name, p.id, null) },
+                    onDelete = { deleting = PlaylistTarget(p.name, p.id, null) }))
             }
             // YouTube's Liked Music is inside Liked Songs, not a second item.
             youtubePlaylists.filter { it.browseId != "VLLM" }.forEach { p ->
                 add(LibraryEntry("y:${p.browseId}", p.title, "Playlist • YouTube", EntryKind.PLAYLIST, EntrySource.YOUTUBE,
-                    listOfNotNull(p.thumbnailUrl), if (p.browseId == "VLLM") Icons.Rounded.Star else null, "YouTube", 0, false) {
-                    onOpenYouTubePlaylist(p.browseId, p.title, p.params)
-                })
+                    listOfNotNull(p.thumbnailUrl), if (p.browseId == "VLLM") Icons.Rounded.Star else null, "YouTube", 0, false,
+                    { onOpenYouTubePlaylist(p.browseId, p.title, p.params) },
+                    songs = { youtubeSongs(p.browseId, p.params) },
+                    onRename = if (sync.playlistsEditable) { {
+                        checkOwn(p) { t ->
+                            if (t.own) renaming = t
+                            else android.widget.Toast.makeText(context, "Only your own playlists can be renamed", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    } } else null,
+                    onDelete = if (sync.playlistsEditable) { { checkOwn(p) { deleting = it } } } else null))
             }
             // Saved albums and followed artists open their YouTube Music page (its In Your Library
             // part lists the songs kept here); one added from the Library's own page is looked up
@@ -210,8 +258,18 @@ fun LibraryHomeScreen(
                         }
                     }
                 }
+                val inApp = saved.title.lowercase() in albumsInApp
+                val inAccount = accountAlbums.any { it.title.equals(saved.title, true) }
                 add(LibraryEntry("al:${saved.title.lowercase()}", saved.title, listOfNotNull("Album", artist).joinToString(" • "),
-                    EntryKind.ALBUM, null, listOfNotNull(saved.coverUrl ?: local?.albumArtUrl), null, artist ?: "", -i.toLong(), false, open))
+                    EntryKind.ALBUM, null, listOfNotNull(saved.coverUrl ?: local?.albumArtUrl), null, artist ?: "", -i.toLong(), false, open,
+                    songs = {
+                        val online = saved.youtubeId?.takeIf { LibraryFollows.isOnline(context) }?.let { youtubeSongs(it) }.orEmpty()
+                        online.ifEmpty { local?.let { repo.observeSongsByAlbum(it.album, sortTitle, true, trackOrder = true).first().map { s -> s.telegramMessageId } }.orEmpty() }
+                    },
+                    onRemove = if (accountChanges || (inApp && !inAccount)) { {
+                        LibraryFollows.setSaved(context, saved.title, false)
+                        AccountLibrary.sendAlbum(app, saved.title, artist, saved.youtubeId, null, false)
+                    } } else null))
             }
             val artistsByName = artists.associateBy { it.artist.lowercase() }
             val artistsInApp = followedArtists.map { it.name.lowercase() }.toSet()
@@ -240,8 +298,18 @@ fun LibraryHomeScreen(
                         }
                     }
                 }
+                val inApp = f.name.lowercase() in artistsInApp
+                val inAccount = accountArtists.any { it.title.equals(f.name, true) }
                 add(LibraryEntry("ar:${f.name.lowercase()}", f.name, "Artist", EntryKind.ARTIST, null,
-                    listOfNotNull(f.photoUrl ?: kept?.albumArtUrl), null, f.name, -i.toLong(), false, open))
+                    listOfNotNull(f.photoUrl ?: kept?.albumArtUrl), null, f.name, -i.toLong(), false, open,
+                    songs = {
+                        val online = f.youtubeId?.takeIf { LibraryFollows.isOnline(context) }?.let { youtubeSongs(it) }.orEmpty()
+                        online.ifEmpty { kept?.let { repo.observeSongsByArtist(it.artist, sortTitle, true).first().map { s -> s.telegramMessageId } }.orEmpty() }
+                    },
+                    onRemove = if (accountChanges || (inApp && !inAccount)) { {
+                        LibraryFollows.setFollowed(context, f.name, false)
+                        AccountLibrary.sendArtist(app, f.name, f.youtubeId, false)
+                    } } else null))
             }
         }
     }
@@ -308,28 +376,21 @@ fun LibraryHomeScreen(
                     color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp))
             }
         }
-        val canCreate = filter == null || filter == LibraryFilter.PLAYLISTS
         if (grid) {
-            val rows = (shown.map<LibraryEntry, LibraryEntry?> { it } + if (canCreate) listOf(null) else emptyList()).chunked(3)
-            items(rows.size, key = { "grid_${rows[it].firstOrNull()?.key ?: "create"}" }, contentType = { "library_grid_row" }) { i ->
+            val rows = shown.chunked(3)
+            items(rows.size, key = { "grid_${rows[it].first().key}" }, contentType = { "library_grid_row" }) { i ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (column in 0 until 3) {
                         val entry = rows[i].getOrNull(column)
                         Box(Modifier.weight(1f)) {
-                            when {
-                                entry != null -> LibraryGridTile(entry, entry.key in pinnedKeys) { viewModel.togglePin(entry.key) }
-                                column == rows[i].size - 1 && canCreate && i == rows.lastIndex -> CreateGridTile { createPlaylist = true }
-                            }
+                            if (entry != null) LibraryGridTile(entry, entry.key in pinnedKeys, callbacks) { viewModel.togglePin(entry.key) }
                         }
                     }
                 }
             }
         } else {
             items(shown, key = { it.key }, contentType = { "library_row" }) { entry ->
-                LibraryEntryRow(entry, entry.key in pinnedKeys) { viewModel.togglePin(entry.key) }
-            }
-            if (canCreate) item("create", contentType = "library_row") {
-                CreateRow { createPlaylist = true }
+                LibraryEntryRow(entry, entry.key in pinnedKeys, callbacks) { viewModel.togglePin(entry.key) }
             }
         }
     }
@@ -340,11 +401,24 @@ fun LibraryHomeScreen(
         if (!home.loaded || prefs.mergeDone) return@LaunchedEffect
         if (home.allIds.isEmpty()) prefs.mergeDone = true else mergeOpen = true
     }
+    // The app's likes that the account doesn't have yet (by video, or a Telegram song's known copy).
+    val likesToOffer by produceState(emptyList<com.abn3li.telemusic.data.local.SongEntity>(), mergeOpen, account.signedIn, youtubeLikes) {
+        if (!mergeOpen || !account.signedIn) { value = emptyList(); return@produceState }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val onYouTube = youtubeLikes.mapTo(HashSet()) { it.videoId }
+            repo.observeFavorites(sortTitle, true).first().filter { s ->
+                (s.youtubeVideoId != null || s.telegramFileId != 0) &&
+                    (s.youtubeVideoId ?: com.abn3li.telemusic.data.youtube.SongTwins.youtubeTwin(context, s)) !in onYouTube
+            }
+        }
+    }
     if (mergeOpen) LibraryMergeSheet(
         albums = albums.filter { a -> savedAlbums.none { it.title.equals(a.album, true) } },
         artists = artists.filter { a -> followedArtists.none { it.name.equals(a.artist, true) } },
+        likes = likesToOffer,
         signedIn = account.signedIn,
-        onAdd = { pickedAlbums, pickedArtists ->
+        onAdd = { pickedAlbums, pickedArtists, pickedLikes ->
+            if (pickedLikes.isNotEmpty()) app.youtubeLibrary.likeFromApp(pickedLikes)
             pickedAlbums.forEach { LibraryFollows.setSaved(context, it.album, true, artist = it.artist, coverUrl = it.albumArtUrl) }
             pickedArtists.forEach { LibraryFollows.setFollowed(context, it.artist, true, photoUrl = it.albumArtUrl) }
             AccountLibrary.sendMany(app, pickedArtists.map { it.artist to null }, pickedAlbums.map { it.album to it.artist })
@@ -352,6 +426,48 @@ fun LibraryHomeScreen(
         },
         onStartFresh = { prefs.mergeDone = true; mergeOpen = false }
     )
+    renaming?.let { target ->
+        var name by remember(target) { mutableStateOf(target.title) }
+        AppAlert(
+            title = "Rename Playlist",
+            onDismiss = { renaming = null },
+            actions = listOf(
+                AlertAction("Cancel") { renaming = null },
+                AlertAction("Rename", bold = true, enabled = name.isNotBlank() && name.trim() != target.title) {
+                    val newName = name.trim()
+                    renaming = null
+                    target.phoneId?.let { viewModel.renamePlaylist(it, newName) }
+                    target.youtubeId?.let { id -> app.workScope.launch { app.youtubeLibrary.rename(id, newName) } }
+                }
+            )
+        ) { AlertTextField(name, { name = it }, "Playlist name") }
+    }
+    deleting?.let { target ->
+        val phoneId = target.phoneId
+        AppAlert(
+            title = if (target.phoneId == null && !target.own) "Remove \"${target.title}\"?" else "Delete \"${target.title}\"?",
+            message = if (phoneId != null) "\"Playlist only\" keeps all the songs in your library. \"Playlist and songs\" deletes them too, but your liked and downloaded songs stay."
+                else if (target.own) "It's deleted from your YouTube account too."
+                else "It's someone else's playlist, so it's removed from your YouTube library.",
+            onDismiss = { deleting = null },
+            actions = if (phoneId != null) listOf(
+                AlertAction("Delete Playlist Only", destructive = true) { deleting = null; viewModel.deletePlaylist(phoneId, removeSongs = false) },
+                AlertAction("Delete Playlist and Songs", destructive = true) { deleting = null; viewModel.deletePlaylist(phoneId, removeSongs = true) },
+                AlertAction("Cancel", bold = true) { deleting = null }
+            ) else listOf(
+                AlertAction("Cancel", bold = true) { deleting = null },
+                AlertAction(if (target.own) "Delete" else "Remove", destructive = true) {
+                    deleting = null
+                    val id = target.youtubeId ?: return@AlertAction
+                    app.workScope.launch {
+                        val gone = if (target.own) app.youtubeLibrary.delete(id)
+                            else target.youtube?.let { app.youtubeLibrary.setSaved(it, false) } == true
+                        if (gone && "y:$id" in viewModel.pinnedKeys.value) viewModel.togglePin("y:$id")
+                    }
+                }
+            )
+        )
+    }
     if (createPlaylist) NewPlaylistDialog(
         onCreate = { name -> viewModel.createPlaylist(name); createPlaylist = false },
         onDismiss = { createPlaylist = false }
@@ -468,9 +584,21 @@ private fun EntrySubtitle(entry: LibraryEntry, pinned: Boolean, fontSize: Float)
 /** Long-press on an entry: pin it to the top or take it off. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, onTogglePin: () -> Unit, modifier: Modifier,
+private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: LibraryCallbacks, onTogglePin: () -> Unit, modifier: Modifier,
     content: @Composable () -> Unit) {
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    // Loads the songs, then hands them on; says so when there are none to play. Runs on even if
+    // the row scrolls away meanwhile.
+    fun withSongs(use: (List<Long>) -> Unit) {
+        val load = entry.songs ?: return
+        (context.applicationContext as TgMusicApp).workScope.launch {
+            val ids = runCatching { load() }.getOrDefault(emptyList())
+            if (ids.isEmpty()) android.widget.Toast.makeText(context,
+                if (LibraryFollows.isOnline(context)) "No songs here yet" else "Needs internet", android.widget.Toast.LENGTH_SHORT).show()
+            else use(ids)
+        }
+    }
     var menuOpen by remember { mutableStateOf(false) }
     var heightPx by remember { mutableIntStateOf(0) }
     Box(modifier.onSizeChanged { heightPx = it.height }) {
@@ -478,14 +606,41 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, onTogglePin: () 
             haptics.performHapticFeedback(HapticFeedbackType.LongPress); menuOpen = true
         })) { content() }
         LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, alignStart = true, offsetYPx = heightPx) {
+            if (entry.songs != null) {
+                LibraryMenuItem("Play", Icons.Rounded.PlayArrow) { menuOpen = false; withSongs { callbacks.onPlayCollection(it, false) } }
+                LibraryMenuDivider()
+                LibraryMenuItem("Shuffle", Icons.Rounded.Shuffle) { menuOpen = false; withSongs { callbacks.onPlayCollection(it, true) } }
+                LibraryMenuDivider()
+                LibraryMenuItem("Add to Queue", Icons.AutoMirrored.Rounded.QueueMusic) {
+                    menuOpen = false
+                    withSongs { ids ->
+                        callbacks.onPlayNextAll(ids)
+                        android.widget.Toast.makeText(context, "Added to Queue", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                LibraryMenuGroupGap()
+            }
             LibraryMenuItem(if (pinned) "Unpin" else "Pin to Top", Icons.Rounded.PushPin) { menuOpen = false; onTogglePin() }
+            entry.onRename?.let { rename ->
+                LibraryMenuDivider()
+                LibraryMenuItem("Rename", Icons.Rounded.Edit) { menuOpen = false; rename() }
+            }
+            val remove = entry.onDelete ?: entry.onRemove
+            if (remove != null) {
+                LibraryMenuGroupGap()
+                LibraryMenuItem(
+                    when { entry.onDelete != null -> "Delete Playlist"; entry.kind == EntryKind.ARTIST -> "Unfollow"; else -> "Remove from Library" },
+                    if (entry.onDelete != null) Icons.Rounded.Delete else Icons.Rounded.RemoveCircleOutline,
+                    destructive = true
+                ) { menuOpen = false; remove() }
+            }
         }
     }
 }
 
 @Composable
-private fun LibraryEntryRow(entry: LibraryEntry, pinned: Boolean, onTogglePin: () -> Unit) {
-    PinnableEntry(entry, pinned, onTogglePin, Modifier.fillMaxWidth()) {
+private fun LibraryEntryRow(entry: LibraryEntry, pinned: Boolean, callbacks: LibraryCallbacks, onTogglePin: () -> Unit) {
+    PinnableEntry(entry, pinned, callbacks, onTogglePin, Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             EntryCover(entry, 56.dp)
             Column(Modifier.weight(1f).padding(start = 13.dp)) {
@@ -498,8 +653,8 @@ private fun LibraryEntryRow(entry: LibraryEntry, pinned: Boolean, onTogglePin: (
 }
 
 @Composable
-private fun LibraryGridTile(entry: LibraryEntry, pinned: Boolean, onTogglePin: () -> Unit) {
-    PinnableEntry(entry, pinned, onTogglePin, Modifier.fillMaxWidth()) {
+private fun LibraryGridTile(entry: LibraryEntry, pinned: Boolean, callbacks: LibraryCallbacks, onTogglePin: () -> Unit) {
+    PinnableEntry(entry, pinned, callbacks, onTogglePin, Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             EntryCover(entry, null)
             Spacer(Modifier.height(7.dp))
@@ -507,27 +662,6 @@ private fun LibraryGridTile(entry: LibraryEntry, pinned: Boolean, onTogglePin: (
             Spacer(Modifier.height(2.dp))
             EntrySubtitle(entry, pinned, 11.5f)
         }
-    }
-}
-
-@Composable
-private fun CreateRow(onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Add, null, tint = ink, modifier = Modifier.size(26.dp))
-        }
-        Text("New Playlist", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 13.dp))
-    }
-}
-
-@Composable
-private fun CreateGridTile(onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(9.dp)).background(ink.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Add, null, tint = ink, modifier = Modifier.size(30.dp))
-        }
-        Spacer(Modifier.height(7.dp))
-        Text("New Playlist", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

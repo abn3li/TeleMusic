@@ -181,7 +181,8 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
             onOpenAlbum = { album -> navController.navigate(Routes.album(album)) },
             onOpenArtistSongs = { artist -> navController.navigate(Routes.artistSongs(artist)) },
             onToggleShuffle = { playerViewModel.toggleShuffle() },
-            onTogglePlayPause = { playerViewModel.togglePlayPause() }
+            onTogglePlayPause = { playerViewModel.togglePlayPause() },
+            onPlayNextAll = { ids -> playerViewModel.playNext(ids) }
         )
     }
 

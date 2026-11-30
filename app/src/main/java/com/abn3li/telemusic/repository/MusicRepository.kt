@@ -926,6 +926,8 @@ class MusicRepository(
         playlistDao.addSong(PlaylistSongCrossRef(playlistId, songId, addedAtMillis))
     suspend fun playlistExists(playlistId: Long): Boolean = playlistDao.countById(playlistId) > 0
     suspend fun songIdsInPlaylist(playlistId: Long): List<Long> = playlistDao.songIdsInPlaylist(playlistId)
+    suspend fun renamePlaylist(playlistId: Long, name: String) = playlistDao.rename(playlistId, name)
+
     suspend fun setPlaylistHiddenFromTracks(playlistId: Long, hidden: Boolean) = playlistDao.setHiddenFromTracks(playlistId, hidden)
     suspend fun setPlaylistCoverSong(playlistId: Long, songId: Long) = replacePlaylistCover(playlistId, songId, null)
     /** False when the photo couldn't be read; the current cover stays. */
