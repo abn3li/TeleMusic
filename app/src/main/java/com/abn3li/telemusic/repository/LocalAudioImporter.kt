@@ -14,7 +14,9 @@ data class LocalAudioFile(
     val title: String,
     val artist: String,
     val album: String?,
-    val durationSeconds: Int
+    val durationSeconds: Int,
+    val trackNumber: Int? = null,
+    val discNumber: Int? = null
 )
 
 /** The SongEntity.telegramMessageId a given file imports as - derived from its own content URI
@@ -100,7 +102,9 @@ class LocalAudioImporter(private val context: Context) {
                 title = title,
                 artist = artist,
                 album = album,
-                durationSeconds = (durationMs / 1000L).toInt()
+                durationSeconds = (durationMs / 1000L).toInt(),
+                trackNumber = trackTag(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)),
+                discNumber = trackTag(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER))
             )
         } catch (e: Exception) {
             null
@@ -115,17 +119,12 @@ class LocalAudioImporter(private val context: Context) {
      * decoded artwork bytes for every file in a large folder in memory at once for songs that may
      * never even get imported is real avoidable memory pressure. Called once per file, only for
      * the ones the user actually chose to import. */
-    fun extractEmbeddedArtwork(file: LocalAudioFile): ByteArray? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(context, file.uri)
-            retriever.embeddedPicture
-        } catch (e: Exception) {
-            null
-        } finally {
-            runCatching { retriever.release() }
-        }
-    }
+    fun extractEmbeddedArtwork(file: LocalAudioFile): ByteArray? =
+        // FLAC's own picture blocks first (the front cover), then Android's reader.
+        runCatching { EmbeddedArtwork.read(context, file.uri.toString())?.bytes }.getOrNull()
+
+    /** The lyrics kept inside [file], if any (read once, at import). */
+    fun extractEmbeddedLyrics(file: LocalAudioFile): EmbeddedLyrics.Lyrics? = EmbeddedLyrics.read(context, file.uri.toString())
 
     /**
      * Confirms [file]'s own content:// URI is readable right now, so it can be referenced

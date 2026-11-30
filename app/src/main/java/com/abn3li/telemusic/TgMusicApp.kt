@@ -105,6 +105,8 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             // The queue lives on the main thread.
             songsInUse = { kotlinx.coroutines.withContext(Dispatchers.Main) { playbackQueue.songIds() } }
         )
+        // Once, a while after start: songs already on the phone get their own file's cover.
+        appScope.launch(Dispatchers.IO) { kotlinx.coroutines.delay(20_000); musicRepository.recheckFileArtworkOnce() }
         spotifyAccount = com.abn3li.telemusic.data.spotify.SpotifyAccount(this, appScope)
         spotifyDao = db.spotifyDao()
         spotifyImporter = com.abn3li.telemusic.repository.SpotifyImporter(musicRepository, appScope, spotifyAccount, spotifyDao, this)

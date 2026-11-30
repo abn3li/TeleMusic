@@ -90,6 +90,7 @@ import com.abn3li.telemusic.data.local.ArtistSummary
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.repository.SortField
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 
 /** Builds the song-row actions every library page shares. */
@@ -115,7 +116,49 @@ internal fun rememberLibrarySongActions(
             onAddToPlaylist = { id, song -> viewModel.addSongToPlaylist(id, song) },
             onCreatePlaylistAndAdd = { name, song -> viewModel.createPlaylistAndAddSong(name, song) },
             onCreatePlaylistAndAddSongs = { name, songs -> viewModel.createPlaylistAndAddSongs(name, songs) },
-            onFindArtwork = ArtworkFinder(viewModel::artworkChoices, viewModel::setSongArtwork),
+            onFindArtwork = ArtworkFinder(
+                // The stores' covers with YouTube Music's album covers among them (best for
+                // Arabic and songs the stores don't have), each picture once.
+                search = { title, artist, album ->
+                    kotlinx.coroutines.coroutineScope {
+                        val stores = async { viewModel.artworkChoices(title, artist, album) }
+                        val youtube = async {
+                            val query = listOf(album.ifBlank { title }, artist).filter { it.isNotBlank() }.joinToString(" ")
+                            runCatching { app.discoveryRepository.searchCollections(query, com.abn3li.telemusic.data.browse.SearchFilter.ALBUMS) }
+                                .getOrDefault(emptyList()).take(12).mapNotNull { c ->
+                                    com.abn3li.telemusic.data.browse.googleArtworkAtSize(c.thumbnailUrl, 1200)?.let { url ->
+                                        com.abn3li.telemusic.repository.ArtworkChoice(url, c.title,
+                                            c.subtitle?.split("•")?.getOrNull(1)?.trim()?.ifBlank { null }, "YouTube")
+                                    }
+                                }
+                        }
+                        val a = stores.await(); val b = youtube.await()
+                        // One cover per album: the same album from two places (or its deluxe
+                        // edition) shows once, whichever came first.
+                        val brackets = Regex("""\s*[(\[][^)\]]*[)\]]""")
+                        val notWord = Regex("""[^\p{L}\p{N}]+""")
+                        fun albumKey(c: com.abn3li.telemusic.repository.ArtworkChoice): String? {
+                            val album = c.album?.lowercase()?.replace(brackets, "")?.replace(notWord, " ")?.trim()
+                                ?.takeIf { it.isNotEmpty() } ?: return null
+                            return album + "|" + (c.artist ?: artist).lowercase().replace(notWord, " ").trim()
+                        }
+                        val seen = HashSet<String>()
+                        buildList {
+                            for (i in 0 until maxOf(a.size, b.size)) {
+                                listOfNotNull(a.getOrNull(i), b.getOrNull(i)).forEach { c ->
+                                    val key = albumKey(c)
+                                    if (seen.add(c.artworkUrl) && (key == null || seen.add(key))) add(c)
+                                }
+                            }
+                        }
+                    }
+                },
+                use = viewModel::setSongArtwork,
+                usePhoto = viewModel::setSongArtworkPhoto,
+                hasOriginal = viewModel::hasOriginalArtwork,
+                restore = viewModel::restoreOriginalArtwork,
+                albumSize = viewModel::albumSongCount
+            ),
             onGoToArtist = onGoToArtist,
             onGoToAlbum = onGoToAlbum,
             onDownloadSongs = { songs -> app.downloadGate.run { viewModel.downloadSongs(songs) } }

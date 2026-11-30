@@ -72,6 +72,45 @@ class ThumbnailGenerator(private val context: Context) {
         if (made) file.absolutePath else { file.delete(); null }
     }
 
+    /** A cover read from the song's own file, under a new name so no image cache shows the old one. */
+    suspend fun saveFileArtwork(songId: Long, bytes: ByteArray): String? = withContext(Dispatchers.IO) {
+        val file = File(fullArtDirectory, "$songId-${System.currentTimeMillis()}.jpg")
+        runCatching { file.writeBytes(bytes); file.absolutePath }.getOrNull()
+    }
+
+    /** True for a cover this app saved from a song's own file. */
+    fun isFileArtwork(path: String?): Boolean = path != null && File(path).parentFile == fullArtDirectory
+
+    fun deleteFileArtwork(path: String?) { path?.let { File(it) }?.takeIf { it.parentFile == fullArtDirectory }?.delete() }
+
+    /** A new small thumbnail from [bytes], replacing [oldPath] if it is one of ours. */
+    suspend fun replaceThumbnailFromBytes(songId: Long, bytes: ByteArray, oldPath: String?): String? {
+        val file = File(directory, "$songId-${System.currentTimeMillis()}.jpg")
+        val made = decodeAndSave(file, bytes, targetSize = 160, quality = 82)
+        if (made != null) oldPath?.let { File(it) }?.takeIf { it.parentFile == directory && it != file }?.delete()
+        return made
+    }
+
+    private val songCoverDirectory by lazy { File(context.filesDir, "song_covers").apply { mkdirs() } }
+
+    /** A photo picked as a song's cover, copied in at full size. Its path, or null if unreadable. */
+    suspend fun saveSongCover(songId: Long, photo: Uri): String? = withContext(Dispatchers.IO) {
+        val file = File(songCoverDirectory, "$songId-${System.currentTimeMillis()}.jpg")
+        val saved = try { saveScaled(photo, file, 1200, 88, Scale.FIT, memoryCache = false) == null }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+        if (saved) file.absolutePath else { file.delete(); null }
+    }
+
+    /** Deletes a song's small thumbnail when its cover is cleared (only one of ours). */
+    fun deleteThumbnail(path: String?) {
+        path?.let { File(it) }?.takeIf { it.parentFile == directory }?.delete()
+    }
+
+    /** Deletes a cover picked from the phone once no song uses it. */
+    fun deleteSongCover(path: String?) {
+        path?.let { File(it) }?.takeIf { it.parentFile == songCoverDirectory }?.delete()
+    }
+
     fun deletePlaylistCover(path: String) {
         File(path).delete()
         File(playlistCoverThumbPath(path)).delete()

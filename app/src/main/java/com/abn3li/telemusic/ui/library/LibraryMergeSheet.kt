@@ -74,11 +74,8 @@ internal fun LibraryMergeSheet(
     val tabs = MergeTab.entries.filter { it != MergeTab.LIKED || likeChoices.isNotEmpty() }
 
     // Stays until it's answered: Back and taps outside do nothing.
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = {},
-        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
+    // Drawn in the app's own window over everything, edge to edge; Back does nothing here.
+    ContextMenuLayer(onDismissRequest = {}) {
         Column(Modifier.fillMaxSize().background(GroupCardColor).systemBarsPadding().padding(top = 20.dp)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(

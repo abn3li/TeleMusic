@@ -292,10 +292,19 @@ class LibraryViewModel(private val repository: MusicRepository) : ViewModel() {
 
     /** Find Artwork: the covers to choose from, then saving the one picked. Suspend, since the
      * dialog waits for both. */
-    suspend fun artworkChoices(title: String, artist: String) = repository.artworkChoices(title, artist)
+    suspend fun artworkChoices(title: String, artist: String, album: String) = repository.artworkChoices(title, artist, album)
 
-    suspend fun setSongArtwork(song: SongEntity, title: String, artist: String, choice: com.abn3li.telemusic.repository.ArtworkChoice) =
-        repository.setSongArtwork(song, title, artist, choice)
+    suspend fun setSongArtwork(song: SongEntity, title: String, artist: String, choice: com.abn3li.telemusic.repository.ArtworkChoice, wholeAlbum: Boolean) =
+        repository.setSongArtwork(song, title, artist, choice, wholeAlbum)
+
+    suspend fun setSongArtworkPhoto(song: SongEntity, photo: android.net.Uri, wholeAlbum: Boolean) =
+        repository.setSongArtworkPhoto(song, photo, wholeAlbum)
+
+    fun hasOriginalArtwork(song: SongEntity) = repository.hasOriginalArtwork(song)
+
+    suspend fun restoreOriginalArtwork(song: SongEntity, wholeAlbum: Boolean) = repository.restoreOriginalArtwork(song, wholeAlbum)
+
+    suspend fun albumSongCount(song: SongEntity) = repository.albumSongs(song).size
 }
 
 /** Which songs the Songs page lists. */

@@ -131,6 +131,12 @@ interface SongDao {
     @Query("UPDATE songs SET title = :title, artist = :artist, album = :album, albumArtUrl = :albumArtUrl, metadataEnriched = 1 WHERE telegramMessageId = :id")
     suspend fun setSongInfo(id: Long, title: String, artist: String, album: String?, albumArtUrl: String?)
 
+    @Query("UPDATE songs SET albumArtUrl = :albumArtUrl WHERE telegramMessageId = :id")
+    suspend fun setArtwork(id: Long, albumArtUrl: String?)
+
+    @Query("SELECT COUNT(*) FROM songs WHERE albumArtUrl = :albumArtUrl")
+    suspend fun countWithArtwork(albumArtUrl: String): Int
+
     @Query("UPDATE songs SET isFavorite = :isFavorite WHERE telegramMessageId = :id")
     suspend fun setFavorite(id: Long, isFavorite: Boolean)
 

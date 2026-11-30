@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.MusicNote
@@ -295,7 +296,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
         SongContextMenu(song = song, actions = actions, anchorTopPx = rowTopInWindow, onDismiss = { menuOpen = false },
             onFindArtwork = { menuOpen = false; artworkOpen = true })
     }
-    if (artworkOpen) FindArtworkDialog(song, finder = actions.onFindArtwork, onDismiss = { artworkOpen = false })
+    if (artworkOpen) ArtworkPicker(song, finder = actions.onFindArtwork, onDismiss = { artworkOpen = false })
 }
 
 /**
@@ -525,7 +526,6 @@ private fun SongContextCard(
 ) {
     var playlistsOpen by remember { mutableStateOf(false) }
     val isRealLocalImport = song.isLocalImport && song.localFilePath != null
-    val hasArtwork = song.listArtwork != null
     val album = song.album?.takeIf { it.isNotBlank() }
     val editing = LocalLibraryEditing.current
     val context = LocalContext.current
@@ -604,10 +604,10 @@ private fun SongContextCard(
                 CardDivider()
                 CardItem("Share Song File", Icons.Rounded.Share) { onAction { shareSongFile(context, song) } }
             }
-            if (!hasArtwork) {
-                CardDivider()
-                CardItem("Find Artwork…", Icons.Rounded.Image) { onFindArtwork() }
-            }
+            // One item: with a cover it's Refetch Artwork, without one Find Artwork; both open the picker.
+            CardDivider()
+            CardItem(if (song.listArtwork != null) "Refetch Artwork" else "Find Artwork…",
+                if (song.listArtwork != null) Icons.Rounded.Autorenew else Icons.Rounded.Image) { onFindArtwork() }
             CardDivider()
             CardItem("Go to Artist", Icons.Rounded.MicExternalOn) { onAction { actions.onGoToArtist(song.artist) } }
             if (album != null) {
@@ -796,121 +796,4 @@ private fun PickerRow(label: String, standalone: Boolean, onClick: () -> Unit) {
 private fun PickerGroupLabel(label: String, standalone: Boolean) {
     Text(label, color = ink.copy(alpha = 0.5f), fontSize = if (standalone) 12.sp else 11.sp, maxLines = 1,
         modifier = Modifier.padding(start = 19.dp, end = 19.dp, top = 6.dp, bottom = 4.dp))
-}
-
-/** Find Artwork's two steps: the covers for a title/artist, then saving the one picked. */
-internal class ArtworkFinder(
-    val search: suspend (String, String) -> List<ArtworkChoice>,
-    val use: suspend (SongEntity, String, String, ArtworkChoice) -> Unit
-)
-
-/** Find Artwork's covers as plain strings, so they survive a rotation. */
-private val ArtworkChoicesSaver = androidx.compose.runtime.saveable.Saver<List<ArtworkChoice>?, ArrayList<String>>(
-    save = { list -> list?.flatMapTo(ArrayList()) { listOf(it.artworkUrl, it.album ?: "\u0000", it.artist ?: "\u0000") } },
-    restore = { flat -> flat.chunked(3).map { (url, album, artist) ->
-        ArtworkChoice(url, album.takeIf { it != "\u0000" }, artist.takeIf { it != "\u0000" }) } }
-)
-
-/** Correct the song's title/artist, search, then pick a cover from the results. */
-@Composable
-private fun FindArtworkDialog(song: SongEntity, finder: ArtworkFinder, onDismiss: () -> Unit) {
-    // All of it kept across a rotation: what was typed, the covers found and the one picked.
-    var title by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(song.title) }
-    var artist by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(song.artist) }
-    var busy by remember { mutableStateOf(false) }
-    var notFound by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var choices by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = ArtworkChoicesSaver) { mutableStateOf<List<ArtworkChoice>?>(null) }
-    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    val shown = choices
-    if (shown == null) {
-        AppAlert(
-            title = "Find Artwork",
-            message = "Correct the title and artist, then search again.",
-            onDismiss = { if (!busy) onDismiss() },
-            actions = listOf(
-                AlertAction("Cancel", enabled = !busy, onClick = onDismiss),
-                AlertAction("Search", bold = true, enabled = title.isNotBlank(), loading = busy) {
-                    busy = true
-                    scope.launch {
-                        val found = finder.search(title.trim(), artist.trim())
-                        busy = false
-                        if (found.isEmpty()) notFound = true else { picked = 0; choices = found }
-                    }
-                }
-            )
-        ) {
-            AlertTextField(title, { title = it; notFound = false }, "Title")
-            Spacer(Modifier.height(8.dp))
-            AlertTextField(artist, { artist = it; notFound = false }, "Artist")
-            if (notFound) AlertNote("No artwork found for that title and artist.", color = DestructiveRed)
-        }
-    } else {
-        AppAlert(
-            title = "Choose Artwork",
-            message = if (shown.size == 1) "1 cover found" else "${shown.size} covers found",
-            onDismiss = { if (!busy) onDismiss() },
-            actions = listOf(
-                AlertAction("Back", enabled = !busy) { choices = null },
-                AlertAction("Use", bold = true, loading = busy) {
-                    busy = true
-                    scope.launch {
-                        finder.use(song, title.trim(), artist.trim(), shown[picked])
-                        onDismiss()
-                    }
-                }
-            )
-        ) {
-            ArtworkGrid(shown, picked, onPick = { if (!busy) picked = it })
-            val choice = shown[picked]
-            Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                Text(choice.album ?: title.trim(), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                choice.artist?.let {
-                    Text(it, color = ink.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtworkGrid(choices: List<ArtworkChoice>, picked: Int, onPick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        choices.chunked(3).forEachIndexed { row, items ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (column in 0 until 3) {
-                    val index = row * 3 + column
-                    val choice = items.getOrNull(column)
-                    Box(Modifier.weight(1f).aspectRatio(1f)) {
-                        if (choice != null) ArtworkTile(choice, selected = index == picked) { onPick(index) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtworkTile(choice: ArtworkChoice, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .then(if (selected) Modifier.border(2.5.dp, AppAccent, RoundedCornerShape(8.dp)).padding(3.5.dp) else Modifier)
-            .clip(shape)
-            .background(LocalPalette.current.field)
-            .clickable(onClick = onClick)
-    ) {
-        AsyncImage(choice.artworkUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        if (selected) {
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(3.dp).size(18.dp)
-                    .clip(CircleShape).background(AppAccent).border(1.5.dp, Color.White, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
-            }
-        }
-    }
 }

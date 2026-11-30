@@ -38,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -531,6 +532,8 @@ class MusicRepository(
                     durationSeconds = file.durationSeconds,
                     localFilePath = localPath,
                     isLocalImport = true,
+                    trackNumber = file.trackNumber,
+                    discNumber = file.discNumber,
                     // Left unenriched on purpose - metadataEnriched only flips to true once
                     // enrichMissingMetadata() (called right below via the embedded-artwork check,
                     // or by the caller afterward) confirms this song has both real title/artist
@@ -556,6 +559,8 @@ class MusicRepository(
                     songDao.setThumbnailPath(songId, path)
                 }
             }
+            // Lyrics kept in the file itself, so they show without a lookup.
+            localAudioImporter.extractEmbeddedLyrics(file)?.let { songDao.setLyrics(songId, it.plain, it.synced) }
         }
     }
 
@@ -1337,12 +1342,133 @@ class MusicRepository(
         }
     }
 
-    suspend fun artworkChoices(title: String, artist: String): List<ArtworkChoice> =
-        metadataRepository.artworkChoices(title, artist)
+    suspend fun artworkChoices(title: String, artist: String, album: String?): List<ArtworkChoice> =
+        metadataRepository.artworkChoices(title, artist, album)
 
-    /** Saves the corrected title/artist with the cover the person picked, replacing any old one. */
-    suspend fun setSongArtwork(song: SongEntity, newTitle: String, newArtist: String, choice: ArtworkChoice) {
-        songDao.setSongInfo(song.telegramMessageId, newTitle, newArtist, choice.album ?: song.album, choice.artworkUrl)
+    private val fileArt by lazy { appContext.getSharedPreferences("file_artwork", android.content.Context.MODE_PRIVATE) }
+
+    // The cover a song had before it was first changed by hand, so Use Original can bring it back.
+    private val originalArt by lazy { appContext.getSharedPreferences("original_artwork", android.content.Context.MODE_PRIVATE) }
+    private fun keepOriginal(song: SongEntity) {
+        val key = song.telegramMessageId.toString()
+        if (!originalArt.contains(key)) originalArt.edit().putString(key, song.albumArtUrl ?: "").apply()
+    }
+
+    fun hasOriginalArtwork(song: SongEntity): Boolean = originalArt.contains(song.telegramMessageId.toString())
+
+    /** Puts back the cover [song] had before it was changed by hand; with [wholeAlbum], every
+     * song of its album that was changed. */
+    suspend fun restoreOriginalArtwork(song: SongEntity, wholeAlbum: Boolean = false) {
+        for (s in if (wholeAlbum) albumSongs(song) else listOf(song)) {
+            val key = s.telegramMessageId.toString()
+            val original = originalArt.getString(key, null) ?: continue
+            replaceArtwork(s, original.ifEmpty { null })
+            originalArt.edit().remove(key).apply()
+        }
+    }
+
+    /**
+     * The cover inside the song's own file, used in place of one found online: any cover for a
+     * file from the phone, and for a Telegram file only a FLAC's own front cover, big enough to
+     * look sharp (Telegram's small covers are left out on purpose). A cover picked by hand is
+     * never replaced.
+     */
+    suspend fun useFileArtwork(songId: Long, path: String, telegram: Boolean) = withContext(Dispatchers.IO) {
+        if (originalArt.contains(songId.toString())) return@withContext
+        // A Telegram file already found without a usable cover isn't read again.
+        val noneKey = "none:$songId"
+        if (telegram && fileArt.getBoolean(noneKey, false)) return@withContext
+        val picture = (if (telegram) EmbeddedArtwork.flac(appContext, path) else EmbeddedArtwork.read(appContext, path))
+        val usable = picture != null && (!telegram || run {
+            val side = maxOf(picture.width, picture.height).takeIf { it > 0 } ?: run {
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(picture.bytes, 0, picture.bytes.size, bounds)
+                maxOf(bounds.outWidth, bounds.outHeight)
+            }
+            side >= 500
+        })
+        if (!usable || picture == null) {
+            if (telegram) fileArt.edit().putBoolean(noneKey, true).apply()
+            return@withContext
+        }
+        val song = songDao.getById(songId) ?: return@withContext
+        // The cover it had (online, or picked by hand in an older version) stays as Original,
+        // so nothing is lost: Original on the Artwork page brings it back.
+        keepOriginal(song)
+        val full = thumbnailGenerator.saveFileArtwork(songId, picture.bytes) ?: return@withContext
+        val thumb = thumbnailGenerator.replaceThumbnailFromBytes(songId, picture.bytes, song.thumbnailPath)
+        songDao.setArtwork(songId, full)
+        songDao.setThumbnailPath(songId, thumb ?: "")
+    }
+
+    /** Once: songs already on the phone get their file's own cover (see [useFileArtwork]) - files
+     * imported or downloaded before the FLAC picture reader, whose cover came from online. */
+    suspend fun recheckFileArtworkOnce() = withContext(Dispatchers.IO) {
+        if (fileArt.getBoolean("rechecked_v1", false)) return@withContext
+        songDao.observeAll().first().forEach { song ->
+            val path = song.localFilePath ?: return@forEach
+            when {
+                song.isLocalImport -> {
+                    // A cover already read from this file stays; one from online is replaced.
+                    if (!thumbnailGenerator.isFileArtwork(song.albumArtUrl))
+                        runCatching { useFileArtwork(song.telegramMessageId, path, telegram = false) }
+                    // Lyrics and track numbers kept in the file, for songs imported before they were read.
+                    if (song.lyricsPlain.isNullOrBlank() && song.lyricsSynced.isNullOrBlank())
+                        runCatching { EmbeddedLyrics.read(appContext, path)?.let { songDao.setLyrics(song.telegramMessageId, it.plain, it.synced) } }
+                }
+                song.telegramFileId != 0 -> runCatching { useFileArtwork(song.telegramMessageId, path, telegram = true) }
+            }
+        }
+        fileArt.edit().putBoolean("rechecked_v1", true).apply()
+    }
+
+    /** The songs of [song]'s album, [song] included: the same album name and the same main
+     * artist, so another artist's "Greatest Hits" isn't counted in. */
+    suspend fun albumSongs(song: SongEntity): List<SongEntity> {
+        val album = song.album?.takeIf { it.isNotBlank() } ?: return listOf(song)
+        fun mainArtist(name: String) = name.lowercase()
+            .split(",", "&", " feat.", " feat ", " ft.", " ft ", " x ", " with ").first().trim()
+        val artist = mainArtist(song.artist)
+        return observeSongsByAlbum(album, SortField.TITLE, true).first()
+            .filter { mainArtist(it.artist) == artist }
+            .ifEmpty { listOf(song) }
+    }
+
+    /** The cover only (title and artist stay), with a fresh thumbnail; a phone photo no song uses
+     * any more is deleted. */
+    private suspend fun replaceArtwork(song: SongEntity, url: String?) {
+        val old = song.albumArtUrl
+        songDao.setArtwork(song.telegramMessageId, url)
+        val thumbnail = url?.let { thumbnailGenerator.replaceThumbnail(song.telegramMessageId, it, song.thumbnailPath) }
+        if (url == null) thumbnailGenerator.deleteThumbnail(song.thumbnailPath)
+        songDao.setThumbnailPath(song.telegramMessageId, thumbnail ?: "")
+        if (old != null && old != url && songDao.countWithArtwork(old) == 0 && originalArt.all.values.none { it == old }) {
+            thumbnailGenerator.deleteSongCover(old)
+            thumbnailGenerator.deleteFileArtwork(old)
+        }
+    }
+
+    /** A photo from the phone as the cover of [song], or of its whole album. False if it couldn't be read. */
+    suspend fun setSongArtworkPhoto(song: SongEntity, photo: android.net.Uri, wholeAlbum: Boolean): Boolean {
+        val path = thumbnailGenerator.saveSongCover(song.telegramMessageId, photo) ?: return false
+        for (s in if (wholeAlbum) albumSongs(song) else listOf(song)) { keepOriginal(s); replaceArtwork(s, path) }
+        return true
+    }
+
+    /** Saves the corrected title/artist with the cover the person picked, replacing any old one;
+     * with [wholeAlbum], the album's other songs get the same cover (their names stay). */
+    suspend fun setSongArtwork(song: SongEntity, newTitle: String, newArtist: String, choice: ArtworkChoice, wholeAlbum: Boolean = false) {
+        if (wholeAlbum) albumSongs(song).filter { it.telegramMessageId != song.telegramMessageId }.forEach { other ->
+            keepOriginal(other); replaceArtwork(other, choice.artworkUrl)
+        }
+        keepOriginal(song)
+        val oldArt = song.albumArtUrl
+        // The song stays in its own album; the cover's album only fills one that's missing.
+        songDao.setSongInfo(song.telegramMessageId, newTitle, newArtist, song.album?.takeIf { it.isNotBlank() } ?: choice.album, choice.artworkUrl)
+        if (oldArt != null && oldArt != choice.artworkUrl && songDao.countWithArtwork(oldArt) == 0 && originalArt.all.values.none { it == oldArt }) {
+            thumbnailGenerator.deleteSongCover(oldArt)
+            thumbnailGenerator.deleteFileArtwork(oldArt)
+        }
         val thumbnail = thumbnailGenerator.replaceThumbnail(song.telegramMessageId, choice.artworkUrl, song.thumbnailPath)
         // No thumbnail (offline): rows show the picture from its link, and the backfill makes one later.
         songDao.setThumbnailPath(song.telegramMessageId, thumbnail ?: "")
@@ -1554,6 +1680,7 @@ class MusicRepository(
                 committed = true
                 if (exported != null) saved.delete()
                 keepArtworkForOffline(song.displayArtwork)
+                runCatching { useFileArtwork(song.telegramMessageId, finalPath, telegram = true) }
                 finalPath
             } finally {
                 lease.close()
@@ -1584,6 +1711,7 @@ class MusicRepository(
         val finalPath = exportedUri?.toString() ?: path
         // Only the download's own columns: lyrics or a Like saved while it downloaded must stay.
         songDao.setDownloaded(song.telegramMessageId, freshFileId, finalPath, exportedUri?.toString())
+        runCatching { useFileArtwork(song.telegramMessageId, finalPath, telegram = true) }
         if (exportedUri != null) {
             // Through TDLib, not File.delete(): TDLib must know the file is gone, or a later
             // re-download (after "Delete Download") gets told it's already complete.
@@ -1603,6 +1731,7 @@ class MusicRepository(
         songDao.delete(song.telegramMessageId)
         playlistDao.clearCoverSong(song.telegramMessageId)
         forgetKeepBoth(song.telegramMessageId)
+        originalArt.edit().remove(song.telegramMessageId.toString()).apply()
     }
 
     /** A song gone from the library no longer needs its "keep both copies" mark. */
@@ -1672,6 +1801,9 @@ class MusicRepository(
                 // enforceCacheLimit()'s DB-driven accounting no matter how correctly it ran.
                 if (current.localFilePath != progress.local.path) {
                     songDao.setCachedFilePath(current.telegramMessageId, progress.local.path)
+                    // A finished FLAC carries its own front cover.
+                    if (!thumbnailGenerator.isFileArtwork(current.albumArtUrl))
+                        runCatching { useFileArtwork(current.telegramMessageId, progress.local.path, telegram = true) }
                 }
                 enforceCacheLimit(excludeSongId = song.telegramMessageId)
                 return
