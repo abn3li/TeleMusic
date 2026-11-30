@@ -61,7 +61,7 @@ enum class DnsResolver(
     SYSTEM("System Default", "ISP", "", "Uses default network/ISP DNS"),
     CLOUDFLARE("Cloudflare (1.1.1.1)", "Telegram X", "1.1.1.1,1.0.0.1", "Fast, private global DNS resolver"),
     GOOGLE("Google Public (8.8.8.8)", "Telegram X", "8.8.8.8,8.8.4.4", "High-availability global DNS"),
-    SHECAN("Shecan Anti-Censorship", "Nagram X", "178.22.122.100,185.51.200.2", "Bypasses Telegram & site censorship"),
+    SHECAN("Shecan Anti-Censorship", "Nagram X", "178.22.122.100,185.51.200.2", "Bypasses site censorship"),
     FOUR_OH_THREE("403.online Anti-Censorship", "Nagram X", "10.202.10.202,10.202.10.102", "Bypasses domain restrictions"),
     ELECTRO("ElectroTM DNS", "Nagram X", "78.157.42.100,78.157.42.101", "Electro anti-filter DNS"),
     ADGUARD("AdGuard DNS", "Telegram", "94.140.14.14,94.140.15.15", "Secure DNS with tracking protection"),
@@ -85,6 +85,10 @@ class AppSettingsStore(context: Context) {
     init {
         // Left by the old Translate switch that applied to every song.
         if (prefs.contains("lyrics_translation_on")) prefs.edit().remove("lyrics_translation_on").apply()
+        // The DNS used to do nothing, so everyone had Cloudflare set without choosing it. Now that
+        // it's used for real, everyone starts once from the phone's own DNS and picks from there.
+        if (!prefs.getBoolean(KEY_DNS_RESET_DONE, false))
+            prefs.edit().remove(KEY_DNS_RESOLVER).remove(KEY_CUSTOM_DNS_IPS).putBoolean(KEY_DNS_RESET_DONE, true).apply()
     }
 
     val proxySettings: ProxySettings
@@ -92,21 +96,16 @@ class AppSettingsStore(context: Context) {
 
     var dnsResolver: DnsResolver
         get() {
-            val name = prefs.getString(KEY_DNS_RESOLVER, DnsResolver.CLOUDFLARE.name) ?: DnsResolver.CLOUDFLARE.name
-            return runCatching { DnsResolver.valueOf(name) }.getOrDefault(DnsResolver.CLOUDFLARE)
+            val name = prefs.getString(KEY_DNS_RESOLVER, DnsResolver.SYSTEM.name) ?: DnsResolver.SYSTEM.name
+            return runCatching { DnsResolver.valueOf(name) }.getOrDefault(DnsResolver.SYSTEM)
         }
-        // commit(), not apply(): the Settings screen calls this right before killing the process
-        // outright (Runtime.getRuntime().exit(0), to force TDLib to reinit with the new DNS from
-        // byte 0) - apply()'s write is asynchronous, so the process could (and reproducibly did)
-        // die before it ever reached disk, and the old value came back on restart.
+        // Read on every web look-up (see AppDns), so a change applies at once.
         set(value) {
             prefs.edit().putString(KEY_DNS_RESOLVER, value.name).commit()
         }
 
     var customDnsIps: String
         get() = prefs.getString(KEY_CUSTOM_DNS_IPS, "") ?: ""
-        // commit(), not apply() - same reasoning as dnsResolver above, written right before the
-        // same process-killing restart.
         set(value) {
             prefs.edit().putString(KEY_CUSTOM_DNS_IPS, value.trim()).commit()
         }
@@ -428,6 +427,7 @@ class AppSettingsStore(context: Context) {
         private const val KEY_ANIMATED_COVERS_MOBILE = "player_animated_covers_mobile"
         private const val KEY_DNS_RESOLVER = "dns_resolver"
         private const val KEY_CUSTOM_DNS_IPS = "custom_dns_ips"
+        private const val KEY_DNS_RESET_DONE = "dns_reset_to_system_v1"
         private const val KEY_PROXY_ENABLED = "proxy_enabled"
         private const val KEY_PROXY_SERVER = "proxy_server"
         private const val KEY_PROXY_PORT = "proxy_port"

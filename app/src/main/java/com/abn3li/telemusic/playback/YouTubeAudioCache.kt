@@ -39,11 +39,9 @@ class YouTubeAudioCache(private val context: Context) {
         SimpleCache(File(context.filesDir, "youtube_audio"), NoOpCacheEvictor(), StandaloneDatabaseProvider(context))
     }
 
-    private val httpFactory = DefaultHttpDataSource.Factory()
+    // Through the DNS picked in Settings, like the rest of the app.
+    private val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(streamClient)
         .setUserAgent(STREAM_USER_AGENT)
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(15_000)
-        .setReadTimeoutMs(15_000)
 
     /** Reads what's here and fetches the rest, keeping it as it comes. */
     val dataSourceFactory: DataSource.Factory by lazy {
@@ -176,6 +174,12 @@ class YouTubeAudioCache(private val context: Context) {
         // A real browser's: a resolved link is signed for the client that asked for it (yt-dlp,
         // as a browser), and the CDN can refuse or slow an unknown player's User-Agent.
         const val STREAM_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        /** Song streams: through the DNS picked in Settings, 15 s to connect and between reads. */
+        val streamClient: okhttp3.OkHttpClient by lazy {
+            com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
+        }
     }
 }
 

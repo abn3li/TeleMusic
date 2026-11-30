@@ -140,6 +140,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.4.0")
     implementation("androidx.media3:media3-session:1.4.0")
     implementation("androidx.media3:media3-common:1.4.0")
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.0")
     // The decoder's Java/JNI source is vendored; native binaries have a verified build recipe.
     compileOnly("org.checkerframework:checker-qual:3.13.0")
 

@@ -73,9 +73,7 @@ fun TelegramSetupStep(onStarted: () -> Unit) {
                 app.tdlibManager.start(
                     apiId = id,
                     apiHash = apiHash,
-                    initialProxy = app.settingsStore.proxySettings,
-                    dnsResolver = app.settingsStore.dnsResolver,
-                    customDnsIps = app.settingsStore.customDnsIps
+                    initialProxy = app.settingsStore.proxySettings
                 )
                 onStarted()
             }

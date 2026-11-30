@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Context
 import android.util.Log
-import com.abn3li.telemusic.data.settings.DnsResolver
 import com.abn3li.telemusic.data.settings.ProxySettings
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -46,8 +45,6 @@ class TdlibManager(private val context: Context) {
     private var apiId: Int = 0
     private var apiHash: String = ""
     private var initialProxySettings: ProxySettings? = null
-    private var initialDnsResolver: DnsResolver = DnsResolver.CLOUDFLARE
-    private var initialCustomDnsIps: String = ""
 
     // Latest known download progress per fileId (updated from TdApi.UpdateFile on TDLib's own
     // thread, read from a different thread by TdlibDataSource - hence ConcurrentHashMap).
@@ -64,15 +61,11 @@ class TdlibManager(private val context: Context) {
     fun start(
         apiId: Int,
         apiHash: String,
-        initialProxy: ProxySettings? = null,
-        dnsResolver: DnsResolver = DnsResolver.CLOUDFLARE,
-        customDnsIps: String = ""
+        initialProxy: ProxySettings? = null
     ) {
         this.apiId = apiId
         this.apiHash = apiHash
         this.initialProxySettings = initialProxy
-        this.initialDnsResolver = dnsResolver
-        this.initialCustomDnsIps = customDnsIps
         _connectionState.value = if (initialProxy?.enabled == true) TelegramConnectionState.CONNECTING_TO_PROXY else TelegramConnectionState.CONNECTING
         // TDLib's native logging defaults to a very verbose level that writes real message
         // content, chat/message ids and session details straight to Logcat under the "DLTD"
@@ -88,8 +81,8 @@ class TdlibManager(private val context: Context) {
         client?.send(TdApi.SetOption("prefer_ipv6", TdApi.OptionValueBoolean(false))) { }
         client?.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(true))) { }
 
-        // Apply DNS & Proxy settings immediately upon client creation so TDLib uses them from byte 0
-        applyDns(dnsResolver, customDnsIps)
+        // The proxy applies from the first connection. (Telegram has no DNS setting: it reaches
+        // its servers by address, so the DNS picked in Settings is for the rest of the app.)
         applyProxySettings(initialProxy)
     }
 
@@ -125,31 +118,6 @@ class TdlibManager(private val context: Context) {
         }
     }
 
-    /**
-     * Applies custom DNS resolver IPs to TDLib to bypass ISP DNS censorship / poisoning.
-     * Sanitizes comma-separated IP strings and forces socket flush so TDLib re-resolves using the new DNS immediately.
-     */
-    fun applyDns(resolver: DnsResolver, customIps: String = "") {
-        val rawIps = if (resolver == DnsResolver.CUSTOM) customIps else resolver.dnsIps
-        val cleanIps = rawIps.split(",")
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .joinToString(",")
-
-        Log.d("TdlibManager", "Applying clean DNS IPs to TDLib: '$cleanIps'")
-        if (cleanIps.isNotBlank()) {
-            client?.send(TdApi.SetOption("dns_ip_address", TdApi.OptionValueString(cleanIps))) { result ->
-                Log.d("TdlibManager", "SetOption dns_ip_address=$cleanIps result=$result")
-            }
-        } else {
-            client?.send(TdApi.SetOption("dns_ip_address", TdApi.OptionValueString(""))) { }
-        }
-
-        // Toggle online state to flush stale sockets and force TDLib C++ engine to re-resolve via new DNS
-        client?.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(false))) { }
-        client?.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(true))) { }
-    }
-
     private fun handleUpdate(update: TdApi.Object) {
         when (update) {
             is TdApi.UpdateAuthorizationState -> handleAuthState(update.authorizationState)
@@ -178,8 +146,7 @@ class TdlibManager(private val context: Context) {
             is TdApi.AuthorizationStateWaitTdlibParameters -> {
                 check(apiId != 0 && apiHash.isNotBlank()) { "TdlibManager.start() called without real credentials" }
 
-                // Apply initial proxy and DNS settings if configured
-                applyDns(initialDnsResolver, initialCustomDnsIps)
+                // Apply the proxy, if one is set
                 applyProxySettings(initialProxySettings)
 
                 val params = TdApi.SetTdlibParameters().apply {

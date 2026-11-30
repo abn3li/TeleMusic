@@ -40,7 +40,7 @@ data class YouTubePlaylist(val id: String, val title: String)
  */
 class YouTubeLibrary internal constructor(private val app: TgMusicApp, private val scope: CoroutineScope) {
     private val session get() = app.youtubeAccount.state.value.sessionId
-    private val http by lazy { okhttp3.OkHttpClient.Builder()
+    private val http by lazy { com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build() }
 

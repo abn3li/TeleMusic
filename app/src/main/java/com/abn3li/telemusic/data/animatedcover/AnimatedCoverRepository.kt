@@ -56,11 +56,11 @@ class AnimatedCoverRepository(context: Context) {
         CacheDataSource.Factory()
             .setCache(cache)
             .setUpstreamDataSourceFactory(
-                DefaultHttpDataSource.Factory()
-                    .setUserAgent(BROWSER_USER_AGENT)
-                    .setAllowCrossProtocolRedirects(true)
-                    .setConnectTimeoutMs(10_000)
-                    .setReadTimeoutMs(10_000)
+                androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(
+                    com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
+                        .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS).build()
+                ).setUserAgent(BROWSER_USER_AGENT)
             )
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }

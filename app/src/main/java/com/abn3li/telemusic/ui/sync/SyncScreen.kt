@@ -79,10 +79,8 @@ import com.abn3li.telemusic.ui.credentials.TelegramSetupStep
 import com.abn3li.telemusic.ui.library.AppAccent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import com.abn3li.telemusic.ui.settings.DnsResolverRows
 import com.abn3li.telemusic.ui.settings.ProxyRows
 import kotlinx.coroutines.launch
-import com.abn3li.telemusic.ui.settings.dnsAtLaunch
 import com.abn3li.telemusic.ui.settings.rememberTelegramNetworkForm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -237,7 +235,6 @@ fun SyncScreen(onBack: () -> Unit) {
 }
 
 private val ConnectedGreen = Color(0xFF30D158)
-private const val DNS_SAVE_DELAY_MS = 400L
 private const val PROXY_CONNECT_DELAY_MS = 1_000L
 
 /** Whether the app can reach Telegram right now - shown through login, where no code arriving is
@@ -280,22 +277,6 @@ private fun PhoneStep(viewModel: SyncViewModel, connection: TelegramConnectionSt
     val app = context.applicationContext as TgMusicApp
     val store = app.settingsStore
     val network = rememberTelegramNetworkForm(store)
-    // TDLib reads DNS only when it starts, so a changed one needs a restart (as in Settings).
-    val startedDns = remember { dnsAtLaunch(store) }
-    // Saved to the same settings as Settings' DNS row, so the two always show the same. The write
-    // blocks (see AppSettingsStore.dnsResolver), so it's off the main thread, and typed servers
-    // wait for a pause in typing.
-    LaunchedEffect(network.dns, network.customDns) {
-        val resolver = network.dns
-        val custom = network.customDns
-        if (resolver == store.dnsResolver && custom.trim() == store.customDnsIps) return@LaunchedEffect
-        delay(DNS_SAVE_DELAY_MS)
-        withContext(Dispatchers.IO) {
-            store.dnsResolver = resolver
-            store.customDnsIps = custom
-        }
-        network.markSaved(store)
-    }
     // The proxy shares Settings' saved values too, and connects as soon as it's filled in.
     val scope = rememberCoroutineScope()
     var proxyMessage by remember { mutableStateOf<String?>(null) }
@@ -333,7 +314,7 @@ private fun PhoneStep(viewModel: SyncViewModel, connection: TelegramConnectionSt
     var isSubmitting by remember { mutableStateOf(false) }
 
     ConnectionStatus(connection)
-    if (!canSend) GroupFooter("A login code can't be sent until this says Connected. If it stays like this, try another DNS below.")
+    if (!canSend) GroupFooter("A login code can't be sent until this says Connected. If it stays like this, try a proxy below.")
 
     GroupHeader("Phone Number")
     GroupCard {
@@ -367,23 +348,6 @@ private fun PhoneStep(viewModel: SyncViewModel, connection: TelegramConnectionSt
         QrAction(viewModel, enabled = canSend && !isSubmitting) { error = it }
     }
     error?.let { GroupFooter(it, color = DestructiveRed) } ?: GroupFooter("Telegram will send a login code to this number.")
-
-    GroupHeader("DNS")
-    GroupCard {
-        DnsResolverRows(network)
-        if ((network.dns to network.customDns) != startedDns) {
-            GroupDivider()
-            GroupActionRow("Restart to Apply DNS") {
-                // Written right here, synchronously: the process ends next.
-                store.dnsResolver = network.dns
-                store.customDnsIps = network.customDns
-                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                context.startActivity(android.content.Intent.makeRestartActivityTask(intent?.component))
-                Runtime.getRuntime().exit(0)
-            }
-        }
-    }
-    GroupFooter("Helps if your network blocks Telegram's addresses.")
 
     GroupHeader("MTProto Proxy")
     GroupCard {

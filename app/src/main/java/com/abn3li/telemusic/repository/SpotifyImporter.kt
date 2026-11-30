@@ -81,7 +81,7 @@ class SpotifyImporter(
     private val innertube: InnertubeBrowseClient = InnertubeBrowseClient()
 ) {
     private val appContext = context.applicationContext
-    private val http = OkHttpClient.Builder()
+    private val http = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()

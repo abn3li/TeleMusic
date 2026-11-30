@@ -15,7 +15,7 @@ internal fun interface CoverSource {
     fun find(query: CoverQuery): AnimatedCover?
 }
 
-private val http = OkHttpClient.Builder()
+private val http = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
     .connectTimeout(10, TimeUnit.SECONDS)
     .readTimeout(10, TimeUnit.SECONDS)
     .build()

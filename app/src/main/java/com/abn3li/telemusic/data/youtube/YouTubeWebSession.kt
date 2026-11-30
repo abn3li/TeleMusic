@@ -29,7 +29,7 @@ data class YouTubeWebScope(
  */
 internal class YouTubeWebSession(
     private val headers: (String) -> Map<String, String>?,
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    private val http: OkHttpClient = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
 ) {
     private var scope: YouTubeWebScope? = null

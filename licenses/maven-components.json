@@ -714,6 +714,20 @@
     "empty_artifact": false
   },
   {
+    "coordinate": "androidx.media3:media3-datasource-okhttp:1.4.0",
+    "artifact_sha256": "a1fefe3ac8b55086119eafe5631ffdaad492fce559a04f08c5915efcae5233fa",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/androidx.media3-media3-datasource-okhttp-1.4.0.txt",
+    "notice_sha256": "00eda426591fd9ce5682ffc5a212a763d8c6674b0c0f22e134619b575fb5d757",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/media3/media3-datasource-okhttp/1.4.0/media3-datasource-okhttp-1.4.0-sources.jar",
+    "source_sha256": "bb0b46a51d793c99befc53515dd26ede769121eea234338484dfa605c289b612",
+    "source_file": "build/licensing/sources/androidx.media3-media3-datasource-okhttp-1.4.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
     "coordinate": "androidx.media3:media3-datasource:1.4.0",
     "artifact_sha256": "1c0bb41ee88a6bfaf24720bbfe2d29a033abad21c30e0921efbdce6c1fa28842",
     "license": "Apache-2.0",

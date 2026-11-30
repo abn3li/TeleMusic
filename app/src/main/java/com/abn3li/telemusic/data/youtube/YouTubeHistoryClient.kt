@@ -30,7 +30,7 @@ internal class YouTubeHistoryClient(
     // What music.youtube.com said about the session (see YouTubeWebSession), when read.
     private val scope: (String) -> YouTubeWebScope? = { null },
     // Once submission starts, a lost response is ambiguous: do not retry and create duplicates.
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    private val http: OkHttpClient = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
         .callTimeout(15, TimeUnit.SECONDS).build()
 ) {

@@ -29,7 +29,7 @@ class InnertubeBrowseClient(
     // What music.youtube.com said about that session (live version, its own visitor id, a brand
     // account's id), once read - see YouTubeWebSession. Null until then: the defaults below.
     private val webScope: () -> YouTubeWebScope? = { null },
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()

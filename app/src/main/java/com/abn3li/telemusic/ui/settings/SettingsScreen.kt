@@ -170,17 +170,13 @@ fun SettingsScreen(
     val network = rememberTelegramNetworkForm(app.settingsStore)
     val telegramRunning = app.tdlibManager.isStarted
     var proxyStatusMessage by remember { mutableStateOf<String?>(null) }
-    // TDLib reads DNS only when it starts: a changed one offers a restart.
-    val launchDns = remember { dnsAtLaunch(app.settingsStore) }
     var savedDns by remember { mutableStateOf(app.settingsStore.dnsResolver to app.settingsStore.customDnsIps) }
-    // Read from the form, which also follows a change made on Telegram's phone-number step.
-    val dnsNeedsRestart = telegramRunning && (network.dns to network.customDns) != launchDns
     // Proxy fields typed but not connected yet - connected on leaving Settings.
     var proxyEditsPending by remember { mutableStateOf(false) }
 
     // DNS is written with a blocking commit() (see AppSettingsStore.dnsResolver), so never on the
     // main thread while typing: a picked resolver saves in the background, typed servers save
-    // after a pause, or on leaving Settings or on Restart.
+    // after a pause, or on leaving Settings.
     var dnsEditsPending by remember { mutableStateOf(false) }
     fun writeDns(resolver: com.abn3li.telemusic.data.settings.DnsResolver, custom: String) {
         app.settingsStore.dnsResolver = resolver
@@ -576,29 +572,20 @@ fun SettingsScreen(
             }
             SettingsPage.CONNECTION -> LargeTitleList(title = "Connection", onBack = ::closePage, grouped = true) {
                 item("network") {
-                    GroupHeader("Telegram Network")
+                    GroupHeader("DNS")
                     GroupCard {
                         DnsResolverRows(network, icon = { GroupIcon(Icons.Rounded.Dns, TileGreen) }, title = "DNS",
                             onOpenOptions = { openPage(SettingsPage.DNS) }, onChange = ::saveDns)
-                        GroupDivider(start = 57.dp)
+                    }
+                    GroupFooter(DNS_USE_NOTE)
+                    GroupHeader("Telegram")
+                    GroupCard {
                         ProxyRows(
                             network,
                             onMessage = { proxyStatusMessage = it },
                             icon = { GroupIcon(Icons.Rounded.VpnKey, TileIndigo) },
                             onChange = ::saveProxy
                         )
-                        if (dnsNeedsRestart) {
-                            GroupDivider()
-                            GroupActionRow("Restart to Apply DNS") {
-                                // Written right here, synchronously: the process ends next.
-                                writeDns(network.dns, network.customDns)
-                                app.tdlibManager.applyDns(network.dns, network.customDns)
-                                // Restart the process so TDLib starts fresh with the new DNS.
-                                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                                context.startActivity(Intent.makeRestartActivityTask(intent?.component))
-                                Runtime.getRuntime().exit(0)
-                            }
-                        }
                     }
                     proxyStatusMessage?.let { message ->
                         GroupFooter(message, color = if (message.startsWith("Couldn't") || message.startsWith("That")) DestructiveRed else GroupLabelColor)
@@ -692,7 +679,7 @@ fun SettingsScreen(
                 title = "DNS",
                 options = DnsResolver.entries.map { Triple(it.name, it.displayName, "${it.source} · ${it.description}") },
                 selected = network.dns.name,
-                footer = "How Telegram finds its servers. A change applies after a restart.",
+                footer = DNS_USE_NOTE,
                 onPick = { picked ->
                     network.dns = DnsResolver.valueOf(picked)
                     saveDns(false)
@@ -943,3 +930,7 @@ private fun TranslateToPage(selected: String, onPick: (String) -> Unit, onBack: 
         }
     }
 }
+
+/** What the DNS setting does, said where it's picked. */
+internal const val DNS_USE_NOTE = "Used for YouTube, song streams, lyrics, artwork and Spotify. It helps when your network " +
+    "blocks or slows these. Applies at once. Telegram doesn't use DNS: if Telegram is blocked, use a proxy."

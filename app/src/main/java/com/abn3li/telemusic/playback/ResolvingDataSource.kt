@@ -62,11 +62,8 @@ class ResolvingDataSource(
         // googlevideo.com URL is signed for the client that generated it (yt-dlp, impersonating
         // a browser), and YouTube's CDN can reject or throttle requests from an unrecognized
         // player User-Agent even though the URL's signature itself is still valid.
-        private val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+        private val httpDataSourceFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(YouTubeAudioCache.streamClient)
             .setUserAgent(YouTubeAudioCache.STREAM_USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(15_000)
 
         override fun createDataSource(): DataSource =
             ResolvingDataSource(TdlibDataSource(tdlibManager), httpDataSourceFactory, youtubeAudioCache)

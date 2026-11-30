@@ -106,14 +106,6 @@ internal class TelegramNetworkForm(
     }
 }
 
-private var launchDns: Pair<DnsResolver, String>? = null
-
-/** The DNS this run of the app started with, first read before anything can change it. TDLib only
- * reads DNS when it starts, so Settings and the phone-number step both compare against this to
- * know whether a restart is needed. */
-internal fun dnsAtLaunch(store: AppSettingsStore): Pair<DnsResolver, String> =
-    launchDns ?: (store.dnsResolver to store.customDnsIps).also { launchDns = it }
-
 /** The saved DNS and proxy settings, as a form to edit. What was typed survives switching tabs
  * and rotating - unless the settings were saved elsewhere since, and then it starts over from them. */
 @Composable

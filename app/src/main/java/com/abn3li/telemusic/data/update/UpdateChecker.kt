@@ -29,7 +29,7 @@ sealed class UpdateCheckResult {
  * not a bare version string, so the version number is pulled out of the tag rather than assumed
  * to be the whole thing. */
 class UpdateChecker {
-    private val client = OkHttpClient.Builder()
+    private val client = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()

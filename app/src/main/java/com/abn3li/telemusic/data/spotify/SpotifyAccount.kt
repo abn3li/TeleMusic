@@ -71,7 +71,7 @@ class SpotifyAccount(context: Context, private val scope: CoroutineScope) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
     }
-    private val http = OkHttpClient.Builder()
+    private val http = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()

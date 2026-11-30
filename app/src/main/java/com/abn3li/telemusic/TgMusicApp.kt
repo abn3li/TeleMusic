@@ -77,6 +77,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
         val db = AppDatabase.get(this)
         credentialsStore = TelegramCredentialsStore(this)
         settingsStore = AppSettingsStore(this)
+        com.abn3li.telemusic.data.network.AppDns.settings = { settingsStore.dnsResolver to settingsStore.customDnsIps }
         downloadGate = com.abn3li.telemusic.data.settings.DownloadLocationGate(settingsStore)
         tdlibManager = TdlibManager(this)
         playbackQueue = PlaybackQueue()
@@ -135,9 +136,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
     private fun startTelegram() = tdlibManager.start(
         apiId = credentialsStore.getApiId(),
         apiHash = credentialsStore.getApiHash(),
-        initialProxy = settingsStore.proxySettings,
-        dnsResolver = settingsStore.dnsResolver,
-        customDnsIps = settingsStore.customDnsIps
+        initialProxy = settingsStore.proxySettings
     )
 
     /** Leaves the Telegram QR code for the phone number; does nothing on any other step. */
@@ -216,5 +215,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
         // an "expired" cover is re-checked online first - and offline that check fails, so
         // downloaded songs showed no artwork.
         .respectCacheHeaders(false)
+        // Through the DNS picked in Settings, like the rest of the app.
+        .okHttpClient { com.abn3li.telemusic.data.network.AppHttp.client }
         .build()
 }

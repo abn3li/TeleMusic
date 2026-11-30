@@ -24,7 +24,7 @@ interface LyricsOvhApi {
 data class LyricsOvhResponse(val lyrics: String?)
 
 object NetworkModule {
-    val client: OkHttpClient = OkHttpClient.Builder()
+    val client: OkHttpClient = com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
         .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
         .build()
