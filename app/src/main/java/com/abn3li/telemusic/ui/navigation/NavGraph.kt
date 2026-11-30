@@ -167,7 +167,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     )
 
     val libraryViewModel = viewModel<LibraryViewModel>(factory = viewModelFactory {
-        initializer { LibraryViewModel(app.musicRepository) }
+        initializer { LibraryViewModel(app.musicRepository, app.getSharedPreferences("library_sort", android.content.Context.MODE_PRIVATE)) }
     })
 
     val playNext: (Long) -> Unit = remember(playerViewModel) { { id -> playerViewModel.playNext(id) } }

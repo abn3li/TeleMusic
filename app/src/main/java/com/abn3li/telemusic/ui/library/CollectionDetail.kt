@@ -188,6 +188,7 @@ val LocalCollectionPlayback = compositionLocalOf { CollectionPlayback(emptyList(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
     val repository = (LocalContext.current.applicationContext as TgMusicApp).musicRepository
+    // Albums always open in their own track order; a sort picked here lasts only while the page is open.
     var sortField by rememberSaveable { mutableStateOf(SortField.TITLE) }
     var trackOrder by rememberSaveable(album) { mutableStateOf(true) }
     var ascending by rememberSaveable { mutableStateOf(true) }
@@ -795,11 +796,20 @@ private fun PlaylistLikePage(
 ) {
     val source = songs.orEmpty()
     val heroCovers = covers ?: remember(source) { autoPlaylistCovers(source) }
-    var byTitle by rememberSaveable(collectionKey) { mutableStateOf(titleOrderByDefault) }
+    // The chosen sort is kept on the phone for each list, so it's still there next time the page
+    // opens. Telegram Songs starts newest first.
+    val context = LocalContext.current
+    val sortPrefs = remember { context.getSharedPreferences("library_sort", android.content.Context.MODE_PRIVATE) }
+    var byTitle by rememberSaveable(collectionKey) {
+        mutableStateOf(sortPrefs.getBoolean("$collectionKey:title", titleOrderByDefault && collectionKey != "smart:TELEGRAM"))
+    }
     // A list with one set order (Liked Songs: newest like first) offers no sort choices.
     if (fixedOrder) { byTitle = titleOrderByDefault }
     // Flips the chosen order. Title starts A to Z; the other order starts newest first.
-    var reversed by rememberSaveable(collectionKey) { mutableStateOf(false) }
+    var reversed by rememberSaveable(collectionKey) { mutableStateOf(sortPrefs.getBoolean("$collectionKey:reversed", false)) }
+    fun saveSort() {
+        if (!fixedOrder) sortPrefs.edit().putBoolean("$collectionKey:title", byTitle).putBoolean("$collectionKey:reversed", reversed).apply()
+    }
     val list = remember(source, byTitle, reversed) {
         val sorted = when {
             byTitle == titleOrderByDefault -> source
@@ -835,18 +845,18 @@ private fun PlaylistLikePage(
             val custom = editing?.isCustom == true
             if (!fixedOrder) LibrarySortMenu(if (custom) "Custom" else if (byTitle) "Title" else recentLabel) {
                 LibraryMenuItem("Title", Icons.Rounded.SortByAlpha,
-                    checked = byTitle && !custom) { editing?.resetOrder(); byTitle = true; reversed = false; close() }
+                    checked = byTitle && !custom) { editing?.resetOrder(); byTitle = true; reversed = false; saveSort(); close() }
                 LibraryMenuDivider()
                 LibraryMenuItem(recentLabel, Icons.Rounded.Schedule,
-                    checked = !byTitle && !custom) { editing?.resetOrder(); byTitle = false; reversed = false; close() }
+                    checked = !byTitle && !custom) { editing?.resetOrder(); byTitle = false; reversed = false; saveSort(); close() }
                 CustomSortMenuItem(close)
                 LibraryMenuGroupGap()
                 LibraryMenuItem("Ascending", Icons.Rounded.ArrowUpward, checked = ascending && !custom) {
-                    editing?.resetOrder(); reversed = !byTitle; close()
+                    editing?.resetOrder(); reversed = !byTitle; saveSort(); close()
                 }
                 LibraryMenuDivider()
                 LibraryMenuItem("Descending", Icons.Rounded.ArrowDownward, checked = !ascending && !custom) {
-                    editing?.resetOrder(); reversed = byTitle; close()
+                    editing?.resetOrder(); reversed = byTitle; saveSort(); close()
                 }
                 LibraryMenuGroupGap()
                 AlphabetIndexMenuItem(showIndex, usable = byTitle && !custom, unusableText = "Title only") {

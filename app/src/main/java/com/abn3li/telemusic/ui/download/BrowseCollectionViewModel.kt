@@ -75,7 +75,10 @@ class BrowseCollectionViewModel(
     // when the screen closes and this ViewModel is cleared - never a half-imported playlist.
     private val workScope: CoroutineScope
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(BrowseCollectionUiState(title = title))
+    // The last sort picked on any YouTube playlist, kept on the phone.
+    private val sortPrefs = context.getSharedPreferences("library_sort", Context.MODE_PRIVATE)
+    private val _uiState = MutableStateFlow(BrowseCollectionUiState(title = title,
+        sort = runCatching { PlaylistSort.valueOf(sortPrefs.getString("youtube:playlist", null)!!) }.getOrDefault(PlaylistSort.PLAYLIST)))
     val uiState: StateFlow<BrowseCollectionUiState> = _uiState
 
     init {
@@ -136,7 +139,10 @@ class BrowseCollectionViewModel(
         }
     }
 
-    fun setSort(sort: PlaylistSort) = _uiState.update { it.copy(sort = sort) }
+    fun setSort(sort: PlaylistSort) {
+        _uiState.update { it.copy(sort = sort) }
+        sortPrefs.edit().putString("youtube:playlist", sort.name).apply()
+    }
 
     /** Someone else's playlist saved in the account's library, or taken out: shown at once, back if it fails. */
     fun setSaved(saved: Boolean, library: com.abn3li.telemusic.data.youtube.YouTubeLibrary) {

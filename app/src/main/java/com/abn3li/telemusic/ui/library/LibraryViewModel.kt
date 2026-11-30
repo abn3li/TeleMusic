@@ -63,10 +63,15 @@ fun smartPinKey(kind: SmartPlaylistKind) = "s:${kind.name}"
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
-class LibraryViewModel(private val repository: MusicRepository) : ViewModel() {
-    private val _sortField = MutableStateFlow(SortField.TITLE)
+class LibraryViewModel(
+    private val repository: MusicRepository,
+    // Where the Songs page's sort is kept, so it's the same after the app restarts.
+    private val sortPrefs: android.content.SharedPreferences? = null
+) : ViewModel() {
+    private val _sortField = MutableStateFlow(
+        runCatching { SortField.valueOf(sortPrefs?.getString("songs:field", null)!!) }.getOrDefault(SortField.TITLE))
     val sortField: StateFlow<SortField> = _sortField
-    private val _ascending = MutableStateFlow(true)
+    private val _ascending = MutableStateFlow(sortPrefs?.getBoolean("songs:ascending", true) ?: true)
     val ascending: StateFlow<Boolean> = _ascending
 
     // Tracks which song IDs currently have an explicit download in progress, for the
@@ -200,8 +205,12 @@ class LibraryViewModel(private val repository: MusicRepository) : ViewModel() {
     fun selectSortField(f: SortField) {
         if (f != _sortField.value) _ascending.value = f.startsAscending
         _sortField.value = f
+        saveSort()
     }
-    fun setAscending(ascending: Boolean) { _ascending.value = ascending }
+    fun setAscending(ascending: Boolean) { _ascending.value = ascending; saveSort() }
+    private fun saveSort() {
+        sortPrefs?.edit()?.putString("songs:field", _sortField.value.name)?.putBoolean("songs:ascending", _ascending.value)?.apply()
+    }
     fun toggleFavorite(song: SongEntity) = viewModelScope.launch { repository.setFavorite(song, !song.isFavorite) }
     fun addSongToPlaylist(playlistId: Long, song: SongEntity) = viewModelScope.launch { repository.addSongToPlaylist(playlistId, song) }
     fun createPlaylistAndAddSong(name: String, song: SongEntity) = viewModelScope.launch {
