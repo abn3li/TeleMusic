@@ -214,16 +214,18 @@ internal fun LibraryEditingTopBar(edit: LibraryEditing, modifier: Modifier = Mod
 @Composable
 internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEntity>, actions: LibrarySongActions, onPlay: (List<Long>, Boolean) -> Unit) {
     var pickPlaylist by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
     val selectedSongs = edit.ordered(songs).filter { it.telegramMessageId in edit.selected }
     var lastSelection by remember { mutableStateOf<List<SongEntity>>(emptyList()) }
     SideEffect { if (edit.selecting) lastSelection = selectedSongs }
     val displayedSongs = if (edit.selecting) selectedSongs else lastSelection
     val allFavorite = displayedSongs.isNotEmpty() && displayedSongs.all { it.isFavorite }
-    LaunchedEffect(edit.selecting) { if (!edit.selecting) pickPlaylist = false }
+    LaunchedEffect(edit.selecting) { if (!edit.selecting) { pickPlaylist = false; confirmRemove = false } }
     AnimatedVisibility(visible = edit.selecting,
         enter = fadeIn(tween(SelectionEnterMillis)) + slideInVertically(tween(SelectionEnterMillis)) { it / 6 },
         exit = fadeOut(tween(SelectionExitMillis)) + slideOutVertically(tween(SelectionExitMillis)) { it / 6 },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = LocalMiniPlayerInset.current + 8.dp)) {
+        // Clear of the mini player's top edge and its shadow, not tucked under it.
+        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = LocalMiniPlayerInset.current + 24.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.weight(1f, fill = false).clip(CircleShape).background(LibraryCardColor)
@@ -239,6 +241,10 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
                         displayedSongs.isNotEmpty(), interactive = edit.selecting, active = allFavorite) {
                         selectedSongs.filter { it.isFavorite == allFavorite }.forEach(actions.onToggleFavorite)
                     }
+                    SelectionActionDivider()
+                    SelectionAction("Remove from Library", Icons.Rounded.DeleteForever, displayedSongs.isNotEmpty(), interactive = edit.selecting) {
+                        confirmRemove = true
+                    }
                 }
                 Spacer(Modifier.width(16.dp))
                 Row(Modifier.height(44.dp).clip(CircleShape).background(AppAccent.copy(alpha = if (displayedSongs.isNotEmpty()) 1f else 0.35f))
@@ -250,6 +256,22 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
                 }
             }
         }
+    }
+    if (confirmRemove) {
+        val count = selectedSongs.size
+        AppAlert(
+            title = if (count == 1) "Remove 1 Song?" else "Remove $count Songs?",
+            message = "They're removed from your library, with their downloads.",
+            onDismiss = { confirmRemove = false },
+            actions = listOf(
+                AlertAction("Cancel", bold = true) { confirmRemove = false },
+                AlertAction("Remove", destructive = true) {
+                    confirmRemove = false
+                    selectedSongs.forEach(actions.onClearSong)
+                    edit.cancel()
+                }
+            )
+        )
     }
     if (pickPlaylist) LibraryContextMenu(0f, onDismiss = { pickPlaylist = false }, centered = true) { maxHeight, onAction ->
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).libraryContextCardSurface(opaque = true)

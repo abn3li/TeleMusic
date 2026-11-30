@@ -310,7 +310,7 @@ internal fun SongListPage(
             if (index < shown.lastIndex) LibraryDivider(start = 88.dp)
             }
         }
-        if (editing.selecting) item("editing_space") { Spacer(Modifier.height(80.dp)) }
+        if (editing.selecting) item("editing_space") { Spacer(Modifier.height(96.dp)) }
     }
     LibraryEditingBar(editing, shown, actions, onPlayCollection)
     }
