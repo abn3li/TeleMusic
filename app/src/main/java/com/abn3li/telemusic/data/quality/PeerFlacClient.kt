@@ -301,9 +301,6 @@ internal class PeerFlacClient(
         diagnostic("Starting title fallback search")
     }
 
-    fun hasFasterCandidate(recording: FlacTarget, triedUsers: Set<String>, bytesPerSecond: Double): Boolean =
-        orderedCandidates(recording).firstOrNull { it.user !in triedUsers }?.speed?.let { it > bytesPerSecond * 2 } == true
-
     fun stopSearch() {
         searchCollection?.cancel()
         searchToken = 0

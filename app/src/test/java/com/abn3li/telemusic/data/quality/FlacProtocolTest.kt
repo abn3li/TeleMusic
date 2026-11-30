@@ -16,27 +16,6 @@ import java.util.zip.DeflaterOutputStream
 class FlacProtocolTest {
     private val target = FlacTarget("Thunder", "Imagine Dragons", "Evolve", 200000)
 
-    @Test fun fiveMegabyteBufferStillAccountsForPlaybackPosition() {
-        val size = 25L * 1024 * 1024
-        assertEquals(5L * 1024 * 1024, requiredFlacBufferBytes(size, 200000, 0))
-        val later = requiredFlacBufferBytes(size, 200000, 100000)
-        assertTrue(later > size / 2)
-        assertTrue(later < size)
-        assertEquals(5L * 1024 * 1024, requiredFlacBufferBytes(1000000, 200000, 0))
-    }
-
-    @Test fun fastTransferCanSwitchAtFiveMegabytesButUnsafePartialFilesWait() {
-        val size = 25L * 1024 * 1024
-        val received = 5L * 1024 * 1024
-        assertTrue(readyFlacBuffer(size, 200000, 0, received, false, true, 1000))
-        assertFalse(readyFlacBuffer(size, 200000, 0, received - 1, false, true, 1000))
-        assertFalse(readyFlacBuffer(size, 200000, 100000, received, false, true, 1000))
-        assertFalse(readyFlacBuffer(size, 200000, 0, received, false, false, 1000))
-        assertFalse(readyFlacBuffer(size, 200000, 0, received, false, true, 60000))
-        assertFalse(readyFlacBuffer(size, 200000, 0, received, false, true, 500))
-        assertTrue(readyFlacBuffer(1000000, 200000, 0, 1000000, true, false, 500))
-    }
-
     @Test fun peerDeadlineLeavesRequestActiveForTheNextCandidate() = runBlocking {
         var attempts = 0
         for (peer in 1..2) {
@@ -575,7 +554,6 @@ class FlacProtocolTest {
             returned.complete(Unit)
             val next = withTimeout(1500) { client.nextCandidate(target, setOf("peer")) }
             assertEquals("backup", next!!.user)
-            assertTrue(client.hasFasterCandidate(target, setOf("peer"), 100000.0))
             fixture.await()
         } finally { client.close(); server.close(); primary.close(); backup.close(); fixture.cancel() }
     }

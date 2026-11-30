@@ -66,7 +66,7 @@ class FeedRenderingTest : LocalComposeTest() {
                 CompositionLocalProvider(LocalPalette provides palette) {
                     val state = NowPlayingUiState(song = if (hasSong) SongEntity(1, 0, "Song", "Artist") else null)
                     ClassicDock("home", {}, host.active ?: fallback, state, 0.dp,
-                        {}, {}, {}, {}, {}, {}, remember { PlayerTransition() }, true,
+                        {}, {}, {}, {}, remember { PlayerTransition() }, true, remember { DockCollapse(100f) },
                         Modifier.align(Alignment.BottomCenter))
                 }
             }
@@ -113,7 +113,7 @@ class FeedRenderingTest : LocalComposeTest() {
                     }
                 }
                 ClassicDock("home", {}, host.active ?: fallback, NowPlayingUiState(), 0.dp,
-                    {}, {}, {}, {}, {}, {}, remember { PlayerTransition() }, true,
+                    {}, {}, {}, {}, remember { PlayerTransition() }, true, remember { DockCollapse(100f) },
                     Modifier.align(Alignment.BottomCenter))
             }
         }

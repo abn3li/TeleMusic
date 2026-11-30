@@ -83,7 +83,7 @@ class LibraryEditingUiTest : LocalComposeTest() {
     private val liked = mutableListOf<Long>()
     private val created = mutableListOf<Long>()
     private val actions = LibrarySongActions(emptyList(), emptySet(), {}, { liked += it.telegramMessageId },
-        { downloaded += it.telegramMessageId }, {}, {}, { _, _ -> }, { _, _ -> }, { _, selected -> created += selected.map { it.telegramMessageId } }, { _, _, _ -> true }, {}, {})
+        { downloaded += it.telegramMessageId }, {}, {}, { _, _ -> }, { _, _ -> }, { _, selected -> created += selected.map { it.telegramMessageId } }, ArtworkFinder({ _, _, _ -> emptyList() }, { _, _, _, _, _ -> }, { _, _, _ -> false }, { false }, { _, _ -> }, { 0 }), {}, {})
 
     @Test fun selectComesFromSongContextMenuAndPlayUsesOnlySelectedInDisplayOrder() {
         queue.setQueue(listOf(99, 100), 0); queue.playNext(101)
@@ -174,7 +174,7 @@ class LibraryEditingUiTest : LocalComposeTest() {
                     collectionKey = "ui:sort", customSortIncluded = true,
                     menu = { close ->
                         val edit = LocalLibraryEditing.current!!
-                        LibraryMenuItem("Title", null, selected = !edit.isCustom) { edit.resetOrder(); close() }
+                        LibraryMenuItem("Title", null, checked = !edit.isCustom) { edit.resetOrder(); close() }
                         CustomSortMenuItem(close)
                     })
             }
@@ -248,7 +248,7 @@ class LibraryEditingUiTest : LocalComposeTest() {
             playlists = (1L..40L).map { PlaylistEntity(it, "Playlist $it") }, downloadingIds = emptySet(),
             onPlayNext = {}, onToggleFavorite = {}, onDownload = {}, onRemoveDownload = {}, onClearSong = {},
             onAddToPlaylist = { id, _ -> added += id }, onCreatePlaylistAndAdd = { _, _ -> },
-            onCreatePlaylistAndAddSongs = { _, _ -> }, onFindArtwork = { _, _, _ -> true }, onGoToArtist = {}, onGoToAlbum = {})
+            onCreatePlaylistAndAddSongs = { _, _ -> }, onFindArtwork = ArtworkFinder({ _, _, _ -> emptyList() }, { _, _, _, _, _ -> }, { _, _, _ -> false }, { false }, { _, _ -> }, { 0 }), onGoToArtist = {}, onGoToAlbum = {})
         lateinit var edit: LibraryEditing
         setContent {
             edit = rememberLibraryEditing("ui:long-picker")

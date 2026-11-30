@@ -34,7 +34,6 @@ object LibraryFollows {
     fun albums(context: Context): StateFlow<List<SavedAlbum>> { load(context); return _albums }
 
     fun isFollowed(context: Context, name: String): Boolean = artists(context).value.any { it.name.equals(name, true) }
-    fun isSaved(context: Context, album: String): Boolean = albums(context).value.any { it.title.equals(album, true) }
 
     /** Whether the phone has a working internet connection right now. */
     fun isOnline(context: Context): Boolean {

@@ -31,9 +31,9 @@ class YouTubeLikeTest {
                 .body((if (calls == 1) "{}" else "{\"error\":{\"code\":403}}").toResponseBody()).build()
         }.build()
         val client = InnertubeBrowseClient(auth = { mapOf("Authorization" to "test-auth") }, client = http)
-        client.likeSong("video123")
-        assertTrue(runCatching { client.likeSong("video123") }.isFailure)
-        assertTrue(runCatching { InnertubeBrowseClient(client = http).likeSong("video123") }.isFailure)
+        client.setSongLiked("video123", true)
+        assertTrue(runCatching { client.setSongLiked("video123", true) }.isFailure)
+        assertTrue(runCatching { InnertubeBrowseClient(client = http).setSongLiked("video123", true) }.isFailure)
         assertEquals(2, calls) // Signed-out calls must never reach the server.
     }
     @Test fun removeUsesNeutralRatingEndpointNotDislike() {

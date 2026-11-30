@@ -19,6 +19,9 @@ class LibrarySortTest {
                 SortField.ARTIST -> compareBy { it.artist.lowercase() }
                 SortField.ALBUM -> compareBy { (it.album ?: "Unknown Album").lowercase() }
                 SortField.DATE_ADDED -> compareBy { it.addedAtMillis }
+                SortField.MOST_PLAYED -> compareBy<SongEntity> { it.playCount }.thenBy { it.lastPlayedAtMillis }
+                SortField.RECENTLY_PLAYED -> compareBy { it.lastPlayedAtMillis }
+                SortField.DURATION -> compareBy { it.durationSeconds }
             }
             val expected = songs.sortedWith(comparator).let { if (ascending) it else it.reversed() }
             assertEquals("$field ascending=$ascending", expected, songs.sortedForLibrary(field, ascending))

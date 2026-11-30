@@ -46,15 +46,6 @@ data class HomeData(
     val loaded: Boolean = false
 )
 
-/** One tile in the Library page's Pinned shelf - a real playlist or a smart one. */
-data class PinnedPlaylist(
-    val key: String,
-    val title: String,
-    val covers: List<String>,
-    val playlistId: Long?,
-    val smartKind: SmartPlaylistKind?
-)
-
 fun playlistPinKey(id: Long) = "p:$id"
 
 /** What the Library pins on top at first: Songs, Liked, Telegram, Downloads. */
@@ -180,19 +171,6 @@ class LibraryViewModel(
     })
     val pinnedKeys: StateFlow<List<String>> = _pinnedKeys
 
-    /** Pins resolved against the current playlists: pin order kept, pins of deleted playlists dropped. */
-    val pinnedPlaylists: StateFlow<List<PinnedPlaylist>> = combine(_pinnedKeys, repository.observePlaylistSummaries()) { keys, summaries ->
-        val byId = summaries.associateBy { it.id }
-        keys.mapNotNull { key ->
-            when {
-                key.startsWith("p:") -> key.removePrefix("p:").toLongOrNull()?.let(byId::get)
-                    ?.let { PinnedPlaylist(key, it.name, it.covers, it.id, null) }
-                key.startsWith("s:") -> SmartPlaylistKind.entries.firstOrNull { it.name == key.removePrefix("s:") }
-                    ?.let { PinnedPlaylist(key, it.label, emptyList(), null, it) }
-                else -> null
-            }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun togglePin(key: String) {
         val current = _pinnedKeys.value

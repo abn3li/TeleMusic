@@ -619,22 +619,6 @@ internal fun ChevronIcon(modifier: Modifier = Modifier) {
     )
 }
 
-/** Main Library page link: pink icon, big label, chevron. */
-@Composable
-internal fun LibraryLinkRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = AppAccent, modifier = Modifier.padding(start = 18.dp, end = 12.dp).size(30.dp))
-        Text(label, color = ink, fontSize = 20.sp, modifier = Modifier.weight(1f))
-        ChevronIcon(Modifier.padding(end = 21.dp))
-    }
-}
-
 /** The Play / Shuffle pair under a list's search field. */
 @Composable
 internal fun PlayShuffleButtons(

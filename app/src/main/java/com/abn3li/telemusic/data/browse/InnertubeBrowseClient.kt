@@ -42,8 +42,6 @@ class InnertubeBrowseClient(
     // request's real IP geolocation instead, which this app has no way to override. `gl`/`hl`
     // stay hardcoded to a real value (still needed - they affect response language/labels) rather
     // than exposing a setting that looked functional but couldn't actually do what it claimed.
-    fun likeSong(videoId: String) = setSongLiked(videoId, true)
-
     fun setSongLiked(videoId: String, liked: Boolean) {
         require(videoId.isNotBlank())
         val headers = checkNotNull(auth()) { "Sign in to YouTube first" }

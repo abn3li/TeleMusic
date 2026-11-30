@@ -28,14 +28,6 @@ class FlacUpgradeStatusTest {
     @Test fun anOriginalFlacRemainsLosslessWhenAutomaticUpgradeIsOff() {
         val current = flacStatusForSong(FlacUpgradeStatus(), "saved", false, false, true)
         assertEquals(FlacUpgradeStage.LOSSLESS, current.stage)
-        assertEquals("Lossless", flacStatusLabel(current.stage, 0, 0))
-    }
-
-    @Test fun aFullBufferCannotClaimLosslessUntilPlaybackHasSwitched() {
-        assertEquals("Upgrading · 100%", flacStatusLabel(FlacUpgradeStage.BUFFERING, 100, 100))
-        assertEquals("Switching…", flacStatusLabel(FlacUpgradeStage.PREPARING, 100, 100))
-        assertEquals("Lossless", flacStatusLabel(FlacUpgradeStage.LOSSLESS, 100, 100))
-        assertEquals("Original", flacStatusLabel(FlacUpgradeStage.UNAVAILABLE, 100, 100))
     }
 
     @Test fun transferSpeedStartsWithActualDataAndAvoidsTheFirstPacketSpike() {

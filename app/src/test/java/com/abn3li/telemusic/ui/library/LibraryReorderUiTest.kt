@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 class LibraryReorderUiTest : LocalComposeTest() {
     private val tracks = (1L..60L).map { SongEntity(it, 0, "Song $it", "Artist") }
     private val actions = LibrarySongActions(emptyList(), emptySet(), {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> },
-        { _, _ -> }, { _, _, _ -> true }, {}, {})
+        { _, _ -> }, ArtworkFinder({ _, _, _ -> emptyList() }, { _, _, _, _, _ -> }, { _, _, _ -> false }, { false }, { _, _ -> }, { 0 }), {}, {})
     private lateinit var edit: LibraryEditing
     private lateinit var list: LazyListState
 

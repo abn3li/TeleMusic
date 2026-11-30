@@ -30,18 +30,6 @@ internal fun flacStatusForSong(status: FlacUpgradeStatus, songId: String, enable
     else -> status
 }
 
-internal fun flacStatusLabel(stage: FlacUpgradeStage, receivedBytes: Long, totalBytes: Long): String = when (stage) {
-    FlacUpgradeStage.OFF -> "Quality off"
-    FlacUpgradeStage.READY -> "Quality"
-    FlacUpgradeStage.SEARCHING -> "Searching…"
-    FlacUpgradeStage.REQUESTING -> "Connecting…"
-    FlacUpgradeStage.BUFFERING -> if (totalBytes > 0)
-        "Upgrading · ${(receivedBytes.coerceIn(0, totalBytes) * 100 / totalBytes)}%" else "Upgrading…"
-    FlacUpgradeStage.PREPARING -> "Switching…"
-    FlacUpgradeStage.LOSSLESS -> "Lossless"
-    FlacUpgradeStage.UNAVAILABLE -> "Original"
-}
-
 /**
  * The label under the seek bar, kept calm: searching and connecting aren't shown - it reads
  * "Original" until the FLAC download really starts (1%), then "Upgrading" with the percentage.

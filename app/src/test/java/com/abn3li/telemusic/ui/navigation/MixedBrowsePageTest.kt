@@ -26,7 +26,7 @@ class MixedBrowsePageTest : LocalComposeTest() {
         var options: BrowseCollection? = null
         var played: List<BrowseTrack> = emptyList()
         var playingIndex = -1
-        val menus = YouTubeMenus { _, collection, _, _, _, _ -> options = collection }
+        val menus = YouTubeMenus { _, collection, _, _, _, _, _, _, _ -> options = collection }
         setContent {
             CompositionLocalProvider(LocalYouTubeMenus provides menus) {
                 MixedBrowsePage(
@@ -73,7 +73,7 @@ class MixedBrowsePageTest : LocalComposeTest() {
         var downloaded: BrowseTrack? = null
         var downloadFromMenu: (() -> Unit)? = null
         var leftCategory = false
-        val menus = YouTubeMenus { _, _, _, _, download, _ -> downloadFromMenu = download }
+        val menus = YouTubeMenus { _, _, _, _, download, _, _, _, _ -> downloadFromMenu = download }
         setContent {
             CompositionLocalProvider(LocalYouTubeMenus provides menus) {
                 MixedBrowsePage(
