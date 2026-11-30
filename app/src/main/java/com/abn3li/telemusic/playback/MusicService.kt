@@ -35,7 +35,7 @@ import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import com.abn3li.telemusic.MainActivity
+import com.abn3li.telemusic.AppActivity
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.download.DownloadQuality
 import com.abn3li.telemusic.data.local.displayArtworkUri
@@ -215,7 +215,7 @@ class MusicService : MediaLibraryService() {
         val sessionActivity = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).setFlags(
+            Intent(this, AppActivity::class.java).setFlags(
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             ),
             PendingIntent.FLAG_IMMUTABLE

@@ -133,7 +133,7 @@ private fun OnboardingContent(onFinished: () -> Unit) {
 
     fun finish() {
         app.settingsStore.onboardingDone = true
-        // Notifications were offered here, so MainActivity's one-time ask for older users skips.
+        // Notifications were offered here, so AppActivity's one-time ask for older users skips.
         app.settingsStore.permissionsRequested = true
         onFinished()
     }

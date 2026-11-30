@@ -3,7 +3,7 @@ package com.abn3li.telemusic.ui.spotify
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import com.abn3li.telemusic.MainActivity
+import com.abn3li.telemusic.AppActivity
 import com.abn3li.telemusic.TgMusicApp
 
 /**
@@ -16,7 +16,7 @@ class SpotifyAuthActivity : Activity() {
         super.onCreate(savedInstanceState)
         intent?.data?.let { (application as TgMusicApp).spotifyAccount.completeSignIn(it) }
         startActivity(
-            Intent(this, MainActivity::class.java)
+            Intent(this, AppActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
         finish()

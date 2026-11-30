@@ -15,7 +15,7 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import coil.size.Scale
 import coil.transform.RoundedCornersTransformation
-import com.abn3li.telemusic.MainActivity
+import com.abn3li.telemusic.AppActivity
 import com.abn3li.telemusic.R
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.local.SongEntity
@@ -176,7 +176,7 @@ object MusicWidgets {
     ) {
         val openApp = PendingIntent.getActivity(
             context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(context, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         views.setOnClickPendingIntent(android.R.id.background, openApp)

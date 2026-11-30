@@ -151,7 +151,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
     }
 
     /** The first screen has what it needs to show (Home's library, or the hello screens) - the
-     * loading screen stays up until then (see MainActivity). Set once per process. */
+     * loading screen stays up until then (see AppActivity). Set once per process. */
     @Volatile var firstScreenReady: Boolean = false
         private set
 

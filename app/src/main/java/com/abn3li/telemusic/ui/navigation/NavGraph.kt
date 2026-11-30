@@ -150,7 +150,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     val startDestination = remember { if (app.needsOnboarding()) Routes.ONBOARDING else Routes.HOME }
 
     // viewModel() (not remember{}) so this survives a config change (rotation) via the Activity's
-    // own ViewModelStore - TgMusicNavGraph is composed directly in MainActivity's setContent, so
+    // own ViewModelStore - TgMusicNavGraph is composed directly in AppActivity's setContent, so
     // LocalViewModelStoreOwner resolves to the Activity itself. A plain remember{} block is torn
     // down and rebuilt on every Activity recreation (rotation included, unless the manifest
     // handles the config change itself, which this app doesn't), which silently reset song=null

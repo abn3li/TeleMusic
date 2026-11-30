@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -167,6 +168,8 @@ fun SettingsScreen(
     var licensesOpen by remember { mutableStateOf(false) }
 
     // DNS and proxy save as they're changed - no Save buttons. Before Telegram is set up in Settings there's nothing to connect or restart.
+    // The app icon on the home screen now; changed here at once, applied in the background.
+    var appIcon by remember { mutableStateOf(AppIcons.current(app)) }
     val network = rememberTelegramNetworkForm(app.settingsStore)
     val telegramRunning = app.tdlibManager.isStarted
     var proxyStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -390,13 +393,37 @@ fun SettingsScreen(
             SettingsPage.SYNC -> SyncPage(app, onBack = ::closePage, onSignIn = onYouTubeSignIn)
             SettingsPage.APPEARANCE -> LargeTitleList(title = "Appearance", onBack = ::closePage, grouped = true) {
                 item("theme") {
-                    GroupHeader("Theme")
+                    Spacer(Modifier.height(8.dp))
                     GroupCard {
-                        ThemeMode.entries.forEachIndexed { index, mode ->
-                            if (index > 0) GroupDivider()
-                            GroupOption(label = mode.label, selected = themeMode == mode, startPadding = 15) { app.settingsStore.setThemeMode(mode) }
+                        GroupRow(title = "Theme", trailing = {
+                            com.abn3li.telemusic.ui.library.SegmentedChoice(
+                                ThemeMode.entries.map { it to it.label }, themeMode,
+                                { app.settingsStore.setThemeMode(it) }, Modifier.width(204.dp))
+                        })
+                    }
+                }
+                item("app_icon") {
+                    GroupHeader("App Icon")
+                    GroupCard {
+                        AppIcon.entries.forEachIndexed { index, icon ->
+                            if (index > 0) GroupDivider(start = 71.dp)
+                            GroupRow(
+                                title = icon.label,
+                                desc = icon.note,
+                                icon = { AppIconImage(icon, 44.dp, outlined = icon == AppIcon.LIGHT) },
+                                onClick = {
+                                    if (icon != appIcon) {
+                                        appIcon = icon
+                                        scope.launch(Dispatchers.IO) { AppIcons.set(app, icon) }
+                                    }
+                                },
+                                trailing = if (icon == appIcon) {
+                                    { Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp)) }
+                                } else null
+                            )
                         }
                     }
+                    GroupFooter("Shown on your home screen. It can take a few seconds to change.")
                 }
             }
             SettingsPage.PLAYER -> LargeTitleList(title = "Player", onBack = ::closePage, grouped = true) {

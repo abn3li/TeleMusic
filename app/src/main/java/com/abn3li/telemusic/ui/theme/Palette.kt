@@ -80,7 +80,7 @@ internal val ink: Color
 internal val paper: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.background
 
-/** What's on screen, for the system bars' colours (read by MainActivity). The full player and
+/** What's on screen, for the system bars' colours (read by AppActivity). The full player and
  * the welcome pages are always dark, so the bars around them go dark too, whatever the app's
  * theme; a Settings-style page has its grey page colour behind the status bar. */
 /** How much an open long-press menu darkens everything behind it. */

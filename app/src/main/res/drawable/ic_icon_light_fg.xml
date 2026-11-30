@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- The T-note, drawn on a 1280 tile that fills the 72 dp a launcher shows of this 108 dp layer. -->
+    <group android:translateX="18" android:translateY="18" android:scaleX="0.05625" android:scaleY="0.05625">
+        <path android:pathData="M396,225 H944 A66,66 0 0 1 944,357 H733 V890 C733,980 640,1040 530,1040 C430,1040 372,975 372,905 C372,815 460,742 560,740 H607 V357 H396 A66,66 0 0 1 396,225 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="225" android:endX="0" android:endY="1040">
+                    <item android:offset="0" android:color="#FFFFC4D8" />
+                    <item android:offset="1" android:color="#FFFF5F97" />
+            </gradient>
+        </aapt:attr>
+        </path>
+    </group>
+</vector>

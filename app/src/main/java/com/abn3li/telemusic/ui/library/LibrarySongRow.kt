@@ -461,7 +461,7 @@ internal fun LibraryContextMenu(anchorTopPx: Float, onDismiss: () -> Unit, cente
     }
 
     // The dim over the page fades with the card (drawn only - nothing recomposes). The system
-    // bars' own colours sit above it, so they're darkened with it (see MainActivity).
+    // bars' own colours sit above it, so they're darkened with it (see AppActivity).
     val dim by animateFloatAsState(if (show) MENU_DIM else 0f,
         androidx.compose.animation.core.tween(if (show) 140 else 160), label = "menuDim")
     DisposableEffect(show) {

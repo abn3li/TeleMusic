@@ -29,7 +29,7 @@ import com.abn3li.telemusic.ui.navigation.TgMusicNavGraph
 import com.abn3li.telemusic.ui.theme.TgMusicTheme
 import com.abn3li.telemusic.ui.update.StartupUpdatePrompt
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
     private val notificationRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
