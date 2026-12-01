@@ -125,7 +125,8 @@ internal fun ArtistHeroPage(
     onPlayNext: (BrowseTrack) -> Unit,
     onDownload: (BrowseTrack) -> Unit,
     libraryViewModel: com.abn3li.telemusic.ui.library.LibraryViewModel? = null,
-    libraryCallbacks: com.abn3li.telemusic.ui.library.LibraryCallbacks? = null
+    libraryCallbacks: com.abn3li.telemusic.ui.library.LibraryCallbacks? = null,
+    onKept: (List<com.abn3li.telemusic.data.local.SongEntity>) -> Unit = {}
 ) {
     val context = LocalContext.current
     val songs = artist.topSongs
@@ -134,6 +135,8 @@ internal fun ArtistHeroPage(
         (context.applicationContext as com.abn3li.telemusic.TgMusicApp).musicRepository
             .observeSongsByArtist(artist.name, com.abn3li.telemusic.repository.SortField.TITLE, true)
     }.collectAsState(initial = emptyList())
+    // The artist's songs you have are marked in Top Songs (and play from your copy).
+    androidx.compose.runtime.LaunchedEffect(kept, songs) { if (kept.isNotEmpty() && songs.isNotEmpty()) onKept(kept) }
     val keptActions = if (libraryViewModel != null && libraryCallbacks != null)
         com.abn3li.telemusic.ui.library.rememberLibrarySongActions(libraryViewModel, libraryCallbacks.onPlayNext,
             libraryCallbacks.onOpenArtist, libraryCallbacks.onOpenAlbum) else null
@@ -181,10 +184,7 @@ internal fun ArtistHeroPage(
         if (latest != null) {
             item("latest") { LatestReleaseCard(latest) { onOpenCollection(latest) } }
         }
-        if (songs.isNotEmpty()) {
-            item("songs_header") { SectionHeader("Top Songs", allSongs) }
-        }
-        trackRows(songs.take(5), state, onPlay, onPlayNext, onDownload)
+        // Then your own songs.
         if (kept.isNotEmpty() && keptActions != null && libraryCallbacks != null) {
             val keptIds = kept.map { it.telegramMessageId }
             item("library_header") {
@@ -208,6 +208,10 @@ internal fun ArtistHeroPage(
                 }
             }
         }
+        if (songs.isNotEmpty()) {
+            item("songs_header") { SectionHeader("Top Songs", allSongs) }
+        }
+        trackRows(songs.take(5), state, onPlay, onPlayNext, onDownload)
         artist.shelves.forEachIndexed { index, shelf ->
             item("shelf_title_$index") { SectionHeader(shelf.title, null) }
             item("shelf_$index") {

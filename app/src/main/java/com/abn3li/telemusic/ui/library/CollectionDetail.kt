@@ -603,7 +603,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
     LaunchedEffect(kind, signedIn) { if (kind == SmartPlaylistKind.LIKED && signedIn) YouTubeLikes.refresh(app) }
     val youtubeLiked by produceState<List<SongEntity>>(emptyList(), kind, signedIn, youtubeTracks) {
         if (kind != SmartPlaylistKind.LIKED || !signedIn) { value = emptyList(); return@produceState }
-        value = repository.queueIdsForStreams(youtubeTracks).mapNotNull { repository.getSongById(it) }
+        value = repository.queueIdsForStreams(youtubeTracks, useTelegramCopies = false).mapNotNull { repository.getSongById(it) }
     }
     val likedResult = remember(songs, youtubeLiked) {
         val local = songs ?: return@remember null
@@ -918,17 +918,23 @@ internal suspend fun likedSongIds(app: TgMusicApp): List<Long> {
     val repository = app.musicRepository
     val local = repository.observeFavorites(SortField.TITLE, true).first()
     if (!app.youtubeAccount.state.value.signedIn) return local.map { it.telegramMessageId }
-    val youtube = repository.queueIdsForStreams(YouTubeLikes.tracks(app).value).mapNotNull { repository.getSongById(it) }
+    val youtube = repository.queueIdsForStreams(YouTubeLikes.tracks(app).value, useTelegramCopies = false).mapNotNull { repository.getSongById(it) }
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { mergeLikes(app, local, youtube).songs.map { it.telegramMessageId } }
 }
+
+/** The phone mark: a song saved on this phone. */
+internal val PhoneMark = Icons.Rounded.PhoneAndroid to androidx.compose.ui.graphics.Color(0xFF8E8E93)
+
+/** The Telegram mark. */
+internal val TelegramMark = Icons.AutoMirrored.Rounded.Send to androidx.compose.ui.graphics.Color(0xFF2AA3DF)
 
 /** The YouTube mark, beside a Telegram or phone song's own when it has a YouTube copy too. */
 internal val YouTubeMark = Icons.Rounded.PlayCircle to androidx.compose.ui.graphics.Color(0xFFFF3B5C)
 
 /** Where a song comes from, as a small coloured mark: Telegram, the phone, or YouTube. */
 internal fun songSourceMark(song: SongEntity): Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color> = when {
-    song.telegramFileId != 0 -> Icons.AutoMirrored.Rounded.Send to androidx.compose.ui.graphics.Color(0xFF2AA3DF)
-    song.isLocalImport -> Icons.Rounded.PhoneAndroid to androidx.compose.ui.graphics.Color(0xFF8E8E93)
+    song.telegramFileId != 0 -> TelegramMark
+    song.isLocalImport -> PhoneMark
     else -> Icons.Rounded.PlayCircle to androidx.compose.ui.graphics.Color(0xFFFF3B5C)
 }
 

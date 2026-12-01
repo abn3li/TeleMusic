@@ -126,7 +126,8 @@ fun BrowseCollectionScreen(
     state.downloadConflict?.let { conflict -> DownloadAnywayPrompt(conflict, viewModel::dismissDownloadConflict) }
 
     state.artist?.let { artist ->
-        ArtistHeroPage(artist, browseId, state, onBack, onOpenCollection, onPlayTracks, onPlayNext, onDownload, libraryViewModel, libraryCallbacks)
+        ArtistHeroPage(artist, browseId, state, onBack, onOpenCollection, onPlayTracks, onPlayNext, onDownload, libraryViewModel, libraryCallbacks,
+            onKept = viewModel::markTelegramCopies)
         return
     }
     // An artist (a channel id) still loading: the artist page's own frame, not the album one.
@@ -191,6 +192,11 @@ fun BrowseCollectionScreen(
     val keptAlbum by remember(pageTitle) {
         app.musicRepository.observeSongsByAlbum(pageTitle, com.abn3li.telemusic.repository.SortField.TITLE, true, true)
     }.collectAsState(initial = emptyList())
+    // The album's songs you have from Telegram are marked in it (and play from Telegram), even
+    // when the file's artist is spelled differently: within one album the title is enough.
+    LaunchedEffect(keptAlbum, state.tracks) {
+        if (isAlbum && keptAlbum.isNotEmpty() && state.tracks.isNotEmpty()) viewModel.markTelegramCopies(keptAlbum)
+    }
     val keptActions = if (libraryViewModel != null && libraryCallbacks != null)
         com.abn3li.telemusic.ui.library.rememberLibrarySongActions(libraryViewModel, libraryCallbacks.onPlayNext,
             libraryCallbacks.onOpenArtist, libraryCallbacks.onOpenAlbum) else null
@@ -339,12 +345,12 @@ fun BrowseCollectionScreen(
                 )
             }
         }
-        trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload)
+        // Your own copies first; then the whole album, yours marked in it.
         if (isAlbum && keptAlbum.isNotEmpty() && keptActions != null && libraryCallbacks != null) {
             val keptIds = keptAlbum.map { it.telegramMessageId }
             item("library_header") {
                 Text("In Your Library", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 8.dp))
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 8.dp))
             }
             keptAlbum.forEachIndexed { index, song ->
                 item("library_${song.telegramMessageId}") {
@@ -362,6 +368,13 @@ fun BrowseCollectionScreen(
                 }
             }
         }
+        if (isAlbum && keptAlbum.isNotEmpty() && keptActions != null && libraryCallbacks != null && tracks.isNotEmpty()) {
+            item("all_songs_header") {
+                Text("All Songs", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 8.dp))
+            }
+        }
+        trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload)
     }
     }
     renaming?.let { name ->
@@ -498,6 +511,7 @@ internal fun LazyListScope.trackRows(
             artist = track.artist,
             thumbnailUrl = track.thumbnailUrl,
             isDownloading = track.videoId in state.downloadingIds,
+            ownMark = state.ownCopies[track.videoId]?.let { onPhone -> if (onPhone) com.abn3li.telemusic.ui.library.PhoneMark else com.abn3li.telemusic.ui.library.TelegramMark },
             onDownloadClick = { onDownload(track) },
             // The whole list is the queue, starting here: Next/Previous work as in the library.
             onPlayClick = { onPlay(tracks, index, false) },

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.Icons
@@ -101,7 +102,8 @@ internal fun TrackResultRow(
     isDownloading: Boolean,
     onDownloadClick: () -> Unit,
     onPlayClick: () -> Unit,
-    onPlayNext: () -> Unit
+    onPlayNext: () -> Unit,
+    ownMark: Pair<androidx.compose.ui.graphics.vector.ImageVector, Color>? = null
 ) {
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(null, track.videoId)
@@ -122,6 +124,12 @@ internal fun TrackResultRow(
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
             Text(title, color = if (current) AppAccent else ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Also yours (Telegram or the phone): its mark first, and it plays from there.
+                if (ownMark != null) {
+                    val (icon, tint) = ownMark
+                    androidx.compose.material3.Icon(icon, contentDescription = "In your library", tint = tint, modifier = Modifier.size(13.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(3.dp))
+                }
                 com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.YouTubeMark)
                 Text(artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

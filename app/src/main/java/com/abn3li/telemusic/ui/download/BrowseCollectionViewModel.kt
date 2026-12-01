@@ -40,6 +40,9 @@ data class BrowseCollectionUiState(
     val errorMessage: String? = null,
     val downloadingIds: Set<String> = emptySet(),
     val downloadedIds: Set<String> = emptySet(),
+    // Songs here you already have (video id -> true when it's on the phone, false from Telegram):
+    // marked, and played from your copy.
+    val ownCopies: Map<String, Boolean> = emptyMap(),
     // Same folder-prompt flow YouTubeDownloadViewModel uses - kept here too since a user could
     // reach a downloadable track from Discovery without ever visiting the search screen first.
     // Non-null while "Import to Library" is running - (done, total) so the button can show real
@@ -103,6 +106,21 @@ class BrowseCollectionViewModel(
                     } else null
                 )
             }
+            val copies = runCatching {
+                musicRepository.findTelegramCopies((content.tracks + content.artist?.topSongs.orEmpty()).distinctBy { it.videoId })
+            }.getOrDefault(emptyMap())
+            if (copies.isNotEmpty()) _uiState.update { it.copy(ownCopies = it.ownCopies + copies.mapValues { (_, s) -> s.isLocalImport }) }
+        }
+    }
+
+    /** [songs] of this album or artist that you have (Telegram or phone), matched to its tracks by title. */
+    fun markTelegramCopies(songs: List<com.abn3li.telemusic.data.local.SongEntity>) {
+        val state = _uiState.value
+        val tracks = (state.tracks + state.artist?.topSongs.orEmpty()).distinctBy { it.videoId }
+        if (tracks.isEmpty() || songs.isEmpty()) return
+        viewModelScope.launch {
+            val found = musicRepository.telegramCopiesByTitle(tracks, songs)
+            if (found.isNotEmpty()) _uiState.update { it.copy(ownCopies = it.ownCopies + found.mapValues { (_, s) -> s.isLocalImport }) }
         }
     }
 
