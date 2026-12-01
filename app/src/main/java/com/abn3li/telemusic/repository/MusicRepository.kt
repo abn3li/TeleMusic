@@ -167,6 +167,37 @@ class MusicRepository(
     suspend fun getSongById(id: Long): SongEntity? =
         songDao.getById(id) ?: streamOnlySongs[id] ?: recentStreams().firstOrNull { it.telegramMessageId == id }
 
+    // YouTube songs found in your Telegram library (video id -> Telegram song), filled when a
+    // YouTube page opens - see [findTelegramCopies].
+    private val telegramCopies = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Which of [tracks] you already have from Telegram (video id -> Telegram song id). Runs once
+     * per page opened; remembered so playing those songs uses the Telegram copy. */
+    suspend fun findTelegramCopies(tracks: List<BrowseTrack>): Map<String, SongEntity> {
+        if (tracks.isEmpty()) return emptyMap()
+        val songs = TelegramMatch.candidates(ownSongsForMatching())
+        if (songs.isEmpty()) return emptyMap()
+        return withContext(Dispatchers.Default) {
+            tracks.mapNotNull { t ->
+                TelegramMatch.find(t.title, t.artist, t.durationSeconds, songs)?.let { t.videoId to it }
+            }.toMap()
+        }.also { found -> found.forEach { (v, s) -> telegramCopies[v] = s.telegramMessageId } }
+    }
+
+    /** [tracks] of one album matched to your Telegram [songs] of it by title alone (and a length
+     * within 5 seconds); remembered like [findTelegramCopies]. */
+    suspend fun telegramCopiesByTitle(tracks: List<BrowseTrack>, songs: List<SongEntity>): Map<String, SongEntity> =
+        withContext(Dispatchers.Default) {
+            val telegram = TelegramMatch.candidates(songs.filter { (it.telegramFileId != 0 || it.isLocalImport) && it.youtubeVideoId == null })
+            tracks.filter { !telegramCopies.containsKey(it.videoId) }.mapNotNull { t ->
+                val title = TelegramMatch.titleKey(t.title)
+                telegram.firstOrNull { c ->
+                    c.title.isNotBlank() && c.title == title &&
+                        (c.song.durationSeconds <= 0 || t.durationSeconds <= 0 || kotlin.math.abs(c.song.durationSeconds - t.durationSeconds) <= 5)
+                }?.let { t.videoId to it.song }
+            }.toMap().also { found -> found.forEach { (v, s) -> telegramCopies[v] = s.telegramMessageId } }
+        }
+
     // YouTube songs played from search or a YouTube album/playlist/artist page that aren't in the
     // library: kept in memory so they can sit in the normal queue (Next/Previous, the
     // notification, auto-advance) like any library song. They're saved to the library only when
@@ -175,10 +206,12 @@ class MusicRepository(
 
     /** The queue ids for [tracks], in order - a song already in the library is played from its
      * row (so a downloaded one plays from the file); the rest are held as stream-only songs. */
-    fun queueIdsForStreams(tracks: List<BrowseTrack>): List<Long> {
+    fun queueIdsForStreams(tracks: List<BrowseTrack>, useTelegramCopies: Boolean = true): List<Long> {
         // Bounded: a very long session drops the oldest held songs, never the ones being queued.
         if (streamOnlySongs.size > MAX_STREAM_ONLY_SONGS) streamOnlySongs.clear()
         return tracks.map { track ->
+            // A song you have from Telegram plays from Telegram.
+            if (useTelegramCopies) telegramCopies[track.videoId]?.let { return@map it }
             val id = ytDlpStableSongId(track.videoId)
             streamOnlySongs.getOrPut(id) {
                 SongEntity(
@@ -1042,7 +1075,8 @@ class MusicRepository(
 
     /**
      * Where the library has one song twice - from Telegram and from YouTube (same title and
-     * artist, lengths within a few seconds) - keeps the better copy: the higher quality (see
+     * artist, lengths within a few seconds) - keeps the Telegram copy over a YouTube song that's
+     * only streamed; against a downloaded one, the better copy: the higher quality (see
      * [qualityOf]); about the same, the downloaded one; neither downloaded, the Telegram one.
      * The copy kept takes the other's Like, playlist places, last play and Spotify link, then
      * the other is removed from the library (never from Telegram). A downloaded copy beaten by
@@ -1110,11 +1144,37 @@ class MusicRepository(
                 title = title, artist = artist, durationSeconds = durationSeconds, youtubeVideoId = videoId
             )
             val copy = songDao.findTelegramCopies(title, artist)
-                .firstOrNull { sameRecording(it, candidate) && betterCopy(it, candidate) === it }
+                .firstOrNull { sameRecording(it, candidate) && betterByQuality(it, candidate) === it }
                 ?: return@withContext null
             val higher = (qualityOf(copy) ?: 0.0) >= (qualityOf(candidate) ?: 0.0) * SAME_QUALITY_MARGIN
             ExistingCopy(copy, higher)
         }
+
+    /** Your own songs (from Telegram, or on the phone) that can stand in for YouTube ones.
+     * Telegram's only while it's signed in, since they can't play otherwise. */
+    suspend fun ownSongsForMatching(): List<SongEntity> = withContext(Dispatchers.IO) {
+        val telegram = tdlibManager.isStarted
+        songDao.observeAll().firstOrNull().orEmpty()
+            .filter { it.youtubeVideoId == null && (it.isLocalImport || telegram && it.telegramFileId != 0) }
+    }
+
+    /** Each (YouTube stream, Telegram song) pair: the Telegram song takes the stream's playlist
+     * places, Like and plays, and the stream leaves the library. A song playing or queued is left. */
+    suspend fun replaceWithTelegramCopies(pairs: List<Pair<Long, Long>>) = withContext(Dispatchers.IO) {
+        if (pairs.isEmpty()) return@withContext
+        crossSourceLock.withLock {
+            val inUse = songsInUse()
+            database.withTransaction {
+                for ((fromId, toId) in pairs) {
+                    if (fromId == toId || fromId in inUse) continue
+                    val from = songDao.getById(fromId) ?: continue
+                    val to = songDao.getById(toId) ?: continue
+                    if (from.youtubeVideoId == null || from.isExplicitDownload) continue
+                    moveOnto(from, to)
+                }
+            }
+        }
+    }
 
     /** The user downloaded [videoId] anyway: that download stays alongside the better copy. */
     fun keepBothCopies(videoId: String) {
@@ -1135,6 +1195,12 @@ class MusicRepository(
      * [mergeCrossSourceDuplicates]. Null while either copy's quality is unknown: nothing is
      * removed on a guess. */
     private fun betterCopy(telegram: SongEntity, youtube: SongEntity): SongEntity? {
+        // A YouTube song that isn't downloaded is only a stream: the Telegram copy always wins.
+        if (!youtube.isExplicitDownload) return telegram
+        return betterByQuality(telegram, youtube)
+    }
+
+    private fun betterByQuality(telegram: SongEntity, youtube: SongEntity): SongEntity? {
         val tq = qualityOf(telegram) ?: return null
         val yq = qualityOf(youtube) ?: return null
         if (tq >= yq * SAME_QUALITY_MARGIN) return telegram

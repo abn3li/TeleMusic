@@ -12,6 +12,7 @@ import com.abn3li.telemusic.data.browse.googleArtworkAtSize
 import com.abn3li.telemusic.data.local.SpotifyDao
 import com.abn3li.telemusic.data.local.SpotifyLinkEntity
 import com.abn3li.telemusic.data.local.SpotifyMissingEntity
+import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.local.SpotifyTrackMapEntity
 import com.abn3li.telemusic.data.spotify.SpotifyAccount
 import com.abn3li.telemusic.data.spotify.SpotifyPlaylist
@@ -27,7 +28,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
-import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -63,7 +63,7 @@ sealed interface SpotifyImportState {
  * - a public playlist/album link (Spotify's embed page - no login, first 100 songs), or
  * - your signed-in account ([SpotifyAccount]) - Liked Songs and your playlists, no limit.
  *
- * Each track is matched with one YouTube Music "Songs" search (title plus a duration within a
+ * A song already in your Telegram library is used as it is. Any other track is matched with one YouTube Music "Songs" search (title plus a duration within a
  * few seconds); only a miss asks Songlink/Odesli (rate-limited, so a 429 turns it off for the
  * rest). A match is remembered (spotify_track_map), and the source is linked to its playlist
  * (spotify_links): importing the same source again - "Update from Spotify" - only adds songs
@@ -176,6 +176,10 @@ class SpotifyImporter(
                 // Playlists list newest first: the first song gets the latest time, so the
                 // playlist reads in Spotify's order (and new songs of an update go on top).
                 val base = System.currentTimeMillis()
+                // Songs already in your Telegram library are used before any YouTube search.
+                val telegramSongs = TelegramMatch.candidates(musicRepository.ownSongsForMatching())
+                // (YouTube stream, Telegram song): streams found by an earlier import that Telegram has.
+                val swaps = mutableListOf<Pair<Long, Long>>()
 
                 var matched = 0
                 var added = 0
@@ -204,10 +208,22 @@ class SpotifyImporter(
                     pending.clear()
                 }
                 tracks.forEachIndexed { index, track ->
-                    val knownId = track.id.takeIf { it.isNotBlank() }
+                    val known = track.id.takeIf { it.isNotBlank() }
                         ?.let { dao.songIdFor(it) }
-                        ?.takeIf { musicRepository.getSongById(it) != null }
-                    if (knownId != null) {
+                        ?.let { musicRepository.getSongById(it) }
+                    val knownId = known?.telegramMessageId
+                    // A downloaded YouTube copy stays (it plays offline); anything else gives way to Telegram.
+                    val telegram = if (known != null && known.youtubeVideoId != null && known.isExplicitDownload) null
+                        else if (known != null && known.youtubeVideoId == null) null
+                        else TelegramMatch.find(track.title, track.artists, (track.durationMs / 1000).toInt(), telegramSongs)
+                    if (telegram != null) {
+                        matched++
+                        val telegramId = telegram.telegramMessageId
+                        if (track.id.isNotBlank()) dao.saveMatch(SpotifyTrackMapEntity(track.id, telegramId))
+                        if (knownId != null && knownId != telegramId) swaps += knownId to telegramId
+                        // A stream already in this playlist hands its place to the Telegram song.
+                        if (knownId == null || knownId !in inPlaylist) pending += PendingTrack(index, track.id, telegramId, null, track.album)
+                    } else if (knownId != null) {
                         matched++
                         pending += PendingTrack(index, track.id, knownId, null, track.album)
                     } else {
@@ -233,6 +249,7 @@ class SpotifyImporter(
                     _state.value = SpotifyImportState.Running(name, index + 1, total, key)
                 }
                 flush()
+                musicRepository.replaceWithTelegramCopies(swaps)
                 // Kept with the playlist, to look up by hand from its page.
                 dao.replaceMissing(playlistId, missingRows)
                 // A song you already have from Telegram keeps whichever copy is better.
@@ -350,13 +367,6 @@ class SpotifyImporter(
         return matchOnYouTubeMusic(track, queries.first(), SearchFilter.VIDEOS)
     }
 
-    /** The title without what Spotify adds and YouTube Music usually leaves off. */
-    private fun plainTitle(title: String): String = title
-        .replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "")
-        .replace(Regex("""\s+-\s+.*$"""), "")
-        .trim()
-        .ifBlank { title }
-
     private fun matchOnYouTubeMusic(track: SpotifyTrack, query: String, filter: SearchFilter): BrowseTrack? {
         val firstArtist = track.artists.split(",").first().trim()
         val response = innertube.search(query, filter)
@@ -431,40 +441,15 @@ class SpotifyImporter(
         }
     }
 
-    /** Lower-case, accents and "(feat. …)" / "- Remastered …" / punctuation stripped. */
-    private fun normalize(text: String): String {
-        val noAccents = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-        return noAccents.lowercase()
-            .replace(Regex("""\s*[(\[].*?[)\]]"""), "")
-            .replace(Regex("""\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$"""), "")
-            .replace(Regex("""[^\p{L}\p{N} ]"""), "")
-            .replace(Regex("""\s+"""), " ")
-            .trim()
-    }
-
     /** Whether a title is written mostly in Latin letters or another alphabet (Arabic, ...). */
     private fun script(title: String): Boolean {
         val letters = title.filter { it.isLetter() }
         return letters.isNotEmpty() && letters.count { it.code < 0x250 } * 2 >= letters.length
     }
 
-    /** 1 - (edit distance / longer length): 1.0 identical, 0.8 = about one letter in five differs. */
-    private fun similarity(a: String, b: String): Double {
-        if (a == b) return 1.0
-        val longer = maxOf(a.length, b.length)
-        if (longer == 0) return 0.0
-        var previous = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) {
-            val current = IntArray(b.length + 1)
-            current[0] = i
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                current[j] = minOf(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + cost)
-            }
-            previous = current
-        }
-        return 1.0 - previous[b.length].toDouble() / longer
-    }
+    private fun plainTitle(title: String) = TelegramMatch.plainTitle(title)
+    private fun normalize(text: String) = TelegramMatch.normalize(text)
+    private fun similarity(a: String, b: String) = TelegramMatch.similarity(a, b)
 
     companion object {
         private const val TAG = "SpotifyImporter"
