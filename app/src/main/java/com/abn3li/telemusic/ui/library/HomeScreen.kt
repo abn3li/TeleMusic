@@ -359,6 +359,10 @@ private class HomeHero(val label: String, val track: BrowseTrack? = null, val it
     val title get() = track?.title ?: item?.title.orEmpty()
     val subtitle get() = track?.artist ?: item?.subtitle
     val artwork get() = track?.thumbnailUrl ?: item?.thumbnailUrl
+    // The card's own key in the row: a card whose words change (the feed arriving) becomes a new
+    // card, laid out before it's drawn, instead of its text changing inside the row's layer -
+    // which could be drawn before it was laid out again ("no paragraph").
+    val rowKey get() = "$key|$label|$title|${subtitle.orEmpty()}"
 }
 
 /** Songs from the feed's song shelves (Quick picks, Song mixes, Listen again...), taking one
@@ -393,7 +397,7 @@ private fun HomeHeroRow(heroes: List<HomeHero>, open: (BrowseCollection) -> Unit
     val playback = LocalCollectionPlayback.current
     LazyRow(ShelfOwnLayer.padding(bottom = 6.dp), state = row, flingBehavior = rememberStartSnap(row),
         contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(heroes, key = { it.key }) { hero ->
+        items(heroes, key = { it.rowKey }) { hero ->
             val track = hero.track
             val current = track != null && playback.isCurrent(null, track.videoId)
             Column(Modifier.width(cardWidth)) {
@@ -524,10 +528,10 @@ private fun Modifier.moodFadeIn(key: String, shown: MutableSet<String>): Modifie
 // Every mood shares one browseId; its params tell them apart.
 private fun moodKeyOf(mood: BrowseCollection) = "${mood.browseId}|${mood.params.orEmpty()}"
 
-// Each shelf draws on its own layer: swiping one then changes only that strip of the page, so the
-// frosted dock and header (which blur the page behind them) are redone only when something behind
-// them really moved - not for every frame of a shelf swipe elsewhere on the page.
-private val ShelfOwnLayer = Modifier.graphicsLayer()
+// Shelves draw with the page, not on a layer of their own: measured, the layer saved nothing on a
+// shelf swipe, and a shelf's texts changing inside it (the feed arriving) could be drawn before
+// they were laid out ("no paragraph").
+private val ShelfOwnLayer: Modifier = Modifier
 
 /** Cached YouTube songs keep their queue on tap and expose the same remote actions on hold. */
 @Composable
