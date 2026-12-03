@@ -175,9 +175,11 @@ class MusicRepository(
      * per page opened; remembered so playing those songs uses the Telegram copy. */
     suspend fun findTelegramCopies(tracks: List<BrowseTrack>): Map<String, SongEntity> {
         if (tracks.isEmpty()) return emptyMap()
-        val songs = TelegramMatch.candidates(ownSongsForMatching())
-        if (songs.isEmpty()) return emptyMap()
+        val own = ownSongsForMatching()
+        if (own.isEmpty()) return emptyMap()
+        // Off the main thread: preparing a few thousand songs for comparison froze the screen.
         return withContext(Dispatchers.Default) {
+            val songs = TelegramMatch.candidates(own)
             tracks.mapNotNull { t ->
                 TelegramMatch.find(t.title, t.artist, t.durationSeconds, songs)?.let { t.videoId to it }
             }.toMap()

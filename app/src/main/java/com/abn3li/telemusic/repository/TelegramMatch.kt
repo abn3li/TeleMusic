@@ -7,21 +7,30 @@ import kotlin.math.abs
 /** Finding a song from another source (Spotify, YouTube) among your Telegram songs. */
 internal object TelegramMatch {
 
+    // Built once: building a pattern costs far more than using it, and these run per song.
+    private val MARKS = Regex("\\p{M}+")
+    private val BRACKETS = Regex("""\s*[(\[].*?[)\]]""")
+    private val EDITION = Regex("""\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$""")
+    private val PUNCTUATION = Regex("""[^\p{L}\p{N} ]""")
+    private val SPACES = Regex("""\s+""")
+    private val PLAIN_BRACKETS = Regex("""\s*[(\[][^)\]]*[)\]]""")
+    private val PLAIN_SUFFIX = Regex("""\s+-\s+.*$""")
+
     /** Lower-case, accents and "(feat. …)" / "- Remastered …" / punctuation stripped. */
     fun normalize(text: String): String {
-        val noAccents = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val noAccents = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "")
         return noAccents.lowercase()
-            .replace(Regex("""\s*[(\[].*?[)\]]"""), "")
-            .replace(Regex("""\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$"""), "")
-            .replace(Regex("""[^\p{L}\p{N} ]"""), "")
-            .replace(Regex("""\s+"""), " ")
+            .replace(BRACKETS, "")
+            .replace(EDITION, "")
+            .replace(PUNCTUATION, "")
+            .replace(SPACES, " ")
             .trim()
     }
 
     /** The title without what Spotify adds and YouTube Music usually leaves off. */
     fun plainTitle(title: String): String = title
-        .replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "")
-        .replace(Regex("""\s+-\s+.*$"""), "")
+        .replace(PLAIN_BRACKETS, "")
+        .replace(PLAIN_SUFFIX, "")
         .trim()
         .ifBlank { title }
 
