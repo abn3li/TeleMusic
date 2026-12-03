@@ -23,6 +23,17 @@ data class LyricsCacheEntity(
     val fetchedAtMillis: Long
 )
 
+/** A song's own saved lyrics, apart from the songs table (see SongEntity.lyricsPlain). */
+@Entity(tableName = "song_lyrics")
+data class SongLyricsEntity(
+    @PrimaryKey val songId: Long,
+    val plain: String?,
+    val synced: String?
+)
+
+/** Longest lyrics kept, in characters: far above any real song's, far below what breaks a read. */
+const val MAX_LYRICS_CHARS = 100_000
+
 /** A song's name and lyrics, for copying lyrics songs already had into the cache. */
 data class SongLyricsRow(val telegramMessageId: Long, val title: String, val artist: String, val lyricsPlain: String?, val lyricsSynced: String?)
 

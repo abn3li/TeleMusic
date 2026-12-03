@@ -3,6 +3,7 @@ package com.abn3li.telemusic.data.local
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.PrimaryKey
 import java.io.File
 
@@ -50,8 +51,11 @@ data class SongEntity(
     // Stamped every time the song actually starts playing - used to pick which auto-cached
     // (non-explicit-download) files to evict first when the cache size limit is hit.
     val lastPlayedAtMillis: Long = 0L,
-    val lyricsPlain: String? = null,
-    val lyricsSynced: String? = null,
+    // Lyrics live in their own table (song_lyrics), read only for the song in the player: a
+    // library read never carries them, so one song's huge lyrics can't break it. Filled in by
+    // MusicRepository.withLyrics.
+    @Ignore val lyricsPlain: String? = null,
+    @Ignore val lyricsSynced: String? = null,
     val metadataEnriched: Boolean = false,
     val isFavorite: Boolean = false,
     val addedAtMillis: Long = System.currentTimeMillis(),
@@ -78,7 +82,60 @@ data class SongEntity(
     // How many times the song started playing (one per start, see stampLastPlayed); counts from
     // the version that added it, so older plays aren't in it.
     val playCount: Int = 0
-)
+) {
+    /** The one Room uses: a row from the songs table, without lyrics (see [lyricsPlain]). */
+    constructor(
+        telegramMessageId: Long,
+        telegramFileId: Int,
+        title: String,
+        artist: String,
+        album: String?,
+        durationSeconds: Int,
+        albumArtUrl: String?,
+        thumbnailPath: String?,
+        localFilePath: String?,
+        isExplicitDownload: Boolean,
+        isLocalImport: Boolean,
+        exportedFileUri: String?,
+        lastPlayedAtMillis: Long,
+        metadataEnriched: Boolean,
+        isFavorite: Boolean,
+        addedAtMillis: Long,
+        youtubeVideoId: String?,
+        resolvedChatId: Long?,
+        sourceSizeBytes: Long,
+        sourceMime: String?,
+        trackNumber: Int?,
+        discNumber: Int?,
+        playCount: Int
+    ) : this(
+        telegramMessageId = telegramMessageId,
+        telegramFileId = telegramFileId,
+        title = title,
+        artist = artist,
+        album = album,
+        durationSeconds = durationSeconds,
+        albumArtUrl = albumArtUrl,
+        thumbnailPath = thumbnailPath,
+        localFilePath = localFilePath,
+        isExplicitDownload = isExplicitDownload,
+        isLocalImport = isLocalImport,
+        exportedFileUri = exportedFileUri,
+        lastPlayedAtMillis = lastPlayedAtMillis,
+        metadataEnriched = metadataEnriched,
+        isFavorite = isFavorite,
+        addedAtMillis = addedAtMillis,
+        youtubeVideoId = youtubeVideoId,
+        resolvedChatId = resolvedChatId,
+        sourceSizeBytes = sourceSizeBytes,
+        sourceMime = sourceMime,
+        trackNumber = trackNumber,
+        discNumber = discNumber,
+        playCount = playCount,
+        lyricsPlain = null,
+        lyricsSynced = null
+    )
+}
 
 /**
  * The best artwork this song has for a full-size display (Now Playing's big cover, the media

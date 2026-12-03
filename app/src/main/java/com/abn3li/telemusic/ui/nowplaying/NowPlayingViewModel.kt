@@ -487,9 +487,9 @@ class NowPlayingViewModel(
     private fun resyncToExternallyChangedSong(songId: Long, resetPosition: Boolean = true) {
         cancelLyricsFetch()
         viewModelScope.launch {
-            val song = allSongsMap.value[songId]
+            val song = (allSongsMap.value[songId]
                 ?: withContext(Dispatchers.IO) { repository.getSongById(songId) }
-                ?: return@launch
+                ?: return@launch).let { repository.withLyrics(it) }
             val rawLrc = song.lyricsSynced.takeIf { !it.isNullOrBlank() }
                 ?: song.lyricsPlain.takeIf { !it.isNullOrBlank() && it.contains("[00:") }
             val lines = withContext(Dispatchers.Default) { rawLrc?.let(::parseLrc).orEmpty() }
@@ -630,7 +630,7 @@ class NowPlayingViewModel(
                 null
             }
 
-            val freshDbSong = withContext(Dispatchers.IO) { repository.getSongById(song.telegramMessageId) }
+            val freshDbSong = withContext(Dispatchers.IO) { repository.getSongById(song.telegramMessageId)?.let { repository.withLyrics(it) } }
             // A find replaces both (a plain-only source must not leave the old synced lyrics on screen).
             val plain = if (result != null) result.plain else freshDbSong?.lyricsPlain ?: song.lyricsPlain
             val synced = if (result != null) result.synced else freshDbSong?.lyricsSynced ?: song.lyricsSynced
@@ -766,6 +766,7 @@ class NowPlayingViewModel(
             if (freshFileId != song.telegramFileId) {
                 song = song.copy(telegramFileId = freshFileId)
             }
+            song = repository.withLyrics(song)
 
             val rawLrc = song.lyricsSynced.takeIf { !it.isNullOrBlank() }
                 ?: song.lyricsPlain.takeIf { !it.isNullOrBlank() && it.contains("[00:") }

@@ -1479,7 +1479,7 @@ class MusicRepository(
                     if (!thumbnailGenerator.isFileArtwork(song.albumArtUrl))
                         runCatching { useFileArtwork(song.telegramMessageId, path, telegram = false) }
                     // Lyrics and track numbers kept in the file, for songs imported before they were read.
-                    if (song.lyricsPlain.isNullOrBlank() && song.lyricsSynced.isNullOrBlank())
+                    if (songDao.lyricsFor(song.telegramMessageId) == null)
                         runCatching { EmbeddedLyrics.read(appContext, path)?.let { songDao.setLyrics(song.telegramMessageId, it.plain, it.synced) } }
                 }
                 song.telegramFileId != 0 -> runCatching { useFileArtwork(song.telegramMessageId, path, telegram = true) }
@@ -1628,6 +1628,13 @@ class MusicRepository(
         val songKey = lyricsRepository.cacheKey(song.title, song.artist)
         val queryKey = lyricsRepository.cacheKey(query.title, query.artist)
 
+        // The song's own saved lyrics (from its file, or found before) come first.
+        if (!force) {
+            songDao.lyricsFor(song.telegramMessageId)?.takeIf { !it.plain.isNullOrBlank() || !it.synced.isNullOrBlank() }?.let {
+                return LyricsResult(it.plain, it.synced, LyricsProvider.fromName(lyricsCache.get(songKey)?.provider))
+            }
+        }
+
         // The song's own video finds its YouTube Music lyrics directly - not for a custom search,
         // which asks about another title.
         val videoId = song.youtubeVideoId.takeIf { query === song }
@@ -1666,12 +1673,22 @@ class MusicRepository(
         return search
     }
 
+    /** [song] with its saved lyrics (library reads leave them out - see SongEntity.lyricsPlain). */
+    suspend fun withLyrics(song: SongEntity): SongEntity {
+        if (song.lyricsPlain != null || song.lyricsSynced != null) return song
+        val saved = withContext(Dispatchers.IO) { songDao.lyricsFor(song.telegramMessageId) } ?: return song
+        return song.copy(lyricsPlain = saved.plain, lyricsSynced = saved.synced)
+    }
+
     /** Which source the song's current lyrics came from, if the cache knows. */
     suspend fun lyricsProviderFor(song: SongEntity): LyricsProvider? =
         LyricsProvider.fromName(lyricsCache.get(lyricsRepository.cacheKey(song.title, song.artist))?.provider)
 
-    private suspend fun saveLyrics(song: SongEntity, keys: List<String>, lyrics: LyricsResult?) {
+    private suspend fun saveLyrics(song: SongEntity, keys: List<String>, found: LyricsResult?) {
         val now = System.currentTimeMillis()
+        // Text too long to be lyrics isn't kept anywhere.
+        val lyrics = found?.takeIf { (it.plain?.length ?: 0) <= com.abn3li.telemusic.data.local.MAX_LYRICS_CHARS &&
+            (it.synced?.length ?: 0) <= com.abn3li.telemusic.data.local.MAX_LYRICS_CHARS } ?: if (found != null) return else null
         // Only the lyrics columns: the song may have changed since it was read.
         if (lyrics != null) songDao.setLyrics(song.telegramMessageId, lyrics.plain, lyrics.synced)
         for (key in keys) {

@@ -91,17 +91,24 @@ interface SongDao {
     @Query("UPDATE songs SET durationSeconds = :seconds WHERE telegramMessageId = :id")
     suspend fun setDuration(id: Long, seconds: Int)
 
-    @Query("UPDATE songs SET lyricsPlain = :plain, lyricsSynced = :synced WHERE telegramMessageId = :id")
-    suspend fun setLyrics(id: Long, plain: String?, synced: String?)
+    @Query("INSERT OR REPLACE INTO song_lyrics (songId, plain, synced) VALUES (:id, :plain, :synced)")
+    suspend fun putLyrics(id: Long, plain: String?, synced: String?)
+
+    /** Saves a song's lyrics; text too long to be lyrics (a broken file tag) isn't kept. */
+    suspend fun setLyrics(id: Long, plain: String?, synced: String?) =
+        putLyrics(id, plain?.takeIf { it.length <= MAX_LYRICS_CHARS }, synced?.takeIf { it.length <= MAX_LYRICS_CHARS })
+
+    @Query("SELECT * FROM song_lyrics WHERE songId = :id")
+    suspend fun lyricsFor(id: Long): SongLyricsEntity?
 
     /** Clear Cache: every song's saved lyrics; returns how many songs had some. */
-    @Query("UPDATE songs SET lyricsPlain = NULL, lyricsSynced = NULL WHERE lyricsPlain IS NOT NULL OR lyricsSynced IS NOT NULL")
+    @Query("DELETE FROM song_lyrics")
     suspend fun clearAllLyrics(): Int
 
     // Only what the lyrics cache needs, not whole rows - see MusicRepository.backfillLyricsCache.
     // Paged by id ("after the last one seen"), not OFFSET: each page is a direct index jump, and
     // a song deleted meanwhile can't shift the rest and make a page skip one.
-    @Query("SELECT telegramMessageId, title, artist, lyricsPlain, lyricsSynced FROM songs WHERE telegramMessageId > :afterId AND (TRIM(COALESCE(lyricsPlain, '')) != '' OR TRIM(COALESCE(lyricsSynced, '')) != '') ORDER BY telegramMessageId LIMIT :limit")
+    @Query("SELECT s.telegramMessageId, s.title, s.artist, l.plain AS lyricsPlain, l.synced AS lyricsSynced FROM songs s JOIN song_lyrics l ON l.songId = s.telegramMessageId WHERE s.telegramMessageId > :afterId AND (TRIM(COALESCE(l.plain, '')) != '' OR TRIM(COALESCE(l.synced, '')) != '') ORDER BY s.telegramMessageId LIMIT :limit")
     suspend fun getLyricsToBackfill(afterId: Long, limit: Int): List<SongLyricsRow>
 
     @Query("UPDATE songs SET telegramFileId = :fileId WHERE telegramMessageId = :id")

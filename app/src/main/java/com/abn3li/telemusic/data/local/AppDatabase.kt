@@ -8,8 +8,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.migration.Migration
 
 @Database(
-    entities = [SongEntity::class, PlaylistEntity::class, PlaylistSongCrossRef::class, ImportedPlaylistEntity::class, SpotifyLinkEntity::class, SpotifyTrackMapEntity::class, LyricsCacheEntity::class, SpotifyMissingEntity::class],
-    version = 15,
+    entities = [SongEntity::class, PlaylistEntity::class, PlaylistSongCrossRef::class, ImportedPlaylistEntity::class, SpotifyLinkEntity::class, SpotifyTrackMapEntity::class, LyricsCacheEntity::class, SpotifyMissingEntity::class, SongLyricsEntity::class],
+    version = 16,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -156,10 +156,55 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private const val SONG_LYRICS_TABLE =
+            "CREATE TABLE IF NOT EXISTS `song_lyrics` (`songId` INTEGER NOT NULL, `plain` TEXT, `synced` TEXT, PRIMARY KEY(`songId`))"
+        // A song removed from the library takes its lyrics with it. (A song rewritten in place -
+        // REPLACE - isn't a delete here, so its lyrics stay.)
+        private const val SONG_LYRICS_TRIGGER =
+            "CREATE TRIGGER IF NOT EXISTS song_lyrics_follow_song AFTER DELETE ON songs BEGIN DELETE FROM song_lyrics WHERE songId = OLD.telegramMessageId; END"
+
+        /** Lyrics move out of the songs table into song_lyrics (see SongEntity.lyricsPlain); text
+         * too long to be lyrics is dropped on the way, in the lookup cache too. */
+        internal val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val cap = MAX_LYRICS_CHARS
+                db.execSQL(SONG_LYRICS_TABLE)
+                db.execSQL(
+                    "INSERT OR REPLACE INTO song_lyrics (songId, plain, synced) SELECT telegramMessageId, " +
+                        "CASE WHEN length(lyricsPlain) <= $cap THEN lyricsPlain END, " +
+                        "CASE WHEN length(lyricsSynced) <= $cap THEN lyricsSynced END FROM songs " +
+                        "WHERE (lyricsPlain IS NOT NULL AND length(lyricsPlain) <= $cap) OR (lyricsSynced IS NOT NULL AND length(lyricsSynced) <= $cap)"
+                )
+                db.execSQL("DELETE FROM lyrics_cache WHERE length(plain) > $cap OR length(synced) > $cap")
+                val columns = "telegramMessageId, telegramFileId, title, artist, album, durationSeconds, albumArtUrl, thumbnailPath, " +
+                    "localFilePath, isExplicitDownload, isLocalImport, exportedFileUri, lastPlayedAtMillis, metadataEnriched, isFavorite, " +
+                    "addedAtMillis, youtubeVideoId, resolvedChatId, sourceSizeBytes, sourceMime, trackNumber, discNumber, playCount"
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `songs_new` (`telegramMessageId` INTEGER NOT NULL, `telegramFileId` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, `durationSeconds` INTEGER NOT NULL, `albumArtUrl` TEXT, " +
+                        "`thumbnailPath` TEXT, `localFilePath` TEXT, `isExplicitDownload` INTEGER NOT NULL, `isLocalImport` INTEGER NOT NULL, " +
+                        "`exportedFileUri` TEXT, `lastPlayedAtMillis` INTEGER NOT NULL, `metadataEnriched` INTEGER NOT NULL, " +
+                        "`isFavorite` INTEGER NOT NULL, `addedAtMillis` INTEGER NOT NULL, `youtubeVideoId` TEXT, `resolvedChatId` INTEGER, " +
+                        "`sourceSizeBytes` INTEGER NOT NULL, `sourceMime` TEXT, `trackNumber` INTEGER, `discNumber` INTEGER, " +
+                        "`playCount` INTEGER NOT NULL, PRIMARY KEY(`telegramMessageId`))"
+                )
+                db.execSQL("INSERT INTO songs_new ($columns) SELECT $columns FROM songs")
+                db.execSQL("DROP TABLE songs")
+                db.execSQL("ALTER TABLE songs_new RENAME TO songs")
+                db.execSQL(SONG_LYRICS_TRIGGER)
+            }
+        }
+
+        /** The trigger on a fresh install (the migration adds it for everyone else). */
+        private val CALLBACK = object : RoomDatabase.Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) { db.execSQL(SONG_LYRICS_TRIGGER) }
+        }
+
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "tgmusic.db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+                    .addCallback(CALLBACK)
                     .build().also { INSTANCE = it }
             }
     }
