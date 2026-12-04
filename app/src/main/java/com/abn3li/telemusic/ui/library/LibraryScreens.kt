@@ -576,7 +576,10 @@ fun LibraryPlaylistsScreen(
                 label = playlist.title,
                 detail = "YouTube",
                 tile = { CoverTile(playlist.thumbnailUrl, Modifier.size(60.dp), corner = 8, placeholder = Icons.AutoMirrored.Rounded.QueueMusic) }
-            ) { onOpenYouTubePlaylist(playlist.browseId, playlist.title, playlist.params) }
+            ) {
+                ArtworkTints.hint(false, playlist.title, listOfNotNull(playlist.thumbnailUrl))
+                onOpenYouTubePlaylist(playlist.browseId, playlist.title, playlist.params)
+            }
             LibraryDivider(start = 96.dp)
         }
         if (showTelegram) item("telegram") {

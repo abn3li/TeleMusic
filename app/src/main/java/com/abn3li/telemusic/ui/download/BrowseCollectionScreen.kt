@@ -122,18 +122,25 @@ fun BrowseCollectionScreen(
         }
     )
     val state by viewModel.uiState.collectAsState()
+    val artistPage = browseId.startsWith("UC") || browseId.startsWith(com.abn3li.telemusic.repository.DiscoveryRepository.ARTIST_OF_PREFIX)
+    val tintHint = remember(title, artistPage) { com.abn3li.telemusic.ui.library.ArtworkTints.hintFor(artistPage, title) }
+    // Once the page's own picture is known, the next visit starts on its colour.
+    val heroPhoto = state.artist?.thumbnailUrl ?: state.header?.thumbnailUrl
+    androidx.compose.runtime.LaunchedEffect(heroPhoto) {
+        if (tintHint != null && heroPhoto != null) com.abn3li.telemusic.ui.library.ArtworkTints.settle(artistPage, title, heroPhoto)
+    }
     val onDownload: (BrowseTrack) -> Unit = { track -> app.downloadGate.run { viewModel.onDownloadClick(track) } }
     state.downloadConflict?.let { conflict -> DownloadAnywayPrompt(conflict, viewModel::dismissDownloadConflict) }
 
     state.artist?.let { artist ->
         ArtistHeroPage(artist, browseId, state, onBack, onOpenCollection, onPlayTracks, onPlayNext, onDownload, libraryViewModel, libraryCallbacks,
-            onKept = viewModel::markTelegramCopies)
+            onKept = viewModel::markTelegramCopies, tintHint = tintHint)
         return
     }
     // An artist (a channel id) still loading: the artist page's own frame, not the album one.
     if (state.isLoading && (browseId.startsWith("UC") || browseId.startsWith(com.abn3li.telemusic.repository.DiscoveryRepository.ARTIST_OF_PREFIX))) {
         ArtistHeroLayout(
-            name = title, photoUrl = null, loaded = false, canPlay = false,
+            name = title, photoUrl = null, loaded = false, canPlay = false, tintHint = tintHint,
             onShuffle = {}, onPlay = {}, onAllSongs = null, onBack = onBack
         ) { _, _ -> item("loading") { CenteredSpinner() } }
         return
@@ -223,6 +230,7 @@ fun BrowseCollectionScreen(
     ArtistHeroLayout(
         name = pageTitle,
         photoUrl = cover,
+        tintHint = tintHint,
         loaded = !state.isLoading,
         placeholder = if (isAlbum) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic,
         subtitle = artistName,

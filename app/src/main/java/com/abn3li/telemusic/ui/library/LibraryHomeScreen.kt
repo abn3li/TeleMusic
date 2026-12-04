@@ -602,7 +602,7 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
     var menuOpen by remember { mutableStateOf(false) }
     var heightPx by remember { mutableIntStateOf(0) }
     Box(modifier.onSizeChanged { heightPx = it.height }) {
-        Box(Modifier.combinedClickable(onClick = entry.onOpen, onLongClick = {
+        Box(Modifier.combinedClickable(onClick = { ArtworkTints.hint(entry.kind == EntryKind.ARTIST, entry.title, entry.covers); entry.onOpen() }, onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress); menuOpen = true
         })) { content() }
         LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, alignStart = true, offsetYPx = heightPx) {
@@ -679,6 +679,7 @@ fun LibraryYouTubePlaylistsScreen(onBack: () -> Unit, onOpenYouTubePlaylist: (St
     LargeTitleGrid(title = "YouTube Playlists", onBack = onBack) {
         items(playlists, key = { it.browseId }) { playlist ->
             Column(Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                ArtworkTints.hint(false, playlist.title, listOfNotNull(playlist.thumbnailUrl))
                 onOpenYouTubePlaylist(playlist.browseId, playlist.title, playlist.params)
             }) {
                 CoverTile(playlist.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f)
