@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.displayCutout
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +86,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import com.abn3li.telemusic.ui.library.fadeBeforeBar
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -126,7 +131,8 @@ internal fun ArtistHeroPage(
     onDownload: (BrowseTrack) -> Unit,
     libraryViewModel: com.abn3li.telemusic.ui.library.LibraryViewModel? = null,
     libraryCallbacks: com.abn3li.telemusic.ui.library.LibraryCallbacks? = null,
-    onKept: (List<com.abn3li.telemusic.data.local.SongEntity>) -> Unit = {}
+    onKept: (List<com.abn3li.telemusic.data.local.SongEntity>) -> Unit = {},
+    tintHint: List<String>? = null
 ) {
     val context = LocalContext.current
     val songs = artist.topSongs
@@ -147,6 +153,7 @@ internal fun ArtistHeroPage(
     ArtistHeroLayout(
         name = artist.name,
         photoUrl = artist.thumbnailUrl,
+        tintHint = tintHint,
         canPlay = songs.isNotEmpty(),
         onShuffle = { onPlay(songs, songs.indices.random(), true) },
         onPlay = { onPlay(songs, 0, false) },
@@ -202,9 +209,10 @@ internal fun ArtistHeroPage(
                             song.isExplicitDownload -> "Downloaded"
                             else -> "In your library"
                         },
-                        horizontalPadding = 18.dp, showDownloadMark = false
+                        horizontalPadding = 18.dp, showDownloadMark = false, likeTrackRows = true
                     )
                     }
+                    if (index < minOf(kept.size, 5) - 1) com.abn3li.telemusic.ui.library.LibraryDivider(start = 88.dp)
                 }
             }
         }
@@ -253,8 +261,11 @@ internal fun ArtistHeroLayout(
     // Search as the round button beside Play, in place of [trailing] and of the top bar's.
     searchBesidePlay: Boolean = false,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    // The artwork to colour the page from when it was opened from a Library tile (see
+    // ArtworkTints.hint): known at once, so the page never starts black.
+    tintHint: List<String>? = null,
     body: LazyListScope.(searching: Boolean, query: String) -> Unit
-) {
+) = com.abn3li.telemusic.ui.library.ArtworkTintedPage(listOfNotNull(photoUrl), fallback = tintHint.orEmpty()) { tinted ->
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
@@ -292,6 +303,8 @@ internal fun ArtistHeroLayout(
         }
     }
     val showFrostedHeader by remember(searching) { derivedStateOf { collapse > 0f } }
+    // Where the top bar ends on screen: the big title and buttons fade out before they reach it.
+    val barBottom = remember { mutableFloatStateOf(0f) }
     val closeSearch = {
         searchText = ""
         searching = false
@@ -301,7 +314,8 @@ internal fun ArtistHeroLayout(
     if (searching) BackHandler { closeSearch() }
     // Flips only when the bar fills in or clears - not every scrolled frame. Restarts with the
     // current collapse (it's rebuilt when search opens or closes).
-    LaunchedEffect(searching) { snapshotFlow { collapse < 1f }.collect { over ->
+    // A page coloured from its artwork keeps light status-bar icons: the bar stays on that colour.
+    LaunchedEffect(searching, tinted) { snapshotFlow { collapse < 1f || tinted }.collect { over ->
         if (!over) SystemBarsState.heroesOverPhoto.remove(heroToken)
         else if (heroToken !in SystemBarsState.heroesOverPhoto) SystemBarsState.heroesOverPhoto.add(heroToken)
     } }
@@ -350,14 +364,17 @@ internal fun ArtistHeroLayout(
                         )
                     )
                     Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.55f).background(
-                            Brush.verticalGradient(0f to Color.Transparent, 0.64f to tint.copy(alpha = 0.75f), 1f to tint)
+                        // Deep enough under the title and buttons that white text reads on any artwork.
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.62f).background(
+                            Brush.verticalGradient(0f to Color.Transparent, 0.32f to tint.copy(alpha = 0.45f),
+                                0.6f to tint.copy(alpha = 0.86f), 1f to tint)
                         )
                     )
                     Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        if (pillPlay || subtitle != null) {
                         val nameSize = when {
                             name.length <= 6 -> 64
                             name.length <= 10 -> 54
@@ -374,7 +391,8 @@ internal fun ArtistHeroLayout(
                             fontWeight = FontWeight.Black,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fadeBeforeBar(barBottom)
                         )
                         if (subtitle != null) {
                             Spacer(Modifier.height(6.dp))
@@ -386,15 +404,16 @@ internal fun ArtistHeroLayout(
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = if (onSubtitleClick != null) Modifier.clickable(onClick = onSubtitleClick) else Modifier
+                                modifier = Modifier.fadeBeforeBar(barBottom).then(if (onSubtitleClick != null) Modifier.clickable(onClick = onSubtitleClick) else Modifier)
                             )
                         }
                         if (!detail.isNullOrBlank()) {
                             Spacer(Modifier.height(4.dp))
-                            Text(detail, color = pageInk.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(detail, color = pageInk.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fadeBeforeBar(barBottom))
                         }
                         Spacer(Modifier.height(22.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (pillPlay) 18.dp else 26.dp)) {
+                        Row(Modifier.fadeBeforeBar(barBottom), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (pillPlay) 18.dp else 26.dp)) {
                             RoundGlassButton(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, onClick = onShuffle)
                             val haptics = LocalHapticFeedback.current
                             Box(
@@ -428,6 +447,52 @@ internal fun ArtistHeroLayout(
                                 onAllSongs?.invoke()
                             }
                         }
+                        } else {
+                            // An artist: the name on the photo at the left, Play
+                            // beside it, then Shuffle and All Songs as glass pills.
+                            val nameSize = when {
+                                name.length <= 10 -> 46
+                                name.length <= 16 -> 40
+                                name.length <= 26 -> 34
+                                else -> 28
+                            }
+                            Row(Modifier.fillMaxWidth().fadeBeforeBar(barBottom), verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    name,
+                                    color = pageInk,
+                                    fontSize = nameSize.sp,
+                                    lineHeight = (nameSize * 1.04f).sp,
+                                    letterSpacing = (-1.2).sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                val haptics = LocalHapticFeedback.current
+                                Box(
+                                    Modifier
+                                        .alpha(if (canPlay) 1f else 0.5f)
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(pageInk)
+                                        .clickable(enabled = canPlay) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onPlay()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, "Play", tint = tint, modifier = Modifier.size(34.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Row(Modifier.fillMaxWidth().fadeBeforeBar(barBottom), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                GlassPill(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, modifier = Modifier.weight(1f), onClick = onShuffle)
+                                GlassPill(Icons.AutoMirrored.Rounded.QueueMusic, "All Songs", enabled = onAllSongs != null, modifier = Modifier.weight(1f)) {
+                                    onAllSongs?.invoke()
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -437,7 +502,7 @@ internal fun ArtistHeroLayout(
         }
 
         // The material fades in over the scrolling page while controls stay sharp.
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().onGloballyPositioned { barBottom.floatValue = it.positionInRoot().y + it.size.height }) {
             FrostedHeaderBackground(backdrop) { collapse }
             Box(
                 Modifier
@@ -513,6 +578,27 @@ private fun LatestReleaseCard(item: BrowseCollection, onClick: () -> Unit) {
     }
 }
 
+/** A wide glass button with a word: the artist page's Shuffle and All Songs. */
+@Composable
+internal fun GlassPill(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val pillInk = ink
+    Row(
+        modifier
+            .alpha(if (enabled) 1f else 0.5f)
+            .height(46.dp)
+            .clip(CircleShape)
+            .background(pillInk.copy(alpha = 0.14f))
+            .then(Modifier.border(0.5.dp, pillInk.copy(alpha = 0.2f), CircleShape))
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = pillInk, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = pillInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
 /** Shuffle / All songs beside Play: a soft disc. */
 @Composable
 internal fun RoundGlassButton(
@@ -578,3 +664,4 @@ internal fun heroTopInset(): Dp =
 internal fun NoResults() {
     Text("No results", color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp))
 }
+

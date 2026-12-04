@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +66,27 @@ internal fun BoxScope.FrostedHeaderBackground(backdrop: FrostedBackdrop, progres
             .graphicsLayer { alpha = (progress() / 0.7f).coerceIn(0f, 1f) }
             .frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
     )
+    // Below the bar its colour thins out over a short strip, so what scrolls under it softens
+    // into the glass instead of being cut along a hard line.
+    val palette = LocalPalette.current
+    val light = palette.isLight
+    val glass = palette.glassTint ?: if (light) Color(0xFFF7F7F9) else Color(0xFF0D0D0F)
+    val edge = remember(glass, light) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(glass.copy(alpha = if (light) 0.73f else 0.8f), glass.copy(alpha = 0f))
+        )
+    }
+    Box(
+        Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth().height(FrostedEdge)
+            .graphicsLayer {
+                translationY = size.height
+                alpha = (progress() / 0.7f).coerceIn(0f, 1f)
+            }
+            .drawWithCache { onDrawBehind { drawRect(edge) } }
+    )
 }
+
+private val FrostedEdge = 18.dp
 
 /** The page is recorded once; each small glass surface reads the same display list. */
 internal class FrostedBackdrop {
@@ -179,7 +201,7 @@ internal fun Modifier.frostedSurface(
         .clip(shape)
         .drawWithCache {
             val border = Stroke(0.5.dp.toPx())
-            val tint = glass?.tint ?: if (light) Color(0xFFF7F7F9) else Color(0xFF0D0D0F)
+            val tint = glass?.tint ?: palette.glassTint ?: if (light) Color(0xFFF7F7F9) else Color(0xFF0D0D0F)
             onDrawWithContent {
                 val source = backdrop.source
                 val canvas = drawContext.canvas.nativeCanvas

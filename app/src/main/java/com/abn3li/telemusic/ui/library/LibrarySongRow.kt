@@ -123,6 +123,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -192,7 +193,9 @@ internal fun LibrarySongRow(
     leading: SongRowLeading = SongRowLeading.Artwork,
     subtitle: String? = song.artist,
     horizontalPadding: Dp = 22.dp,
-    showDownloadMark: Boolean = true
+    showDownloadMark: Boolean = true,
+    // Laid out like the YouTube song rows it sits among (an artist page's In Your Library).
+    likeTrackRows: Boolean = false
 ) {
     val editing = LocalLibraryEditing.current
     if (editing != null) {
@@ -201,15 +204,17 @@ internal fun LibrarySongRow(
             LibrarySongRowContent(song, actions,
                 onClick = { if (editing.selecting) editing.toggle(song.telegramMessageId) else if (!editing.reordering) onClick() },
                 leading = leading, subtitle = subtitle, horizontalPadding = 0.dp,
-                editing = editing.active, showDownloadMark = showDownloadMark)
+                editing = editing.active, showDownloadMark = showDownloadMark, likeTrackRows = likeTrackRows)
         }
-    } else LibrarySongRowContent(song, actions, onClick, leading, subtitle, horizontalPadding, editing = false, showDownloadMark = showDownloadMark)
+    } else LibrarySongRowContent(song, actions, onClick, leading, subtitle, horizontalPadding, editing = false,
+        showDownloadMark = showDownloadMark, likeTrackRows = likeTrackRows)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions, onClick: () -> Unit,
-    leading: SongRowLeading, subtitle: String?, horizontalPadding: Dp, editing: Boolean, showDownloadMark: Boolean) {
+    leading: SongRowLeading, subtitle: String?, horizontalPadding: Dp, editing: Boolean, showDownloadMark: Boolean,
+    likeTrackRows: Boolean = false) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var rowTopInWindow by remember { mutableFloatStateOf(0f) }
@@ -262,12 +267,12 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                     else Text("${leading.number}", color = ink.copy(alpha = 0.42f), fontSize = 15.sp, maxLines = 1)
                 }
             }
-            Column(Modifier.weight(1f).padding(start = 16.dp, end = 8.dp)) {
+            Column(Modifier.weight(1f).padding(start = if (likeTrackRows) 12.dp else 16.dp, end = 8.dp)) {
                 Text(song.title, color = if (current) AppAccent else ink, fontSize = if (albumTrack) 17.sp else 16.sp,
-                    lineHeight = if (albumTrack) 22.sp else 16.sp,
+                    lineHeight = if (albumTrack) 22.sp else if (likeTrackRows) TextUnit.Unspecified else 16.sp,
                     fontWeight = if (albumTrack) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 1.dp))
+                    modifier = if (likeTrackRows) Modifier else Modifier.padding(bottom = 1.dp))
                 if (subtitle != null) {
                     val marks = LocalSongSourceMark.current?.invoke(song) ?: listOf(songSourceMark(song))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -276,7 +281,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
                         }
                         if (marks.isNotEmpty()) Spacer(Modifier.width(5.dp))
-                        Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = if (likeTrackRows) TextUnit.Unspecified else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -38,6 +38,9 @@ data class AppPalette(
      * [groupedPage]). In the light theme a grey page with white cards, like iOS Settings. */
     val groupedBackground: Color,
     val groupedCard: Color,
+    /** The frosted bars' colour on this page; null keeps the theme's own glass. A page coloured
+     * from its artwork sets its colour here, so the bars blend into it instead of darkening it. */
+    val glassTint: Color? = null,
 ) {
     /** This palette for a Settings-style page of grouped cards. */
     fun groupedPage(): AppPalette = copy(background = groupedBackground, field = groupedCard)

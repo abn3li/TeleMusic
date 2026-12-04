@@ -37,6 +37,8 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +84,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
@@ -210,6 +213,7 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
         onSubtitleClick = albumArtist?.let { artist -> { callbacks.onOpenArtist(artist) } },
         detailLine = songCountLine(list),
         hero = { HeroImage(list.firstNotNullOfOrNull { it.displayArtwork }, Icons.Rounded.Album) },
+        tintUrls = listOfNotNull(list.firstNotNullOfOrNull { it.displayArtwork }),
         songs = list,
         loaded = songs != null,
         callbacks = callbacks,
@@ -832,6 +836,7 @@ private fun PlaylistLikePage(
         onSubtitleClick = null,
         detailLine = detailLine ?: songCountLine(list),
         hero = { HeroImage(heroCovers, placeholder) },
+        tintUrls = heroCovers,
         heroFooter = heroFooter,
         songs = list,
         loaded = songs != null,
@@ -958,23 +963,23 @@ internal fun BoxScope.HeroImage(urls: List<String>, placeholder: ImageVector) {
 
 @Composable
 internal fun SectionHeader(title: String, onMore: (() -> Unit)?) {
+    // The title itself opens the section, with a chevron after it.
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 20.dp, bottom = 10.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        if (onMore != null) {
-            // The same "See all" as the Home and Library shelves - not a lone arrow.
-            Text(
-                "See all",
-                color = AppAccent,
-                fontSize = 15.sp,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 6.dp).heightIn(min = 48.dp)
+            .then(
+                if (onMore != null) Modifier
                     .semantics { contentDescription = "See all $title" }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onMore)
-                    .padding(start = 12.dp, top = 14.dp, bottom = 14.dp)
+                else Modifier
             )
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false))
+        if (onMore != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = ink.copy(alpha = 0.55f), modifier = Modifier.size(26.dp))
         }
     }
 }
@@ -995,6 +1000,8 @@ internal fun CollectionDetailPage(
     onSubtitleClick: (() -> Unit)?,
     detailLine: String,
     hero: @Composable BoxScope.() -> Unit,
+    // The artwork the page takes its colour from (see ArtworkTintedPage).
+    tintUrls: List<String> = emptyList(),
     songs: List<SongEntity>,
     loaded: Boolean,
     callbacks: LibraryCallbacks,
@@ -1020,6 +1027,7 @@ internal fun CollectionDetailPage(
     Box(Modifier.fillMaxSize()) {
     DetailPageScaffold(
     title = title,
+    tintUrls = tintUrls,
     subtitle = subtitle,
     onSubtitleClick = onSubtitleClick,
     detailLine = detailLine,
@@ -1099,6 +1107,7 @@ internal fun HeroButtonRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun <T> DetailPageScaffold(
     title: String,
+    tintUrls: List<String> = emptyList(),
     subtitle: String?,
     onSubtitleClick: (() -> Unit)?,
     detailLine: String,
@@ -1118,7 +1127,7 @@ internal fun <T> DetailPageScaffold(
     showEmptyText: Boolean = true,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     body: LazyListScope.(shown: List<T>, searching: Boolean) -> Unit
-) {
+) = ArtworkTintedPage(tintUrls) { tinted ->
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
     val statusBar = heroTopInset()
@@ -1156,6 +1165,8 @@ internal fun <T> DetailPageScaffold(
 
     // A–Z strip: letter -> first song under it, rebuilt only when the list changes.
     var barHeightPx by remember { mutableIntStateOf(0) }
+    // Where the top bar ends on screen: the big title and buttons fade out before they reach it.
+    val barBottom = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val indexActive = indexKey != null && !searching && shown.isNotEmpty()
     val firstIndexOf = remember(shown, indexKey) {
         if (indexKey == null) emptyMap()
@@ -1180,7 +1191,8 @@ internal fun <T> DetailPageScaffold(
             SystemBarsState.heroesOverPhoto.remove(heroToken)
         }
     }
-    LaunchedEffect(searching) { snapshotFlow { collapse < 1f }.collect { over ->
+    // A page coloured from its artwork keeps light status-bar icons: the bar stays on that colour.
+    LaunchedEffect(searching, tinted) { snapshotFlow { collapse < 1f || tinted }.collect { over ->
         if (!over) SystemBarsState.heroesOverPhoto.remove(heroToken)
         else if (heroToken !in SystemBarsState.heroesOverPhoto) SystemBarsState.heroesOverPhoto.add(heroToken)
     } }
@@ -1235,8 +1247,10 @@ internal fun <T> DetailPageScaffold(
                             )
                         )
                         Box(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.55f).background(
-                                Brush.verticalGradient(0f to Color.Transparent, 0.64f to paper.copy(alpha = 0.75f), 1f to paper)
+                            // Deep enough under the title and buttons that white text reads on any artwork.
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.62f).background(
+                                Brush.verticalGradient(0f to Color.Transparent, 0.32f to paper.copy(alpha = 0.45f),
+                                    0.6f to paper.copy(alpha = 0.86f), 1f to paper)
                             )
                         )
                         Column(
@@ -1261,7 +1275,8 @@ internal fun <T> DetailPageScaffold(
                                 fontWeight = FontWeight.Black,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fadeBeforeBar(barBottom)
                             )
                             if (subtitle != null) {
                                 Spacer(Modifier.height(6.dp))
@@ -1273,7 +1288,7 @@ internal fun <T> DetailPageScaffold(
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = if (onSubtitleClick != null) Modifier.clickable(onClick = onSubtitleClick) else Modifier
+                                    modifier = Modifier.fadeBeforeBar(barBottom).then(if (onSubtitleClick != null) Modifier.clickable(onClick = onSubtitleClick) else Modifier)
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
@@ -1283,12 +1298,15 @@ internal fun <T> DetailPageScaffold(
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
                                 textAlign = TextAlign.Center,
-                                maxLines = 2
+                                maxLines = 2,
+                                modifier = Modifier.fadeBeforeBar(barBottom)
                             )
                             Spacer(Modifier.height(22.dp))
-                            heroActions(shown) {
-                                searching = true
-                                scope.launch { listState.scrollToItem(0) }
+                            Column(Modifier.fadeBeforeBar(barBottom), horizontalAlignment = Alignment.CenterHorizontally) {
+                                heroActions(shown) {
+                                    searching = true
+                                    scope.launch { listState.scrollToItem(0) }
+                                }
                             }
                         }
                     }
@@ -1349,6 +1367,7 @@ internal fun <T> DetailPageScaffold(
             statusBar = statusBar,
             backdrop = backdrop,
             modifier = Modifier.onSizeChanged { barHeightPx = it.height }
+                .onGloballyPositioned { barBottom.floatValue = it.positionInRoot().y + it.size.height }
         )
     }
 }
