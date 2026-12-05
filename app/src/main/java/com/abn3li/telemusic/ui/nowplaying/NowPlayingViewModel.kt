@@ -880,9 +880,13 @@ class NowPlayingViewModel(
      * value here is never older than what's shown. */
     private fun syncLikeFromLibrary(library: Map<Long, SongEntity>) {
         val shown = _uiState.value.song ?: return
-        val storedFavorite = library[shown.telegramMessageId]?.isFavorite ?: return
-        if (storedFavorite != shown.isFavorite) {
-            _uiState.value = _uiState.value.copy(song = shown.copy(isFavorite = storedFavorite))
+        val stored = library[shown.telegramMessageId] ?: return
+        // A Like, or names and cover changed in Edit Info while the song plays.
+        if (stored.isFavorite != shown.isFavorite || stored.title != shown.title || stored.artist != shown.artist ||
+            stored.album != shown.album || stored.albumArtUrl != shown.albumArtUrl
+        ) {
+            _uiState.value = _uiState.value.copy(song = shown.copy(isFavorite = stored.isFavorite, title = stored.title,
+                artist = stored.artist, album = stored.album, albumArtUrl = stored.albumArtUrl, thumbnailPath = stored.thumbnailPath))
         }
     }
 

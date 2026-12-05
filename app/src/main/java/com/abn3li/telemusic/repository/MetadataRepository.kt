@@ -9,6 +9,9 @@ data class MetadataResult(val title: String?, val artist: String?, val album: St
 /** One cover Find Artwork offers: the picture and the album it belongs to. */
 data class ArtworkChoice(val artworkUrl: String, val album: String?, val artist: String?, val source: String = "")
 
+/** A song's names, as shown in the library. */
+data class SongInfo(val title: String, val artist: String, val album: String?)
+
 /** iTunes -> Deezer -> MusicBrainz, stop at the first result that really is the song (see
  * LookupMatcher). Deezer covers international/Arabic music much better than iTunes and always
  * includes art; MusicBrainz is the last resort. */

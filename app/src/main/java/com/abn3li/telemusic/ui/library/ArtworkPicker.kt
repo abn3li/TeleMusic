@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Check
@@ -68,8 +69,19 @@ internal class ArtworkFinder(
     val usePhoto: suspend (SongEntity, android.net.Uri, Boolean) -> Boolean,
     val hasOriginal: (SongEntity) -> Boolean,
     val restore: suspend (SongEntity, Boolean) -> Unit,
-    val albumSize: suspend (SongEntity) -> Int
+    val albumSize: suspend (SongEntity) -> Int,
+    // Edit Info: the names before they were changed by hand, the cover before it was, and saving names.
+    val originalInfo: (SongEntity) -> com.abn3li.telemusic.repository.SongInfo?,
+    val originalArtwork: (SongEntity) -> String?,
+    val saveInfo: suspend (SongEntity, String, String, String?) -> Unit
 )
+
+/** A cover picked on the Artwork page from Edit Info, kept until Save. */
+internal sealed class PickedArtwork(val wholeAlbum: Boolean) {
+    class Choice(val choice: ArtworkChoice, wholeAlbum: Boolean) : PickedArtwork(wholeAlbum)
+    class Photo(val uri: android.net.Uri, wholeAlbum: Boolean) : PickedArtwork(wholeAlbum)
+    class Original(wholeAlbum: Boolean) : PickedArtwork(wholeAlbum)
+}
 
 /** The covers found, as plain strings, so they survive a rotation. */
 private val ArtworkChoicesSaver = Saver<List<ArtworkChoice>?, ArrayList<String>>(
@@ -86,6 +98,25 @@ private val ArtworkChoicesSaver = Saver<List<ArtworkChoice>?, ArrayList<String>>
  */
 @Composable
 internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: () -> Unit) {
+    var saving by remember { mutableStateOf(false) }
+    // Drawn in the app's own window over everything, edge to edge, like the long-press menus.
+    ContextMenuLayer(onDismissRequest = { if (!saving) onDismiss() }) {
+        ArtworkPickerPage(song, finder, onDismiss, onSaving = { saving = it })
+    }
+}
+
+/**
+ * The Artwork page itself. With [onPicked] (opened from Edit Info) nothing is saved here: the cover
+ * picked goes back to Edit Info, which saves it with the names.
+ */
+@Composable
+internal fun ArtworkPickerPage(
+    song: SongEntity,
+    finder: ArtworkFinder,
+    onDismiss: () -> Unit,
+    onSaving: (Boolean) -> Unit = {},
+    onPicked: ((PickedArtwork) -> Unit)? = null
+) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -97,6 +128,7 @@ internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: (
     var wholeAlbum by rememberSaveable { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    LaunchedEffect(saving) { onSaving(saving) }
     val albumSize by produceState(1, song.telegramMessageId) { value = finder.albumSize(song) }
     val hasOriginal = remember(song.telegramMessageId) { finder.hasOriginal(song) }
     val forAlbum = wholeAlbum && albumSize > 1
@@ -126,6 +158,11 @@ internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: (
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        if (onPicked != null) {
+            onPicked(PickedArtwork.Photo(uri, forAlbum))
+            onDismiss()
+            return@rememberLauncherForActivityResult
+        }
         saving = true
         scope.launch {
             val ok = finder.usePhoto(song, uri, forAlbum)
@@ -139,8 +176,7 @@ internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: (
     val shown = if (source == null) all else all.filter { it.source == source }
     val picked = all.firstOrNull { it.artworkUrl == pickedUrl }
 
-    // Drawn in the app's own window over everything, edge to edge, like the long-press menus.
-    ContextMenuLayer(onDismissRequest = { if (!saving) onDismiss() }) {
+    run {
         val page = LocalPalette.current.background
         Box(Modifier.fillMaxSize().background(page)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
@@ -149,7 +185,10 @@ internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: (
                     Box(
                         Modifier.size(36.dp).clip(CircleShape).background(ink.copy(alpha = 0.09f)).clickable(enabled = !saving, onClick = onDismiss),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Close, "Close", tint = ink, modifier = Modifier.size(20.dp)) }
+                    ) {
+                        if (onPicked != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ink, modifier = Modifier.size(20.dp))
+                        else Icon(Icons.Rounded.Close, "Close", tint = ink, modifier = Modifier.size(20.dp))
+                    }
                     Text("Artwork", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
 
@@ -215,6 +254,11 @@ internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: (
                     }
                     if (hasOriginal) item {
                         ActionTile(Icons.AutoMirrored.Rounded.Undo, "Original", enabled = !saving) {
+                            if (onPicked != null) {
+                                onPicked(PickedArtwork.Original(forAlbum))
+                                onDismiss()
+                                return@ActionTile
+                            }
                             saving = true
                             scope.launch { finder.restore(song, forAlbum); onDismiss() }
                         }
@@ -241,6 +285,11 @@ internal fun ArtworkPicker(song: SongEntity, finder: ArtworkFinder, onDismiss: (
                         .background(AppAccent.copy(alpha = if (picked != null) 1f else 0.4f))
                         .clickable(enabled = picked != null && !saving) {
                             val choice = picked ?: return@clickable
+                            if (onPicked != null) {
+                                onPicked(PickedArtwork.Choice(choice, forAlbum))
+                                onDismiss()
+                                return@clickable
+                            }
                             saving = true
                             scope.launch {
                                 // Title and Artist are only what's searched for: the song keeps its names.
@@ -277,7 +326,7 @@ private fun CoverBox(url: String?, highlighted: Boolean, label: String) {
 
 /** A labelled field on one line, inside the Title/Artist group. */
 @Composable
-private fun PickerField(label: String, value: String, onChange: (String) -> Unit, ime: ImeAction, onSearch: () -> Unit) {
+internal fun PickerField(label: String, value: String, onChange: (String) -> Unit, ime: ImeAction, onSearch: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = ink.copy(alpha = 0.45f), fontSize = 14.sp, modifier = Modifier.width(56.dp))
         BasicTextField(

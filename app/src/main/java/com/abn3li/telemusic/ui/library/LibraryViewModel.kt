@@ -292,6 +292,14 @@ class LibraryViewModel(
     suspend fun restoreOriginalArtwork(song: SongEntity, wholeAlbum: Boolean) = repository.restoreOriginalArtwork(song, wholeAlbum)
 
     suspend fun albumSongCount(song: SongEntity) = repository.albumSongs(song).size
+
+    /** Edit Info: the song's names before they were changed by hand, its cover before, and saving. */
+    fun originalInfo(song: SongEntity) = repository.originalInfo(song)
+
+    fun originalArtwork(song: SongEntity) = repository.originalArtwork(song)
+
+    suspend fun editSongInfo(song: SongEntity, title: String, artist: String, album: String?) =
+        repository.editSongInfo(song, title, artist, album)
 }
 
 /** Which songs the Songs page lists. */

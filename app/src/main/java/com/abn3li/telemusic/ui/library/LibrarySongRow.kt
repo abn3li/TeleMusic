@@ -67,8 +67,7 @@ import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.QueuePlayNext
@@ -223,8 +222,8 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     var menuOpen by remember { mutableStateOf(false) }
     // The ••• button's place on screen when it was tapped; null when the menu came from a long press.
     var menuButton by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    // Kept across a rotation, so Find Artwork stays open when the phone turns.
-    var artworkOpen by androidx.compose.runtime.saveable.rememberSaveable(song.telegramMessageId) { mutableStateOf(false) }
+    // Kept across a rotation, so Edit Info stays open when the phone turns.
+    var editOpen by androidx.compose.runtime.saveable.rememberSaveable(song.telegramMessageId) { mutableStateOf(false) }
     val albumTrack = leading is SongRowLeading.TrackNumber
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(song.telegramMessageId, song.youtubeVideoId)
@@ -307,9 +306,9 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
 
     if (menuOpen) {
         SongContextMenu(song = song, actions = actions, anchorTopPx = rowTopInWindow, button = menuButton, onDismiss = { menuOpen = false },
-            onFindArtwork = { menuOpen = false; artworkOpen = true })
+            onFindArtwork = { menuOpen = false; editOpen = true })
     }
-    if (artworkOpen) ArtworkPicker(song, finder = actions.onFindArtwork, onDismiss = { artworkOpen = false })
+    if (editOpen) EditInfoPage(song, finder = actions.onFindArtwork, onDismiss = { editOpen = false })
 }
 
 /**
@@ -678,10 +677,9 @@ private fun SongContextCard(
                 CardDivider()
                 CardItem("Share Song File", Icons.Rounded.Share) { onAction { shareSongFile(context, song) } }
             }
-            // One item: with a cover it's Refetch Artwork, without one Find Artwork; both open the picker.
+            // The song's names and cover, in one page.
             CardDivider()
-            CardItem(if (song.listArtwork != null) "Refetch Artwork" else "Find Artwork…",
-                if (song.listArtwork != null) Icons.Rounded.Autorenew else Icons.Rounded.Image) { onFindArtwork() }
+            CardItem("Edit Info…", Icons.Rounded.Edit) { onFindArtwork() }
             CardDivider()
             CardItem("Go to Artist", Icons.Rounded.MicExternalOn) { onAction { actions.onGoToArtist(song.artist) } }
             if (album != null) {

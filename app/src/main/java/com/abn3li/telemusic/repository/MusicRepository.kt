@@ -557,6 +557,23 @@ class MusicRepository(
             } else {
                 localAudioImporter.importToPrivateStorage(file, songId) ?: continue
             }
+            // Picked again: the song keeps its likes, plays, lyrics and cover, and names changed by
+            // hand; only the file, and names the person didn't change, come from the file again.
+            val existing = songDao.getById(songId)
+            if (existing != null) {
+                val edited = originalInfo.contains(songId.toString())
+                songDao.update(existing.copy(
+                    localFilePath = localPath,
+                    isLocalImport = true,
+                    durationSeconds = file.durationSeconds.takeIf { it > 0 } ?: existing.durationSeconds,
+                    title = if (edited) existing.title else file.title,
+                    artist = if (edited) existing.artist else libraryArtist(file.artist),
+                    album = if (edited) existing.album else libraryAlbum(file.album, file.artist) ?: existing.album,
+                    trackNumber = file.trackNumber ?: existing.trackNumber,
+                    discNumber = file.discNumber ?: existing.discNumber
+                ))
+                continue
+            }
             songDao.upsert(
                 SongEntity(
                     telegramMessageId = songId,
@@ -1282,6 +1299,8 @@ class MusicRepository(
         val duplicate = (if (titleKnown && artist != "Unknown artist") songDao.findTelegramByTitleAndArtist(title, artist) else null)
             ?: (if (titleKnown && msg.durationSeconds > 0) songDao.findTelegramByTitleAndDuration(title, msg.durationSeconds) else null)
         if (duplicate != null) return
+        // A song whose name was changed by hand is still the same song under its old name.
+        if (titleKnown && editedTelegramSongNamed(title, artist)) return
 
         val song = SongEntity(
             telegramMessageId = msg.messageId,
@@ -1423,6 +1442,57 @@ class MusicRepository(
     }
 
     fun hasOriginalArtwork(song: SongEntity): Boolean = originalArt.contains(song.telegramMessageId.toString())
+
+    /** The cover [song] had before it was changed by hand (null: it had none, or wasn't changed). */
+    fun originalArtwork(song: SongEntity): String? = originalArt.getString(song.telegramMessageId.toString(), null)?.ifEmpty { null }
+
+    // ---- Edit Info ----
+
+    // The title, artist and album a song had before it was first edited by hand, so Restore
+    // Original can bring them back. A song in here is one the person named themself.
+    private val originalInfo by lazy { appContext.getSharedPreferences("original_info", android.content.Context.MODE_PRIVATE) }
+
+    /** The names a song had before it was edited, or null if it wasn't. */
+    fun originalInfo(song: SongEntity): SongInfo? =
+        originalInfo.getString(song.telegramMessageId.toString(), null)?.let { json ->
+            runCatching {
+                val o = org.json.JSONObject(json)
+                SongInfo(o.getString("title"), o.getString("artist"), o.optString("album").ifEmpty { null })
+            }.getOrNull()
+        }
+
+    /**
+     * Saves the names the person typed. The first edit keeps the song's own names for Restore
+     * Original; editing back to them forgets that it was edited. The artist takes the library's
+     * spelling, so the song joins that artist. Marked as looked up, so the online lookup never
+     * writes over it.
+     */
+    suspend fun editSongInfo(song: SongEntity, title: String, artist: String, album: String?) {
+        val current = songDao.getById(song.telegramMessageId) ?: return
+        val key = current.telegramMessageId.toString()
+        val original = originalInfo(current) ?: SongInfo(current.title, current.artist, current.album)
+        val newTitle = title.trim().ifEmpty { current.title }
+        val newArtist = libraryArtist(artist.trim().ifEmpty { current.artist })
+        val newAlbum = album?.trim()?.ifEmpty { null }
+        songDao.setSongInfo(current.telegramMessageId, newTitle, newArtist, newAlbum, current.albumArtUrl)
+        if (SongInfo(newTitle, newArtist, newAlbum) == original) originalInfo.edit().remove(key).apply()
+        else if (!originalInfo.contains(key)) originalInfo.edit().putString(key, org.json.JSONObject()
+            .put("title", original.title).put("artist", original.artist).put("album", original.album ?: "").toString()).apply()
+    }
+
+    /** True when a Telegram song in the library had these names before they were changed by hand. */
+    private suspend fun editedTelegramSongNamed(title: String, artist: String): Boolean {
+        val all = originalInfo.all
+        if (all.isEmpty()) return false
+        for ((key, value) in all) {
+            val o = runCatching { org.json.JSONObject(value as String) }.getOrNull() ?: continue
+            if (!o.optString("title").equals(title, ignoreCase = true)) continue
+            if (artist != "Unknown artist" && !o.optString("artist").equals(artist, ignoreCase = true)) continue
+            val song = key.toLongOrNull()?.let { songDao.getById(it) } ?: continue
+            if (song.telegramFileId != 0) return true
+        }
+        return false
+    }
 
     /** Puts back the cover [song] had before it was changed by hand; with [wholeAlbum], every
      * song of its album that was changed. */

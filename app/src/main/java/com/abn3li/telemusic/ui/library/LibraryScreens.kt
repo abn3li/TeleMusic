@@ -157,7 +157,10 @@ internal fun rememberLibrarySongActions(
                 usePhoto = viewModel::setSongArtworkPhoto,
                 hasOriginal = viewModel::hasOriginalArtwork,
                 restore = viewModel::restoreOriginalArtwork,
-                albumSize = viewModel::albumSongCount
+                albumSize = viewModel::albumSongCount,
+                originalInfo = viewModel::originalInfo,
+                originalArtwork = viewModel::originalArtwork,
+                saveInfo = viewModel::editSongInfo
             ),
             onGoToArtist = onGoToArtist,
             onGoToAlbum = onGoToAlbum,
