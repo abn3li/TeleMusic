@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.abn3li.telemusic.ui.library.ContextMenuHost
@@ -104,5 +106,11 @@ fun DarkPlayerTheme(content: @Composable () -> Unit) {
 @Composable
 private fun rememberAppTypography(): androidx.compose.material3.Typography {
     val context = LocalContext.current
-    return remember { appTypography(AppFonts.fonts(context)) }
+    val phoneFont by (context.applicationContext as com.abn3li.telemusic.TgMusicApp).settingsStore.phoneFont
+        .collectAsState()
+    // The phone's font: Material's own type scale, which draws in the system font.
+    return remember(phoneFont) {
+        AppFonts.phoneFont = phoneFont
+        if (phoneFont) androidx.compose.material3.Typography() else appTypography(AppFonts.fonts(context))
+    }
 }

@@ -310,6 +310,15 @@ class AppSettingsStore(context: Context) {
         _lyricsTranslationEnabled.value = enabled
     }
 
+    // Settings > Appearance > Font: the phone's own font in place of the app's.
+    private val _phoneFont = MutableStateFlow(prefs.getBoolean(KEY_PHONE_FONT, false))
+    val phoneFont: StateFlow<Boolean> = _phoneFont
+
+    fun setPhoneFont(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PHONE_FONT, on).apply()
+        _phoneFont.value = on
+    }
+
     private val _lyricsTranslationLanguage = MutableStateFlow(
         prefs.getString(KEY_LYRICS_TRANSLATION_LANGUAGE, null) ?: LyricsTranslator.DEFAULT_LANGUAGE
     )
@@ -441,6 +450,7 @@ class AppSettingsStore(context: Context) {
         private const val MAX_RECENT_SEARCHES = 8
         private const val KEY_LYRICS_SOURCES_OFF = "lyrics_sources_off"
         private const val KEY_LYRICS_TRANSLATION_ENABLED = "lyrics_translation_enabled"
+        private const val KEY_PHONE_FONT = "phone_font"
         private const val KEY_LYRICS_TRANSLATION_LANGUAGE = "lyrics_translation_language"
         private const val KEY_HOME_TELEGRAM = "home_feed_telegram"
         private const val KEY_HOME_YOUTUBE = "home_feed_youtube"

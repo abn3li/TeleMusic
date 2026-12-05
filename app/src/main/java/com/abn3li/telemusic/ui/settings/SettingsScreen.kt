@@ -140,6 +140,7 @@ fun SettingsScreen(
     val playerEffects by app.settingsStore.playerEffects.collectAsState()
     val homeFeeds by app.settingsStore.homeFeeds.collectAsState()
     val themeMode by app.settingsStore.themeMode.collectAsState()
+    val phoneFont by app.settingsStore.phoneFont.collectAsState()
     var cacheLimit by remember { mutableStateOf(app.settingsStore.maxCacheSizeBytes) }
     // The pages open over Settings, innermost last: a section (Lyrics), then a list opened from it
     // (Lyrics Sources). Back closes the innermost one.
@@ -403,6 +404,12 @@ fun SettingsScreen(
                             com.abn3li.telemusic.ui.library.SegmentedChoice(
                                 ThemeMode.entries.map { it to it.label }, themeMode,
                                 { app.settingsStore.setThemeMode(it) }, Modifier.width(204.dp))
+                        })
+                        GroupDivider()
+                        GroupRow(title = "Font", trailing = {
+                            com.abn3li.telemusic.ui.library.SegmentedChoice(
+                                listOf(false to "TeleMusic", true to "Phone"), phoneFont,
+                                { app.settingsStore.setPhoneFont(it) }, Modifier.width(204.dp))
                         })
                     }
                 }

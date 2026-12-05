@@ -21,6 +21,8 @@ object AppFonts {
 
     @Volatile private var fonts: Fonts? = null
     @Volatile private var typeface: Typeface? = null
+    /** Settings > Appearance > Font set to Phone: text drawn outside Compose uses the system font too. */
+    @Volatile var phoneFont: Boolean = false
 
     fun fonts(context: Context): Fonts = fonts ?: synchronized(this) {
         fonts ?: build(context.applicationContext).also { fonts = it }
@@ -31,7 +33,7 @@ object AppFonts {
     /** For text drawn outside Compose (shared lyrics pictures). Falls back to the system font
      * until [fonts] has run, which the app theme does on its first frame. */
     fun typeface(bold: Boolean): Typeface {
-        val base = typeface ?: return if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        val base = typeface?.takeIf { !phoneFont } ?: return if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         return if (Build.VERSION.SDK_INT >= 28) Typeface.create(base, if (bold) 700 else 400, false)
         else Typeface.create(base, if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
