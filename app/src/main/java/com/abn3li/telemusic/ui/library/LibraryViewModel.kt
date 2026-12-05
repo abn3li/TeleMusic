@@ -205,6 +205,9 @@ class LibraryViewModel(
     }
     fun renamePlaylist(playlistId: Long, name: String) = viewModelScope.launch { repository.renamePlaylist(playlistId, name) }
 
+    fun removeFromPlaylist(playlistId: Long, song: SongEntity) =
+        viewModelScope.launch { repository.removeSongFromPlaylist(playlistId, song.telegramMessageId) }
+
     fun deletePlaylist(playlistId: Long, removeSongs: Boolean) = viewModelScope.launch {
         if (playlistPinKey(playlistId) in _pinnedKeys.value) togglePin(playlistPinKey(playlistId))
         repository.deletePlaylist(playlistId, removeSongs)

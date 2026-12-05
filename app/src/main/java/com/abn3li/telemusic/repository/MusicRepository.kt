@@ -985,6 +985,8 @@ class MusicRepository(
     suspend fun playlistExists(playlistId: Long): Boolean = playlistDao.countById(playlistId) > 0
     suspend fun songIdsInPlaylist(playlistId: Long): List<Long> = playlistDao.songIdsInPlaylist(playlistId)
     suspend fun renamePlaylist(playlistId: Long, name: String) = playlistDao.rename(playlistId, name)
+    /** Takes the song out of this playlist only; it stays in the library and in other playlists. */
+    suspend fun removeSongFromPlaylist(playlistId: Long, songId: Long) = playlistDao.removeSong(playlistId, songId)
 
     suspend fun setPlaylistHiddenFromTracks(playlistId: Long, hidden: Boolean) = playlistDao.setHiddenFromTracks(playlistId, hidden)
     suspend fun setPlaylistCoverSong(playlistId: Long, songId: Long) = replacePlaylistCover(playlistId, songId, null)
@@ -1584,6 +1586,9 @@ class MusicRepository(
      * any more is deleted. */
     /** Songs whose names or cover were just changed by hand: the player's notification follows. */
     val songInfoChanged = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 16)
+    /** A song taken out of the library, so the player drops it from the queue too. Roomy, as
+     * Select All can remove a whole library at once. */
+    val songRemoved = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 4096)
 
     private suspend fun replaceArtwork(song: SongEntity, url: String?) {
         songInfoChanged.tryEmit(song.telegramMessageId)
@@ -1900,6 +1905,7 @@ class MusicRepository(
         playlistDao.clearCoverSong(song.telegramMessageId)
         forgetKeepBoth(song.telegramMessageId)
         originalArt.edit().remove(song.telegramMessageId.toString()).apply()
+        songRemoved.tryEmit(song.telegramMessageId)
     }
 
     /** A song gone from the library no longer needs its "keep both copies" mark. */

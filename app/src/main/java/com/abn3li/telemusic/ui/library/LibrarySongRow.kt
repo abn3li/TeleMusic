@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MicExternalOn
@@ -117,6 +118,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -152,13 +154,21 @@ internal class LibrarySongActions(
     val onGoToAlbum: (String) -> Unit,
     val onDownloadSongs: (List<SongEntity>) -> Unit = { songs -> songs.forEach(onDownload) },
     // Only on the Cached list (Downloads): the song card offers Remove from Cache.
-    val onRemoveFromCache: ((SongEntity) -> Unit)? = null
+    val onRemoveFromCache: ((SongEntity) -> Unit)? = null,
+    // Only inside a playlist on this phone: the song card offers Remove from Playlist.
+    val onRemoveFromPlaylist: ((SongEntity) -> Unit)? = null
 ) {
     fun withRemoveFromCache(remove: ((SongEntity) -> Unit)?): LibrarySongActions =
         if (remove == onRemoveFromCache) this
         else LibrarySongActions(playlists, downloadingIds, onPlayNext, onToggleFavorite, onDownload, onRemoveDownload,
             onClearSong, onAddToPlaylist, onCreatePlaylistAndAdd, onCreatePlaylistAndAddSongs, onFindArtwork, onGoToArtist,
-            onGoToAlbum, onDownloadSongs, remove)
+            onGoToAlbum, onDownloadSongs, remove, onRemoveFromPlaylist)
+
+    fun withRemoveFromPlaylist(remove: ((SongEntity) -> Unit)?): LibrarySongActions =
+        if (remove == onRemoveFromPlaylist) this
+        else LibrarySongActions(playlists, downloadingIds, onPlayNext, onToggleFavorite, onDownload, onRemoveDownload,
+            onClearSong, onAddToPlaylist, onCreatePlaylistAndAdd, onCreatePlaylistAndAddSongs, onFindArtwork, onGoToArtist,
+            onGoToAlbum, onDownloadSongs, onRemoveFromCache, remove)
 }
 
 /** The small marks before a song's subtitle saying where it comes from. Every song row shows its
@@ -498,6 +508,7 @@ internal fun LibraryContextMenu(anchorTopPx: Float, onDismiss: () -> Unit, cente
             val maxTop = maxHeight - MenuEstimatedHeight
             val top = if (maxTop > 16.dp) anchorTop.coerceIn(16.dp, maxTop) else 16.dp
             val spec = spring<Float>(dampingRatio = 0.72f, stiffness = 360f)
+            val centeredTop = remember { IntArray(1) { -1 } }
             AnimatedVisibility(
                 visible = show,
                 // Opacity eases (a bouncy spring overshoots and dips - a flicker); only the scale bounces.
@@ -509,9 +520,19 @@ internal fun LibraryContextMenu(anchorTopPx: Float, onDismiss: () -> Unit, cente
                     scaleOut(if (centered) androidx.compose.animation.core.tween(120) else spring(dampingRatio = 0.86f, stiffness = 520f),
                         targetScale = if (centered) 0.98f else 0.88f,
                         transformOrigin = if (centered) TransformOrigin.Center else TransformOrigin(0.5f, 0f)),
-                modifier = Modifier
-                    .align(if (centered) Alignment.Center else Alignment.TopCenter)
-                    .then(if (centered) Modifier.padding(vertical = 16.dp) else Modifier.padding(top = top))
+                modifier = if (centered) Modifier.fillMaxSize().padding(vertical = 16.dp).layout { measurable, constraints ->
+                    // Opens in the middle, then its top stays put: rows that arrive later (the
+                    // account's playlists) add to the bottom, so nothing already shown moves.
+                    val width = (constraints.maxWidth * 0.72f).toInt()
+                    val card = measurable.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
+                    val room = constraints.maxHeight
+                    val pinned = centeredTop[0]
+                    val y = if (pinned < 0) (room - card.height) / 2 else pinned.coerceAtMost(room - card.height).coerceAtLeast(0)
+                    if (pinned < 0 && card.height > 0) centeredTop[0] = y
+                    layout(constraints.maxWidth, room) { card.place((constraints.maxWidth - width) / 2, y) }
+                } else Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = top)
                     .fillMaxWidth(0.72f)
             ) {
                 val availableHeight = if (centered) maxHeight - 32.dp else maxHeight - top - 16.dp
@@ -694,6 +715,10 @@ private fun SongContextCard(
                 CardDivider()
                 CardItem("Remove from Cache", Icons.Rounded.Delete, destructive = true) { onAction { remove(song) } }
             }
+            actions.onRemoveFromPlaylist?.let { remove ->
+                CardDivider()
+                CardItem("Remove from Playlist", Icons.Rounded.PlaylistRemove, destructive = true) { onAction { remove(song) } }
+            }
             CardDivider()
             CardItem("Remove from Library", Icons.Rounded.DeleteForever, destructive = true) { onAction { actions.onClearSong(song) } }
         }
@@ -829,13 +854,6 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
                 Icon(Icons.Rounded.Add, null, tint = AppAccent, modifier = Modifier.size(if (standalone) 20.dp else 16.dp))
             }
         }
-        if (youtubePlaylists.isNotEmpty()) {
-            PickerGroupLabel("YouTube", standalone)
-            youtubePlaylists.forEach { playlist ->
-                PickerRow(playlist.title, standalone) { onAction { app.youtubeLibrary.add(playlist, forYouTube) } }
-            }
-            if (playlists.isNotEmpty()) PickerGroupLabel("On this phone", standalone)
-        }
         if (playlists.isEmpty() && youtubePlaylists.isEmpty() && !creating) {
             if (standalone) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 16.dp),
@@ -848,8 +866,17 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
                 Text("No playlists yet", color = ink.copy(alpha = 0.4f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 19.dp, vertical = 6.dp))
             }
         }
+        // The phone's playlists come first and the account's below them: the account's list
+        // arrives a moment later, and adding it underneath keeps the rows above from moving.
+        if (youtube && playlists.isNotEmpty()) PickerGroupLabel("On this phone", standalone)
         playlists.forEach { playlist ->
             PickerRow(playlist.name, standalone) { onPick(playlist) }
+        }
+        if (youtubePlaylists.isNotEmpty()) {
+            PickerGroupLabel("YouTube", standalone)
+            youtubePlaylists.forEach { playlist ->
+                PickerRow(playlist.title, standalone) { onAction { app.youtubeLibrary.add(playlist, forYouTube) } }
+            }
         }
     }
 }

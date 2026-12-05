@@ -202,9 +202,17 @@ internal fun LibraryEditingTopBar(edit: LibraryEditing, modifier: Modifier = Mod
         }
         Text(if (edit.reordering) "Reorder" else "$count Selected", color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            Text(if (edit.reordering) "Done" else "Select All", color = AppAccent, fontSize = 17.sp,
+            // With every song picked, the same button clears them.
+            val allPicked = songs.isNotEmpty() && count == songs.size
+            Text(if (edit.reordering) "Done" else if (allPicked) "Deselect All" else "Select All", color = AppAccent, fontSize = 17.sp,
                 fontWeight = if (edit.reordering) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.clickable { if (edit.reordering) edit.finish() else edit.selected = songs.map { it.telegramMessageId }.toSet() }
+                modifier = Modifier.clickable {
+                    when {
+                        edit.reordering -> edit.finish()
+                        allPicked -> edit.selected = emptySet()
+                        else -> edit.selected = songs.map { it.telegramMessageId }.toSet()
+                    }
+                }
                     .padding(horizontal = 10.dp, vertical = 12.dp))
         }
     }
@@ -287,11 +295,12 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
             CardDivider()
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 PlaylistPicker(actions.playlists,
-                    onPick = { playlist -> onAction { selectedSongs.forEach { actions.onAddToPlaylist(playlist.id, it) } } },
-                    onCreate = { name -> onAction { actions.onCreatePlaylistAndAddSongs(name, selectedSongs) } },
+                    onPick = { playlist -> onAction { selectedSongs.forEach { actions.onAddToPlaylist(playlist.id, it) }; edit.cancel() } },
+                    onCreate = { name -> onAction { actions.onCreatePlaylistAndAddSongs(name, selectedSongs); edit.cancel() } },
                     standalone = true,
                     songs = selectedSongs,
-                    onAction = onAction)
+                    // Done adding, selecting ends - as it does after the other actions.
+                    onAction = { action -> onAction { action(); edit.cancel() } })
             }
         }
     }

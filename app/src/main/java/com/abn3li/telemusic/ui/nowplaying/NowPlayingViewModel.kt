@@ -329,7 +329,15 @@ class NowPlayingViewModel(
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val songId = mediaItem?.mediaId?.toLongOrNull() ?: return
+                // The player has nothing left (the song playing was removed): the mini player goes.
+                if (mediaItem == null) {
+                    if (_uiState.value.song != null) {
+                        _uiState.value = _uiState.value.copy(song = null, isPlaying = false)
+                        refreshQueue()
+                    }
+                    return
+                }
+                val songId = mediaItem.mediaId.toLongOrNull() ?: return
                 // Already showing this song - either nothing changed, or this transition is the
                 // one loadCurrentQueuePosition() itself just caused (that function sets `song`
                 // in state BEFORE calling startPlayback(), so by the time the real transition

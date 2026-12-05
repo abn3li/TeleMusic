@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.FileDownload
@@ -408,6 +409,9 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
     val playlist = loadedPlaylist?.firstOrNull()
     val hidden = playlist?.hiddenFromTracks == true
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    // The saved name, so a rename shows here straight away.
+    val shownName = playlist?.name ?: playlistName
     var coverOptions by remember { mutableStateOf(false) }
     var pickingCoverSong by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -440,7 +444,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
 
     Box(Modifier.fillMaxSize()) {
     PlaylistLikePage(
-        title = playlistName,
+        title = shownName,
         collectionKey = "playlist:$playlistId",
         songs = songs,
         placeholder = Icons.AutoMirrored.Rounded.QueueMusic,
@@ -451,6 +455,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
         heroFooter = if (notFound.isEmpty()) null else { {
             com.abn3li.telemusic.ui.spotify.NotFoundButton(notFound.size) { showNotFound = true }
         } },
+        onRemoveFromPlaylist = remember(playlistId) { { song: SongEntity -> viewModel.removeFromPlaylist(playlistId, song); Unit } },
         onPickSong = if (!pickingCoverSong) null else { song ->
             pickingCoverSong = false
             scope.launch { repository.setPlaylistCoverSong(playlistId, song.telegramMessageId) }
@@ -480,6 +485,8 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
             ) { scope.launch { repository.setPlaylistHiddenFromTracks(playlistId, !hidden) }; close() }
             LibraryMenuDivider()
             LibraryMenuItem("Change Cover", Icons.Outlined.Image) { coverOptions = true; close() }
+            LibraryMenuDivider()
+            LibraryMenuItem("Rename", Icons.Outlined.Edit) { renaming = true; close() }
         },
         menuEnd = { close ->
             LibraryMenuGroupGap()
@@ -518,9 +525,24 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
         )
     }
 
+    if (renaming) {
+        var name by remember { mutableStateOf(shownName) }
+        AppAlert(
+            title = "Rename Playlist",
+            onDismiss = { renaming = false },
+            actions = listOf(
+                AlertAction("Cancel") { renaming = false },
+                AlertAction("Rename", bold = true, enabled = name.isNotBlank() && name.trim() != shownName) {
+                    renaming = false
+                    viewModel.renamePlaylist(playlistId, name.trim())
+                }
+            )
+        ) { AlertTextField(name, { name = it }, "Playlist name") }
+    }
+
     if (confirmDelete) {
         AppAlert(
-            title = "Delete \"$playlistName\"?",
+            title = "Delete \"$shownName\"?",
             message = "\"Playlist only\" keeps all the songs in your library. \"Playlist and songs\" deletes them too, but your liked and downloaded songs stay.",
             onDismiss = { confirmDelete = false },
             actions = listOf(
@@ -796,6 +818,8 @@ private fun PlaylistLikePage(
     songSubtitle: ((SongEntity) -> String?)? = null,
     // Set on the Cached list: the song card offers Remove from Cache.
     onRemoveFromCache: ((SongEntity) -> Unit)? = null,
+    // Set on a playlist on this phone: the song card offers Remove from Playlist.
+    onRemoveFromPlaylist: ((SongEntity) -> Unit)? = null,
     menu: @Composable ColumnScope.(close: () -> Unit) -> Unit,
     menuEnd: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null
 ) {
@@ -826,7 +850,9 @@ private fun PlaylistLikePage(
     val ascending = if (byTitle) !reversed else reversed
     val showIndex by viewModel.showAlphabetIndex.collectAsState()
     val songActions = rememberLibrarySongActions(viewModel, callbacks.onPlayNext, callbacks.onOpenArtist, callbacks.onOpenAlbum)
-    val actions = remember(songActions, onRemoveFromCache) { songActions.withRemoveFromCache(onRemoveFromCache) }
+    val actions = remember(songActions, onRemoveFromCache, onRemoveFromPlaylist) {
+        songActions.withRemoveFromCache(onRemoveFromCache).withRemoveFromPlaylist(onRemoveFromPlaylist)
+    }
     CollectionDetailPage(
         title = title,
         actions = actions,

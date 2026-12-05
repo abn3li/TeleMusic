@@ -157,6 +157,18 @@ class MusicService : MediaLibraryService() {
                 player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(meta).build())
             }
         }
+        // A song removed from the library leaves the queue as well, so the mini player doesn't keep
+        // showing it. Wakes only when something is removed.
+        serviceScope.launch {
+            app.musicRepository.songRemoved.collect { id ->
+                val mediaId = id.toString()
+                for (index in player.mediaItemCount - 1 downTo 0) {
+                    if (player.getMediaItemAt(index).mediaId == mediaId) player.removeMediaItem(index)
+                }
+                // It was the song playing: nothing is left to play, so Next doesn't bring the old queue back.
+                if (player.mediaItemCount == 0) app.playbackQueue.clear()
+            }
+        }
         // The sleep timer: one wake-up when it's due, then the music fades out and pauses.
         serviceScope.launch {
             app.sleepTimer.state.collectLatest { state ->

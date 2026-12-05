@@ -91,6 +91,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_song_cross_ref WHERE songId = :songId")
     suspend fun removeEntriesForSong(songId: Long)
 
+    @Query("DELETE FROM playlist_song_cross_ref WHERE playlistId = :playlistId AND songId = :songId")
+    suspend fun removeSong(playlistId: Long, songId: Long)
+
     /** Songs whose playlist entry points at a playlist that no longer exists. */
     @Query("SELECT DISTINCT songId FROM playlist_song_cross_ref WHERE playlistId NOT IN (SELECT id FROM playlists)")
     suspend fun songIdsInDeletedPlaylists(): List<Long>
