@@ -143,6 +143,20 @@ class MusicService : MediaLibraryService() {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
             .build()
+        // A song's names or cover changed by hand while it plays: the notification and lock
+        // screen take them at once. Wakes only when something is edited.
+        serviceScope.launch {
+            app.musicRepository.songInfoChanged.collect { id ->
+                val item = player.currentMediaItem ?: return@collect
+                if (item.mediaId != id.toString()) return@collect
+                val song = withContext(Dispatchers.IO) { app.musicRepository.getSongById(id) } ?: return@collect
+                val meta = item.mediaMetadata.buildUpon()
+                    .setTitle(song.title).setArtist(song.artist).setArtworkUri(song.displayArtworkUri).build()
+                if (meta == item.mediaMetadata) return@collect
+                // Same file: the player only swaps the info, the music keeps going.
+                player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(meta).build())
+            }
+        }
         // The sleep timer: one wake-up when it's due, then the music fades out and pauses.
         serviceScope.launch {
             app.sleepTimer.state.collectLatest { state ->

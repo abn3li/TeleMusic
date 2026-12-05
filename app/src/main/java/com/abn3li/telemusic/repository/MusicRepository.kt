@@ -557,11 +557,12 @@ class MusicRepository(
             } else {
                 localAudioImporter.importToPrivateStorage(file, songId) ?: continue
             }
-            // Picked again: the song keeps its likes, plays, lyrics and cover, and names changed by
-            // hand; only the file, and names the person didn't change, come from the file again.
+            // Picked again: the song keeps its likes, plays, lyrics and cover, and its names once
+            // they were changed by hand or looked up (the lookup won't run again to fix them).
+            // Only the file, and names nothing has fixed yet, come from the file again.
             val existing = songDao.getById(songId)
             if (existing != null) {
-                val edited = originalInfo.contains(songId.toString())
+                val edited = existing.metadataEnriched || originalInfo.contains(songId.toString())
                 songDao.update(existing.copy(
                     localFilePath = localPath,
                     isLocalImport = true,
@@ -1300,7 +1301,7 @@ class MusicRepository(
             ?: (if (titleKnown && msg.durationSeconds > 0) songDao.findTelegramByTitleAndDuration(title, msg.durationSeconds) else null)
         if (duplicate != null) return
         // A song whose name was changed by hand is still the same song under its old name.
-        if (titleKnown && editedTelegramSongNamed(title, artist)) return
+        if (titleKnown && editedTelegramSongNamed(title, artist, msg.durationSeconds)) return
 
         val song = SongEntity(
             telegramMessageId = msg.messageId,
@@ -1475,13 +1476,14 @@ class MusicRepository(
         val newArtist = libraryArtist(artist.trim().ifEmpty { current.artist })
         val newAlbum = album?.trim()?.ifEmpty { null }
         songDao.setSongInfo(current.telegramMessageId, newTitle, newArtist, newAlbum, current.albumArtUrl)
+        songInfoChanged.tryEmit(current.telegramMessageId)
         if (SongInfo(newTitle, newArtist, newAlbum) == original) originalInfo.edit().remove(key).apply()
         else if (!originalInfo.contains(key)) originalInfo.edit().putString(key, org.json.JSONObject()
             .put("title", original.title).put("artist", original.artist).put("album", original.album ?: "").toString()).apply()
     }
 
     /** True when a Telegram song in the library had these names before they were changed by hand. */
-    private suspend fun editedTelegramSongNamed(title: String, artist: String): Boolean {
+    private suspend fun editedTelegramSongNamed(title: String, artist: String, durationSeconds: Int): Boolean {
         val all = originalInfo.all
         if (all.isEmpty()) return false
         for ((key, value) in all) {
@@ -1489,7 +1491,13 @@ class MusicRepository(
             if (!o.optString("title").equals(title, ignoreCase = true)) continue
             if (artist != "Unknown artist" && !o.optString("artist").equals(artist, ignoreCase = true)) continue
             val song = key.toLongOrNull()?.let { songDao.getById(it) } ?: continue
-            if (song.telegramFileId != 0) return true
+            if (song.telegramFileId == 0) continue
+            // A name alone isn't enough: the length must match too, or, with no length to go by,
+            // the artist must be known. Another song that only shares the old name still comes in.
+            val sameLength = durationSeconds > 0 && song.durationSeconds > 0 &&
+                kotlin.math.abs(durationSeconds - song.durationSeconds) <= 2
+            val noLength = durationSeconds <= 0 || song.durationSeconds <= 0
+            if (sameLength || (noLength && artist != "Unknown artist")) return true
         }
         return false
     }
@@ -1574,7 +1582,11 @@ class MusicRepository(
 
     /** The cover only (title and artist stay), with a fresh thumbnail; a phone photo no song uses
      * any more is deleted. */
+    /** Songs whose names or cover were just changed by hand: the player's notification follows. */
+    val songInfoChanged = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 16)
+
     private suspend fun replaceArtwork(song: SongEntity, url: String?) {
+        songInfoChanged.tryEmit(song.telegramMessageId)
         val old = song.albumArtUrl
         songDao.setArtwork(song.telegramMessageId, url)
         val thumbnail = url?.let { thumbnailGenerator.replaceThumbnail(song.telegramMessageId, it, song.thumbnailPath) }
@@ -1610,6 +1622,7 @@ class MusicRepository(
         val thumbnail = thumbnailGenerator.replaceThumbnail(song.telegramMessageId, choice.artworkUrl, song.thumbnailPath)
         // No thumbnail (offline): rows show the picture from its link, and the backfill makes one later.
         songDao.setThumbnailPath(song.telegramMessageId, thumbnail ?: "")
+        songInfoChanged.tryEmit(song.telegramMessageId)
     }
 
     /** Generates a small local thumbnail for [songId] from [artUrl] if it doesn't have one yet. */

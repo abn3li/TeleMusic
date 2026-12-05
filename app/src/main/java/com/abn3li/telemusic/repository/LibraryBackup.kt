@@ -118,6 +118,9 @@ class LibraryBackup(private val app: TgMusicApp) {
         val playlists = db.playlistDao().getAll()
         val entries = db.playlistDao().allEntries().groupBy { it.playlistId }
         val filesDir = app.filesDir.canonicalFile
+        // Edit Info's names and covers from before a song was changed by hand.
+        val originalInfo = app.getSharedPreferences(ORIGINAL_INFO_PREFS, android.content.Context.MODE_PRIVATE)
+        val originalArt = app.getSharedPreferences(ORIGINAL_ART_PREFS, android.content.Context.MODE_PRIVATE)
 
         // Artwork picked or saved on this phone: files under the app's own storage.
         val artwork = LinkedHashMap<String, File>()
@@ -159,6 +162,14 @@ class LibraryBackup(private val app: TgMusicApp) {
                     putOpt("disc", s.discNumber)
                     if (s.sourceSizeBytes > 0) put("sizeBytes", s.sourceSizeBytes)
                     putOpt("mime", s.sourceMime)
+                    val key = s.telegramMessageId.toString()
+                    originalInfo.getString(key, null)?.let { info -> runCatching { put("originalInfo", JSONObject(info)) } }
+                    originalArt.getString(key, null)?.let { art ->
+                        when {
+                            art.isEmpty() || art.contains("://") -> put("originalArt", art)
+                            else -> artworkEntry(art)?.let { put("originalArtFile", it) }
+                        }
+                    }
                 })
             }
         })
@@ -268,35 +279,59 @@ class LibraryBackup(private val app: TgMusicApp) {
     }
 
     private suspend fun restore(input: java.io.InputStream): RestoreResult = withContext(Dispatchers.IO) {
-        // Read the zip: library.json, and artwork files put back where they were.
+        // Read the zip: library.json, and artwork files into a folder of their own. They're put
+        // back where they were only once the file is known to be a TeleMusic backup.
         var json: String? = null
         val restoredFiles = HashSet<String>()
         val filesDir = app.filesDir.canonicalFile
-        ZipInputStream(input.buffered()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                when {
-                    entry.isDirectory -> Unit
-                    entry.name == LIBRARY_ENTRY -> json = zip.readBytes().toString(Charsets.UTF_8)
-                    entry.name.startsWith(ARTWORK_FOLDER) -> {
-                        val relative = entry.name.removePrefix(ARTWORK_FOLDER)
-                        val target = File(filesDir, relative).canonicalFile
-                        // Only inside the app's own storage, whatever the file says.
-                        if (target.path.startsWith(filesDir.path + File.separator)) {
-                            if (!target.exists()) {
-                                target.parentFile?.mkdirs()
-                                target.outputStream().use { zip.copyTo(it) }
+        val unpacked = File(app.cacheDir, "restore").canonicalFile.apply { deleteRecursively(); mkdirs() }
+        val root = try {
+            ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    when {
+                        entry.isDirectory -> Unit
+                        entry.name == LIBRARY_ENTRY -> json = zip.readBytes().toString(Charsets.UTF_8)
+                        entry.name.startsWith(ARTWORK_FOLDER) -> {
+                            val relative = entry.name.removePrefix(ARTWORK_FOLDER)
+                            val target = File(filesDir, relative).canonicalFile
+                            val temp = File(unpacked, relative).canonicalFile
+                            // Only inside the app's own storage, whatever the file says.
+                            if (target.path.startsWith(filesDir.path + File.separator) && temp.path.startsWith(unpacked.path + File.separator)) {
+                                temp.parentFile?.mkdirs()
+                                temp.outputStream().use { zip.copyTo(it) }
+                                restoredFiles += relative
                             }
-                            restoredFiles += relative
                         }
                     }
+                    zip.closeEntry()
                 }
-                zip.closeEntry()
             }
+            val root = JSONObject(json ?: error("This isn't a TeleMusic backup"))
+            if (root.optString("format") != FORMAT) error("This isn't a TeleMusic backup")
+            if (root.optInt("version") > VERSION) error("This backup is from a newer TeleMusic - update the app first")
+            // Only files the backup itself names come back, and never over one already here.
+            val named = HashSet<String>()
+            root.optJSONArray("songs")?.let { all -> for (i in 0 until all.length()) all.getJSONObject(i).let { b ->
+                b.optStringOrNull("artFile")?.let(named::add); b.optStringOrNull("originalArtFile")?.let(named::add)
+            } }
+            root.optJSONArray("playlists")?.let { all -> for (i in 0 until all.length()) all.getJSONObject(i).optStringOrNull("coverFile")?.let { cover ->
+                named += cover
+                named += com.abn3li.telemusic.data.local.playlistCoverThumbPath(File(filesDir, cover).path)
+                    .removePrefix(filesDir.path + File.separator).replace(File.separatorChar, '/')
+            } }
+            restoredFiles.retainAll(named)
+            for (relative in restoredFiles) {
+                val target = File(filesDir, relative)
+                if (!target.exists()) {
+                    target.parentFile?.mkdirs()
+                    File(unpacked, relative).copyTo(target)
+                }
+            }
+            root
+        } finally {
+            unpacked.deleteRecursively()
         }
-        val root = JSONObject(json ?: error("This isn't a TeleMusic backup"))
-        if (root.optString("format") != FORMAT) error("This isn't a TeleMusic backup")
-        if (root.optInt("version") > VERSION) error("This backup is from a newer TeleMusic - update the app first")
         fun restoredPath(relative: String?): String? =
             relative?.takeIf { it in restoredFiles }?.let { File(filesDir, it).path }
 
@@ -392,6 +427,21 @@ class LibraryBackup(private val app: TgMusicApp) {
                     unplayable++
                 }
             }
+
+            // Edit Info's originals, for songs that don't have their own yet.
+            val originalInfo = app.getSharedPreferences(ORIGINAL_INFO_PREFS, android.content.Context.MODE_PRIVATE)
+            val originalArt = app.getSharedPreferences(ORIGINAL_ART_PREFS, android.content.Context.MODE_PRIVATE)
+            val infoEdit = originalInfo.edit()
+            val artEdit = originalArt.edit()
+            for (i in 0 until songs.length()) {
+                val b = songs.getJSONObject(i)
+                val key = (songIds[b.getLong("id")] ?: continue).toString()
+                b.optJSONObject("originalInfo")?.let { if (!originalInfo.contains(key)) infoEdit.putString(key, it.toString()) }
+                val art = if (b.has("originalArt")) b.optString("originalArt") else restoredPath(b.optStringOrNull("originalArtFile"))
+                if (art != null && !originalArt.contains(key)) artEdit.putString(key, art)
+            }
+            infoEdit.apply()
+            artEdit.apply()
 
             // Lyrics, when the backup has them.
             root.optJSONArray("lyrics")?.let { lyrics ->
@@ -592,6 +642,8 @@ class LibraryBackup(private val app: TgMusicApp) {
         const val KIND_TELEGRAM = "telegram"
         const val KIND_YOUTUBE = "youtube"
         const val KIND_LOCAL = "local"
+        const val ORIGINAL_INFO_PREFS = "original_info"
+        const val ORIGINAL_ART_PREFS = "original_artwork"
 
         fun kindOf(s: SongEntity) = when {
             s.isLocalImport -> KIND_LOCAL

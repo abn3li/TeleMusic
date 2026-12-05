@@ -51,7 +51,9 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
     var title by rememberSaveable(song.telegramMessageId) { mutableStateOf(song.title) }
     var artist by rememberSaveable(song.telegramMessageId) { mutableStateOf(song.artist) }
     var album by rememberSaveable(song.telegramMessageId) { mutableStateOf(song.album.orEmpty()) }
-    var pending by remember { mutableStateOf<PickedArtwork?>(null) }
+    // Kept across a rotation, like the names typed.
+    var pending by rememberSaveable(stateSaver = PickedArtworkSaver) { mutableStateOf<PickedArtwork?>(null) }
+    var failed by remember { mutableStateOf(false) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val original = remember(song.telegramMessageId) { finder.originalInfo(song) }
@@ -69,8 +71,9 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
     fun save() {
         focus.clearFocus()
         saving = true
+        failed = false
         scope.launch {
-            try {
+            val ok = try {
                 when (val p = pending) {
                     is PickedArtwork.Choice -> finder.use(song, song.title, song.artist, p.choice, p.wholeAlbum)
                     is PickedArtwork.Photo -> finder.usePhoto(song, p.uri, p.wholeAlbum)
@@ -79,10 +82,15 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                 }
                 // Names last, so a cover's own album never takes the place of the one typed here.
                 if (namesChanged) finder.saveInfo(song, title, artist, album)
-            } finally {
-                saving = false
-                onDismiss()
+                true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
             }
+            saving = false
+            // Didn't save: the page stays, with what was typed, to try again.
+            if (ok) onDismiss() else failed = true
         }
     }
 
@@ -137,6 +145,9 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                         InfoField("Album", album, { album = it }, ImeAction.Done) { focus.clearFocus() }
                     }
 
+                    if (failed) Text("Couldn't save. Check your connection and try again.", color = RestoreRed, fontSize = 13.sp,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth())
+
                     if (original != null || hasOriginalArt) {
                         Box(
                             Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp).fillMaxWidth().height(46.dp)
@@ -183,3 +194,26 @@ private fun InfoField(label: String, value: String, onChange: (String) -> Unit, 
         )
     }
 }
+
+/** Edit Info's picked cover as plain strings, so it survives a rotation. */
+private val PickedArtworkSaver = androidx.compose.runtime.saveable.Saver<PickedArtwork?, ArrayList<String>>(
+    save = { picked ->
+        when (picked) {
+            is PickedArtwork.Choice -> arrayListOf("choice", picked.wholeAlbum.toString(), picked.choice.artworkUrl,
+                picked.choice.album ?: " ", picked.choice.artist ?: " ", picked.choice.source)
+            is PickedArtwork.Photo -> arrayListOf("photo", picked.wholeAlbum.toString(), picked.uri.toString())
+            is PickedArtwork.Original -> arrayListOf("original", picked.wholeAlbum.toString())
+            null -> arrayListOf()
+        }
+    },
+    restore = { saved ->
+        val whole = saved.getOrNull(1) == "true"
+        when (saved.firstOrNull()) {
+            "choice" -> PickedArtwork.Choice(com.abn3li.telemusic.repository.ArtworkChoice(saved[2],
+                saved[3].takeIf { it != " " }, saved[4].takeIf { it != " " }, saved[5]), whole)
+            "photo" -> PickedArtwork.Photo(android.net.Uri.parse(saved[2]), whole)
+            "original" -> PickedArtwork.Original(whole)
+            else -> null
+        }
+    }
+)
