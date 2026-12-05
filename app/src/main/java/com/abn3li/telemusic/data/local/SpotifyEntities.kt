@@ -103,4 +103,14 @@ interface SpotifyDao {
 
     @Query("DELETE FROM spotify_missing")
     suspend fun deleteAllMissing()
+
+    // For a library backup (see LibraryBackup).
+    @Query("SELECT * FROM spotify_links")
+    suspend fun allLinks(): List<SpotifyLinkEntity>
+
+    @Query("SELECT * FROM spotify_track_map")
+    suspend fun allMatches(): List<SpotifyTrackMapEntity>
+
+    @Query("SELECT * FROM spotify_missing")
+    suspend fun allMissing(): List<SpotifyMissingEntity>
 }

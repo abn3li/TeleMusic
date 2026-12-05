@@ -159,6 +159,32 @@ class AppSettingsStore(context: Context) {
         get() = prefs.getLong(KEY_LAST_CHAT_ID, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_CHAT_ID, value).apply()
 
+    /** Where library backups go: "telegram" (Saved Messages or [backupChatId]) or "file". */
+    var backupDestination: String
+        get() = prefs.getString("backup_destination", "telegram") ?: "telegram"
+        set(value) = prefs.edit().putString("backup_destination", value).apply()
+
+    /** The channel backups are sent to; 0 = Saved Messages. */
+    var backupChatId: Long
+        get() = prefs.getLong("backup_chat_id", 0L)
+        set(value) = prefs.edit().putLong("backup_chat_id", value).apply()
+
+    var backupChatTitle: String?
+        get() = prefs.getString("backup_chat_title", null)
+        set(value) = prefs.edit().putString("backup_chat_title", value).apply()
+
+    var backupIncludeLyrics: Boolean
+        get() = prefs.getBoolean("backup_include_lyrics", false)
+        set(value) = prefs.edit().putBoolean("backup_include_lyrics", value).apply()
+
+    var backupIncludeArtwork: Boolean
+        get() = prefs.getBoolean("backup_include_artwork", true)
+        set(value) = prefs.edit().putBoolean("backup_include_artwork", value).apply()
+
+    var lastBackupAtMillis: Long
+        get() = prefs.getLong("last_backup_at", 0L)
+        set(value) = prefs.edit().putLong("last_backup_at", value).apply()
+
     /** The newest song seen on a chat's page; songs after it show as New next time. 0 = never opened. */
     fun chatSongsSeenUpTo(chatId: Long): Long = prefs.getLong("chat_songs_seen_$chatId", 0L)
     fun setChatSongsSeenUpTo(chatId: Long, messageId: Long) = prefs.edit().putLong("chat_songs_seen_$chatId", messageId).apply()

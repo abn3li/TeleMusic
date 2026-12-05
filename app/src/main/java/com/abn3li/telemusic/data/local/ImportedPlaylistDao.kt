@@ -19,4 +19,7 @@ interface ImportedPlaylistDao {
 
     @Query("DELETE FROM imported_playlists")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM imported_playlists")
+    suspend fun getAll(): List<ImportedPlaylistEntity>
 }

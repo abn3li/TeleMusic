@@ -33,6 +33,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
     val youtubeAudioCache by lazy { com.abn3li.telemusic.playback.YouTubeAudioCache(this) }
     val animatedCovers by lazy { com.abn3li.telemusic.data.animatedcover.AnimatedCoverRepository(this) }
     val sleepTimer = com.abn3li.telemusic.playback.SleepTimer()
+    val libraryBackup by lazy { com.abn3li.telemusic.repository.LibraryBackup(this) }
     lateinit var tdlibManager: TdlibManager; private set
     lateinit var musicRepository: MusicRepository; private set
     lateinit var lyricsTranslator: LyricsTranslator; private set

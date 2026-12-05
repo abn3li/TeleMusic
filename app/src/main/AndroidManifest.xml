@@ -148,6 +148,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Keeps a library backup or restore running (with a notification) outside the app. -->
+        <service
+            android:name=".repository.BackupService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Spotify sign-in comes back here (telemusic://spotify) - see SpotifyAccount. -->
         <activity
             android:name=".ui.spotify.SpotifyAuthActivity"

@@ -259,4 +259,17 @@ interface SongDao {
     // repeated-work loop this flag exists to prevent.
     @Query("UPDATE songs SET metadataEnriched = 1 WHERE title IS NOT NULL AND title != '' AND title != 'Unknown title' AND artist IS NOT NULL AND artist != '' AND artist != 'Unknown artist' AND ((albumArtUrl IS NOT NULL AND albumArtUrl != '') OR (thumbnailPath IS NOT NULL AND thumbnailPath != ''))")
     suspend fun markCompleteSongsEnriched()
+
+    // For a library backup (see LibraryBackup).
+    @Query("SELECT * FROM songs")
+    suspend fun getAll(): List<SongEntity>
+
+    @Query("SELECT * FROM song_lyrics")
+    suspend fun allLyrics(): List<SongLyricsEntity>
+
+    @Query("SELECT * FROM songs WHERE LOWER(TRIM(title)) = LOWER(TRIM(:title)) AND LOWER(TRIM(artist)) = LOWER(TRIM(:artist))")
+    suspend fun findByTitleAndArtist(title: String, artist: String): List<SongEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(song: SongEntity): Long
 }

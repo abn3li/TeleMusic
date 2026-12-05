@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -346,6 +347,8 @@ fun SettingsScreen(
                 GroupDivider(start = 57.dp)
                 SectionRow("TeleMusic Tweaks", Icons.Rounded.Sync, TilePurple) { openPage(SettingsPage.SYNC) }
                 GroupDivider(start = 57.dp)
+                SectionRow("Backup", Icons.Rounded.Backup, TileIndigo) { openPage(SettingsPage.BACKUP) }
+                GroupDivider(start = 57.dp)
                 val cacheLabel = AppSettingsStore.CACHE_PRESETS.firstOrNull { it.second == cacheLimit }?.first ?: "Custom"
                 SectionRow("Storage", Icons.Rounded.SdStorage, TileGrey, cacheLabel) { openPage(SettingsPage.STORAGE) }
                 GroupDivider(start = 57.dp)
@@ -391,6 +394,7 @@ fun SettingsScreen(
                 }
             }
             SettingsPage.SYNC -> SyncPage(app, onBack = ::closePage, onSignIn = onYouTubeSignIn)
+            SettingsPage.BACKUP -> BackupPage(app, onBack = ::closePage)
             SettingsPage.APPEARANCE -> LargeTitleList(title = "Appearance", onBack = ::closePage, grouped = true) {
                 item("theme") {
                     Spacer(Modifier.height(8.dp))
@@ -886,7 +890,7 @@ private fun LinkRow(title: String, value: String, icon: androidx.compose.ui.grap
 /** Pages opened over Settings, each its own large-title list. */
 private enum class SettingsPage {
     // Sections, opened from Settings.
-    SYNC, HOME, APPEARANCE, PLAYER, LYRICS, AUDIO, BIT_PERFECT, LIBRARY, STORAGE, CONNECTION, ABOUT,
+    SYNC, BACKUP, HOME, APPEARANCE, PLAYER, LYRICS, AUDIO, BIT_PERFECT, LIBRARY, STORAGE, CONNECTION, ABOUT,
     // Lists and accounts, opened from a section or from Settings.
     LYRICS_SOURCES, TRANSLATE_TO, CACHE_LIMIT, DNS, TELEGRAM, SPOTIFY
 }

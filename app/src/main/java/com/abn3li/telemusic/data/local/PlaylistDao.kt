@@ -121,4 +121,11 @@ interface PlaylistDao {
         """
     )
     fun observeSongIdsInHiddenPlaylists(): Flow<List<Long>>
+
+    // For a library backup (see LibraryBackup).
+    @Query("SELECT * FROM playlists")
+    suspend fun getAll(): List<PlaylistEntity>
+
+    @Query("SELECT * FROM playlist_song_cross_ref")
+    suspend fun allEntries(): List<PlaylistSongCrossRef>
 }

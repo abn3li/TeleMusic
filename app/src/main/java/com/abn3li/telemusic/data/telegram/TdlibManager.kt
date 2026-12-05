@@ -123,7 +123,74 @@ class TdlibManager(private val context: Context) {
             is TdApi.UpdateAuthorizationState -> handleAuthState(update.authorizationState)
             is TdApi.UpdateConnectionState -> handleConnectionState(update.state)
             is TdApi.UpdateFile -> fileProgress[update.file.id] = update.file
+            is TdApi.UpdateMessageSendSucceeded ->
+                if (!abandonedSends.remove(update.oldMessageId)) sendResult(update.oldMessageId).complete(update.message.id)
+            is TdApi.UpdateMessageSendFailed ->
+                if (!abandonedSends.remove(update.oldMessageId)) sendResult(update.oldMessageId).completeExceptionally(RuntimeException(update.error.message))
         }
+    }
+
+    // Files being sent (see sendDocument), by the message's temporary id until Telegram has it.
+    // Either side may get here first: the update can arrive before SendMessage's own reply.
+    private val pendingSends = ConcurrentHashMap<Long, kotlinx.coroutines.CompletableDeferred<Long>>()
+    private fun sendResult(temporaryId: Long) = pendingSends.computeIfAbsent(temporaryId) { kotlinx.coroutines.CompletableDeferred() }
+    // Sends given up on: their late update is dropped instead of left waiting in pendingSends.
+    private val abandonedSends = ConcurrentHashMap.newKeySet<Long>()
+
+    /** A document in a chat: its message, when it was sent, its file and its name. */
+    data class ChatDocument(val messageId: Long, val dateSeconds: Int, val fileId: Int, val fileName: String)
+
+    /** Sends the file at [path] to [chatId] as a document with [caption], and waits until it's
+     * uploaded (up to 10 minutes). Returns the sent message's id. */
+    suspend fun sendDocument(chatId: Long, path: String, caption: String): Long {
+        runCatching { sendSuspend(TdApi.OpenChat(chatId)) }
+        val content = TdApi.InputMessageDocument(
+            TdApi.InputDocument(TdApi.InputFileLocal(path), null, true),
+            TdApi.FormattedText(caption, emptyArray())
+        )
+        val pending = sendSuspend(TdApi.SendMessage(chatId, null, null, null, null, content)) as TdApi.Message
+        if (pending.sendingState == null) return pending.id
+        val sentId = withTimeoutOrNull(10 * 60_000L) { sendResult(pending.id).await() }
+        // Removed after any result; if none came, its update may still arrive, and is dropped.
+        if (pendingSends.remove(pending.id)?.isCompleted != true) abandonedSends += pending.id
+        return sentId ?: error("Upload didn't finish")
+    }
+
+    /** The newest documents in [chatId] whose text matches [query], newest first. */
+    suspend fun findDocuments(chatId: Long, query: String, limit: Int = 20): List<ChatDocument> {
+        runCatching { sendSuspend(TdApi.OpenChat(chatId)) }
+        val found = sendSuspend(
+            TdApi.SearchChatMessages(chatId, null, query, null, 0, 0, limit, TdApi.SearchMessagesFilterDocument())
+        ) as TdApi.FoundChatMessages
+        return found.messages.mapNotNull { message ->
+            val doc = (message.content as? TdApi.MessageDocument)?.document ?: return@mapNotNull null
+            ChatDocument(message.id, message.date, doc.document.id, doc.fileName)
+        }.sortedByDescending { it.messageId }
+    }
+
+    /** Downloads a whole file, waiting as long as it keeps moving; stops after [stallMs] with no progress. */
+    suspend fun downloadWhileMoving(fileId: Int, stallMs: Long = 30_000L): String {
+        sendSuspend(TdApi.DownloadFile(fileId, 1, 0, 0, false))
+        var lastSize = -1L
+        var lastMoved = System.currentTimeMillis()
+        while (true) {
+            val file = sendSuspend(TdApi.GetFile(fileId)) as TdApi.File
+            if (file.local.isDownloadingCompleted) return file.local.path
+            if (file.local.downloadedSize != lastSize) {
+                lastSize = file.local.downloadedSize
+                lastMoved = System.currentTimeMillis()
+            } else if (System.currentTimeMillis() - lastMoved > stallMs) {
+                runCatching { sendSuspend(TdApi.CancelDownloadFile(fileId, false)) }
+                error("Download stopped")
+            }
+            delay(500)
+        }
+    }
+
+    /** Deletes messages in [chatId] for everyone (your own messages, or a channel you post in). */
+    suspend fun deleteMessages(chatId: Long, messageIds: List<Long>) {
+        if (messageIds.isEmpty()) return
+        sendSuspend(TdApi.DeleteMessages(chatId, messageIds.toLongArray(), true))
     }
 
     private fun handleConnectionState(state: TdApi.ConnectionState) {
