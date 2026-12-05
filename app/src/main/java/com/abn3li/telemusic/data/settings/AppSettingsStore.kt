@@ -36,8 +36,9 @@ data class SyncSettings(
 
 /** Now Playing visual effects the user can switch off in Settings. */
 data class PlayerEffects(
-    val lyricsGlow: Boolean = true,
     val lyricsBlur: Boolean = true,
+    // Words lift as they're sung, and long-held words glow letter by letter.
+    val lyricsWordMotion: Boolean = true,
     val animatedBackground: Boolean = true,
     val animatedCovers: Boolean = true,
     val animatedCoversOnMobileData: Boolean = false
@@ -334,8 +335,8 @@ class AppSettingsStore(context: Context) {
     // react the moment one of these is flipped in Settings.
     private val _playerEffects = MutableStateFlow(
         PlayerEffects(
-            lyricsGlow = prefs.getBoolean(KEY_LYRICS_GLOW, true),
             lyricsBlur = prefs.getBoolean(KEY_LYRICS_BLUR, true),
+            lyricsWordMotion = prefs.getBoolean(KEY_LYRICS_WORD_MOTION, true),
             animatedBackground = prefs.getBoolean(KEY_ANIMATED_BACKGROUND, true),
             animatedCovers = prefs.getBoolean(KEY_ANIMATED_COVERS, true),
             animatedCoversOnMobileData = prefs.getBoolean(KEY_ANIMATED_COVERS_MOBILE, false)
@@ -346,8 +347,8 @@ class AppSettingsStore(context: Context) {
     fun updatePlayerEffects(transform: (PlayerEffects) -> PlayerEffects) {
         val updated = transform(_playerEffects.value)
         prefs.edit()
-            .putBoolean(KEY_LYRICS_GLOW, updated.lyricsGlow)
             .putBoolean(KEY_LYRICS_BLUR, updated.lyricsBlur)
+            .putBoolean(KEY_LYRICS_WORD_MOTION, updated.lyricsWordMotion)
             .putBoolean(KEY_ANIMATED_BACKGROUND, updated.animatedBackground)
             .putBoolean(KEY_ANIMATED_COVERS, updated.animatedCovers)
             .putBoolean(KEY_ANIMATED_COVERS_MOBILE, updated.animatedCoversOnMobileData)
@@ -446,8 +447,8 @@ class AppSettingsStore(context: Context) {
         private const val KEY_BIT_PERFECT = "audio_bit_perfect_mode"
         private const val KEY_FLOAT_OUTPUT = "audio_float_output"
         private const val KEY_THEME_MODE = "theme_mode"
-        private const val KEY_LYRICS_GLOW = "player_lyrics_glow"
         private const val KEY_LYRICS_BLUR = "player_lyrics_blur"
+        private const val KEY_LYRICS_WORD_MOTION = "player_lyrics_word_motion"
         private const val KEY_ANIMATED_BACKGROUND = "player_animated_background"
         private const val KEY_ANIMATED_COVERS = "player_animated_covers"
         private const val KEY_ANIMATED_COVERS_MOBILE = "player_animated_covers_mobile"

@@ -67,7 +67,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Text
@@ -499,18 +499,18 @@ fun SettingsScreen(
                     GroupHeader("Effects")
                     GroupCard {
                         GroupRow(
-                            title = "Lyrics Glow",
-                            icon = { GroupIcon(Icons.Rounded.AutoAwesome, TilePink) },
-                            trailing = { GroupSwitch(playerEffects.lyricsGlow, { on -> app.settingsStore.updatePlayerEffects { it.copy(lyricsGlow = on) } }) }
-                        )
-                        GroupDivider(start = 57.dp)
-                        GroupRow(
                             title = "Lyrics Blur",
                             icon = { GroupIcon(Icons.Rounded.Opacity, TileIndigo) },
                             trailing = { GroupSwitch(playerEffects.lyricsBlur, { on -> app.settingsStore.updatePlayerEffects { it.copy(lyricsBlur = on) } }) }
                         )
+                        GroupDivider(start = 57.dp)
+                        GroupRow(
+                            title = "Word Motion",
+                            icon = { GroupIcon(Icons.Rounded.Animation, TileOrange) },
+                            trailing = { GroupSwitch(playerEffects.lyricsWordMotion, { on -> app.settingsStore.updatePlayerEffects { it.copy(lyricsWordMotion = on) } }) }
+                        )
                     }
-                    SettingsNote("Lyrics Glow and Lyrics Blur use more battery.")
+                    SettingsNote("Lyrics Blur and Word Motion use more battery.")
                 }
             }
             SettingsPage.AUDIO -> LargeTitleList(title = "Audio Quality", onBack = ::closePage, grouped = true) {

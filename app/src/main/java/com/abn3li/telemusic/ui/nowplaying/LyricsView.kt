@@ -19,14 +19,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.abn3li.telemusic.data.local.displayArtwork
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +70,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,13 +89,11 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.material3.LocalTextStyle
 import com.abn3li.telemusic.data.settings.PlayerEffects
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -118,9 +114,12 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 private val LyricEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private const val CASCADE_DURATION_MS = 620f
-private const val CASCADE_STEP_MS = 42f
-private const val CASCADE_MAX_STEPS = 12
+// Lines after the one being moved to start a little later, up to this many steps.
+private const val STAGGER_STEPS = 3
+private const val STAGGER_FRACTION = 0.06f
+// The page starts moving to the next line this long before it's sung.
+private const val LEAD_MIN_MS = 350L
+private const val LEAD_MAX_MS = 500L
 private const val RESUME_FOLLOW_DELAY_MS = 1600L
 private const val INTRO_COUNTDOWN_MIN_MS = 3000L
 
@@ -380,31 +379,39 @@ private fun TranslateButton(on: Boolean, loading: Boolean, onClick: () -> Unit, 
 }
 
 /**
- * One follow step: every line is drawn [delta] px lower than its new resting place and settles
- * to 0, each line starting [CASCADE_STEP_MS] after the one above it - the staggered "wave".
+ * One move of the page to a new line: the list scrolls by [delta] over [durationMs]; lines after
+ * [focus] (in the direction of the move) follow a little later, the further the later, so the
+ * lines below ripple into place.
  */
-private class CascadeStep(val delta: Float, val origin: Int, val startNanos: Long) {
+private class FollowRun(val delta: Float, val focus: Int, val startNanos: Long, val durationMs: Float) {
     fun offsetAt(index: Int, nowNanos: Long): Float {
-        val steps = (index - origin + 1).coerceIn(0, CASCADE_MAX_STEPS)
-        val elapsedMs = (nowNanos - startNanos) / 1_000_000f - steps * CASCADE_STEP_MS
-        val progress = (elapsedMs / CASCADE_DURATION_MS).coerceIn(0f, 1f)
-        return delta * (1f - LyricEasing.transform(progress))
+        val behind = if (delta >= 0f) index - focus else focus - index
+        val lag = behind.coerceIn(0, STAGGER_STEPS) * STAGGER_FRACTION * durationMs
+        if (lag <= 0f) return 0f
+        val elapsed = (nowNanos - startNanos) / 1_000_000f
+        return delta * (LineEasing.transform((elapsed / durationMs).coerceIn(0f, 1f)) -
+            LineEasing.transform(((elapsed - lag) / durationMs).coerceIn(0f, 1f)))
     }
 
     fun isFinished(nowNanos: Long): Boolean =
-        (nowNanos - startNanos) / 1_000_000f > CASCADE_DURATION_MS + CASCADE_MAX_STEPS * CASCADE_STEP_MS
+        (nowNanos - startNanos) / 1_000_000f > durationMs * (1f + STAGGER_STEPS * STAGGER_FRACTION)
 }
 
 @Stable
-private class LyricCascade {
-    val steps = mutableStateListOf<CascadeStep>()
+private class LyricFollow {
+    var run by mutableStateOf<FollowRun?>(null)
     var frameNanos by mutableLongStateOf(0L)
 
-    fun offsetFor(index: Int): Float {
-        var total = 0f
-        for (step in steps) total += step.offsetAt(index, frameNanos)
-        return total
-    }
+    fun offsetFor(index: Int): Float = run?.offsetAt(index, frameNanos) ?: 0f
+}
+
+/** How long before the line after [index] the page starts moving to it: the quiet gap before it,
+ * kept between [LEAD_MIN_MS] and [LEAD_MAX_MS]. */
+private fun leadBefore(lines: List<LyricLine>, index: Int): Long {
+    val line = lines.getOrNull(index) ?: return LEAD_MIN_MS
+    val next = lines.getOrNull(index + 1) ?: return LEAD_MIN_MS
+    val sungUntil = line.words.lastOrNull()?.timeMs ?: line.timeMs
+    return (next.timeMs - sungUntil).coerceIn(LEAD_MIN_MS, LEAD_MAX_MS)
 }
 
 @Composable
@@ -425,14 +432,44 @@ private fun SyncedLyrics(
     // The letter-by-letter sweep runs smoothly between the player's position updates only while
     // the music plays and the lyrics are visible; covered or paused, it holds still.
     val isPlaying = viewModel.stableUiState.collectAsState().value.isPlaying && active
-    val activeIndex by remember(lines, progressState) {
+    // One clock for the whole page: where the song is, running on its own frames between the
+    // player's reports and steered by them. The line being sung, the sweep and the moving words
+    // all read it, so they always agree with each other.
+    val playhead = remember(lines) { mutableLongStateOf(progressState.value.currentPositionMs) }
+    // The player's latest report: position, when it was read, and its jump count.
+    val reported = remember { longArrayOf(0L, 0L, 0L) }
+    LaunchedEffect(progressState, isPlaying) {
+        snapshotFlow { progressState.value }.collect { report ->
+            val jumped = report.jumps.toLong() != reported[2]
+            reported[0] = report.currentPositionMs
+            reported[1] = report.sampledAtNanos.takeIf { it > 0L } ?: System.nanoTime()
+            reported[2] = report.jumps.toLong()
+            // Paused: the page holds still, moving only for a seek (or to catch up).
+            if (!isPlaying && (jumped || report.currentPositionMs > playhead.longValue)) {
+                playhead.longValue = report.currentPositionMs
+            }
+        }
+    }
+    LaunchedEffect(lines, isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        val steer = LyricPlayhead()
+        while (true) {
+            withFrameNanos { now ->
+                playhead.longValue = steer.frame(now, reported[0], reported[1], reported[2], playhead.longValue)
+            }
+        }
+    }
+    val activeIndex by remember(lines) {
         derivedStateOf {
-            val position = progressState.value.currentPositionMs
+            val position = playhead.longValue
             lines.indexOfLast { it.timeMs <= position }
         }
     }
     val listState = rememberLazyListState()
-    val cascade = remember(lines) { LyricCascade() }
+    val follow = remember(lines) { LyricFollow() }
+    // The line the page moves to: the next one, a moment before it's sung.
+    var focusIndex by remember(lines) { mutableStateOf(-1) }
+    var focusSpanMs by remember(lines) { mutableStateOf(LEAD_MAX_MS) }
     var autoFollow by remember { mutableStateOf(true) }
     // The page opens already resting on the line being sung; only later lines glide into place.
     val opened = remember(lines) { booleanArrayOf(false) }
@@ -456,18 +493,36 @@ private fun SyncedLyrics(
         }
     }
 
-    // Drives cascade frames only while a step is still settling, then stops.
-    LaunchedEffect(cascade, active) {
+    // Drives the ripple's frames only while a move is still settling, then stops.
+    LaunchedEffect(follow, active) {
         if (!active) return@LaunchedEffect
-        snapshotFlow { cascade.steps.size }.collectLatest { count ->
-            if (count == 0) return@collectLatest
-            while (cascade.steps.isNotEmpty()) {
+        snapshotFlow { follow.run }.collectLatest { run ->
+            if (run == null) return@collectLatest
+            while (follow.run === run) {
                 withFrameNanos { now ->
-                    cascade.frameNanos = now
-                    cascade.steps.removeAll { it.isFinished(now) }
+                    follow.frameNanos = now
+                    if (run.isFinished(now)) follow.run = null
                 }
             }
         }
+    }
+
+    // Moves the focus to the line being sung, then - while playing - to the next one a moment
+    // before it starts, so the page is already there when it's sung.
+    LaunchedEffect(lines, activeIndex, isPlaying) {
+        if (focusIndex < activeIndex || focusIndex > activeIndex + 1) {
+            focusSpanMs = LEAD_MAX_MS
+            focusIndex = activeIndex
+        }
+        val next = lines.getOrNull(activeIndex + 1) ?: return@LaunchedEffect
+        if (!isPlaying) return@LaunchedEffect
+        val lead = leadBefore(lines, activeIndex)
+        repeat(3) {
+            val wait = next.timeMs - lead - playhead.longValue
+            if (wait > 30) delay(wait)
+        }
+        focusSpanMs = lead
+        focusIndex = activeIndex + 1
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -476,25 +531,26 @@ private fun SyncedLyrics(
         val topSpacer = maxHeight * 0.14f
 
         // Holds still while lines are being picked; follows again after.
-        LaunchedEffect(activeIndex, autoFollow, active, selecting) {
-            if (!active || !autoFollow || selecting || activeIndex < 0) return@LaunchedEffect
-            val itemIndex = activeIndex + 1
+        LaunchedEffect(focusIndex, autoFollow, active, selecting) {
+            if (!active || !autoFollow || selecting || focusIndex < 0) return@LaunchedEffect
+            val itemIndex = focusIndex + 1
             if (!opened[0]) {
                 opened[0] = true
-                cascade.steps.clear()
+                follow.run = null
                 listState.scrollToItem(itemIndex, -anchorPx.toInt())
                 return@LaunchedEffect
             }
             val target = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == itemIndex }
             if (target == null) {
-                cascade.steps.clear()
+                follow.run = null
                 listState.animateScrollToItem(itemIndex, -anchorPx.toInt())
                 return@LaunchedEffect
             }
             val delta = target.offset - anchorPx
             if (abs(delta) < 1f) return@LaunchedEffect
-            listState.scrollBy(delta)
-            cascade.steps.add(CascadeStep(delta, activeIndex, System.nanoTime().also { cascade.frameNanos = it }))
+            val span = focusSpanMs.toInt()
+            follow.run = FollowRun(delta, focusIndex, System.nanoTime().also { follow.frameNanos = it }, span.toFloat())
+            listState.animateScrollBy(delta, tween(span, easing = LineEasing))
         }
 
         LazyColumn(
@@ -509,7 +565,7 @@ private fun SyncedLyrics(
                     val firstTime = lines.first().timeMs
                     if (activeIndex < 0 && firstTime >= INTRO_COUNTDOWN_MIN_MS) {
                         CountdownDots(
-                            progressState = progressState,
+                            clock = playhead,
                             isPlaying = isPlaying,
                             startMs = 0L,
                             endMs = firstTime,
@@ -521,31 +577,39 @@ private fun SyncedLyrics(
             itemsIndexed(lines, key = { index, line -> "${index}_${line.timeMs}" }) { index, line ->
                 val isActive = index == activeIndex
                 val distance = if (activeIndex < 0) index + 1 else abs(index - activeIndex)
-                Box(Modifier.graphicsLayer { translationY = cascade.offsetFor(index) }) {
+                Box(Modifier.graphicsLayer { translationY = follow.offsetFor(index) }) {
                     if (line.text.isBlank()) {
-                        if (isActive) {
-                            val endMs = lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 5000L)
-                            CountdownDots(
-                                progressState = progressState,
-                                isPlaying = isPlaying,
-                                startMs = line.timeMs,
-                                endMs = endMs,
-                                modifier = Modifier.padding(start = 28.dp, top = 14.dp, bottom = 14.dp)
-                            )
-                        } else {
-                            Spacer(Modifier.height(6.dp))
+                        // A break keeps the same height whether its dots show or not: growing and
+                        // shrinking, it shifted every line under it just as the page settled.
+                        Box(Modifier.padding(start = 28.dp, top = 8.dp, bottom = 8.dp).height(13.dp), contentAlignment = Alignment.CenterStart) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = isActive,
+                                enter = fadeIn(tween(LINE_SETTLE_MS, easing = LineEasing)),
+                                exit = fadeOut(tween(LINE_SETTLE_MS, easing = LineEasing))
+                            ) {
+                                val endMs = lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 5000L)
+                                CountdownDots(
+                                    clock = playhead,
+                                    isPlaying = isPlaying,
+                                    startMs = line.timeMs,
+                                    endMs = endMs
+                                )
+                            }
                         }
                     } else Column {
+                        val parts = remember(line) { splitBacking(line) }
+                        val next = lines.getOrNull(index + 1)
+                        // The line just sung keeps its words up (and its held word's glow fading)
+                        // as it moves away, instead of dropping them the moment the next starts.
+                        val moving = isActive || (effects.lyricsWordMotion && activeIndex >= 0 && index == activeIndex - 1)
                         LyricLineText(
-                            text = line.text,
-                            sweep = if (isActive && !selecting) sweepTiming(line, lines.getOrNull(index + 1)) else null,
+                            text = parts.main.text,
+                            sweep = if (moving && !selecting) sweepTiming(parts.main, next) else null,
                             progressState = progressState,
                             isPlaying = isPlaying,
                             isActive = isActive,
                             distance = distance,
-                            justPassed = activeIndex >= 0 && index == activeIndex - 1,
                             blurEnabled = autoFollow && effects.lyricsBlur && !selecting,
-                            glow = effects.lyricsGlow,
                             selected = selection?.let { index in it },
                             onLongClick = { onLongPressLine(index) },
                             onClick = {
@@ -557,11 +621,38 @@ private fun SyncedLyrics(
                                 latestOnInteraction()
                                 autoFollow = true
                                 viewModel.seekTo(line.timeMs)
-                            }
+                            },
+                            motion = effects.lyricsWordMotion,
+                            clock = playhead
                         )
+                        parts.backing?.let { backing ->
+                            LyricLineText(
+                                text = backing.text,
+                                sweep = if (moving && !selecting) sweepTiming(backing, next) else null,
+                                progressState = progressState,
+                                isPlaying = isPlaying,
+                                isActive = isActive,
+                                distance = distance,
+                                blurEnabled = autoFollow && effects.lyricsBlur && !selecting,
+                                    selected = selection?.let { index in it },
+                                onLongClick = { onLongPressLine(index) },
+                                onClick = {
+                                    if (selecting) {
+                                        onSelectLine(index)
+                                        return@LyricLineText
+                                    }
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    latestOnInteraction()
+                                    autoFollow = true
+                                    viewModel.seekTo(line.timeMs)
+                                },
+                                backing = true,
+                                clock = playhead,
+                                modifier = Modifier.offset(y = (-2).dp)
+                            )
+                        }
                         translations[line.text.trim()]?.let { translated ->
                             TranslationLine(translated, selection?.let { index in it } ?: isActive, distance,
-                                justPassed = activeIndex >= 0 && index == activeIndex - 1,
                                 blurEnabled = autoFollow && effects.lyricsBlur && !selecting)
                         }
                     }
@@ -610,9 +701,9 @@ private data class SweepTiming(val points: List<WordMark>) {
     }
 }
 
-private val GLOW_ROOM = 24.dp
+private val GLOW_ROOM = 12.dp
 private val LINE_PADDING_H = 28.dp
-private val LINE_PADDING_V = 11.dp
+private val LINE_PADDING_V = 10.dp
 
 /**
  * Lets what follows (laid out [room] taller than the line, on both ends) reach [room] past the
@@ -627,10 +718,10 @@ private fun Modifier.glowRoom(room: Dp): Modifier = layout { measurable, constra
     }
 }
 
-// How unsung letters of the line being sung look: dim, like the lines around it.
-private const val UNSUNG_ALPHA = 0.35f
-// Width of the soft edge where sung turns into unsung, in px.
-private const val SWEEP_EDGE_PX = 36f
+// How unsung letters of the line being sung look: dim, but a little brighter than the lines around it.
+private const val UNSUNG_ALPHA = 0.30f
+// Width of the soft edge ahead of the sweep, where sung turns into unsung.
+private val SWEEP_EDGE = 12.dp
 
 /**
  * Only lyrics timed word by word sweep, exactly with the singing. Lyrics that only
@@ -650,6 +741,47 @@ private fun sweepTiming(line: LyricLine, next: LyricLine?): SweepTiming? {
         points += WordMark(last.timeMs + paced.coerceAtMost(latestEnd - last.timeMs).coerceAtLeast(100L), length)
     }
     return SweepTiming(points)
+}
+
+/** A line with its backing vocals - the parts in brackets - taken out to show under it. */
+private class LineParts(val main: LyricLine, val backing: LyricLine?)
+
+/**
+ * Splits the bracketed parts out of [line]: the rest is the line, the brackets (joined by a
+ * space) its backing vocals, each with its own word timing. A line that's all brackets, or has
+ * none, stays as it is.
+ */
+private fun splitBacking(line: LyricLine): LineParts {
+    val text = line.text
+    if ('(' !in text) return LineParts(line, null)
+    val main = StringBuilder()
+    val back = StringBuilder()
+    val mainAt = IntArray(text.length + 1)
+    val backAt = IntArray(text.length + 1)
+    var depth = 0
+    for (i in text.indices) {
+        val c = text[i]
+        if (c == '(' && depth == 0 && back.isNotEmpty() && !back.last().isWhitespace()) back.append(' ')
+        mainAt[i] = main.length
+        backAt[i] = back.length
+        when {
+            c == '(' -> { depth++; back.append(c) }
+            c == ')' && depth > 0 -> { depth--; back.append(c) }
+            depth > 0 -> back.append(c)
+            c.isWhitespace() -> if (main.isNotEmpty() && !main.last().isWhitespace()) main.append(' ')
+            else -> main.append(c)
+        }
+    }
+    mainAt[text.length] = main.length
+    backAt[text.length] = back.length
+    val mainText = main.toString().trimEnd()
+    val backText = back.toString().trim()
+    if (mainText.isBlank() || backText.none { it.isLetterOrDigit() }) return LineParts(line, null)
+    fun marks(at: IntArray, length: Int) = line.words.map { WordMark(it.timeMs, at[it.chars.coerceIn(0, text.length)].coerceAtMost(length)) }
+    return LineParts(
+        LyricLine(line.timeMs, mainText, marks(mainAt, mainText.length)),
+        LyricLine(line.timeMs, backText, marks(backAt, backText.length))
+    )
 }
 
 /**
@@ -686,11 +818,11 @@ private fun DrawScope.maskUnsung(layout: TextLayoutResult, sungChars: Float) {
             layout.getHorizontalPosition(index + 1, usePrimaryDirection = true)
         }
         val x = x0 + (x1 - x0) * (sungChars - index)
-        val edge = if (rtl) -SWEEP_EDGE_PX else SWEEP_EDGE_PX
+        val edge = if (rtl) -SWEEP_EDGE.toPx() else SWEEP_EDGE.toPx()
         val brush = Brush.horizontalGradient(
             listOf(Color.White, dim),
-            startX = x - edge / 2,
-            endX = x + edge / 2
+            startX = x,
+            endX = x + edge
         )
         drawRect(brush, topLeft, area, blendMode = BlendMode.DstIn)
     }
@@ -707,14 +839,19 @@ private fun rememberSungChars(
     text: String,
     sweep: SweepTiming?,
     progressState: State<PlaybackProgress>,
-    isPlaying: Boolean
+    isPlaying: Boolean,
+    // Also follows the position shown (for Word Motion), and keeps going until [runUntilMs] when
+    // words are still moving after the last letter is sung.
+    positionOut: androidx.compose.runtime.MutableLongState? = null,
+    runUntilMs: Long = 0L
 ): State<Float> {
     val sungChars = remember { mutableFloatStateOf(0f) }
     if (sweep != null) {
-        LaunchedEffect(sweep, isPlaying) {
+        LaunchedEffect(sweep, isPlaying, runUntilMs) {
             val length = text.length.toFloat()
             fun update(positionMs: Long) {
                 sungChars.floatValue = sweep.charsAt(positionMs).coerceIn(0f, length)
+                positionOut?.longValue = positionMs
             }
             if (!isPlaying) {
                 // Paused: hold still, but follow a seek.
@@ -724,6 +861,7 @@ private fun rememberSungChars(
             var anchorMs = progressState.value.currentPositionMs
             var anchorNanos = System.nanoTime()
             var shownMs = anchorMs
+            var lastNanos = anchorNanos
             update(anchorMs)
             while (true) {
                 withFrameNanos { now ->
@@ -732,19 +870,28 @@ private fun rememberSungChars(
                         anchorMs = reported
                         anchorNanos = now
                     }
-                    val estimate = anchorMs + (now - anchorNanos) / 1_000_000
-                    // A position report slightly behind the guess mustn't pull letters back;
-                    // a real seek back does.
-                    shownMs = if (estimate < shownMs && shownMs - estimate < 400) shownMs else estimate
+                    // The words run on their own frames, steered by the player's reports rather
+                    // than set by them: a report a little off is closed gently, so the sweep never
+                    // jumps or stops; a seek is taken at once.
+                    val dt = ((now - lastNanos) / 1_000_000L).coerceAtLeast(0L)
+                    lastNanos = now
+                    val target = anchorMs + (now - anchorNanos) / 1_000_000
+                    val error = target - (shownMs + dt)
+                    shownMs = when {
+                        error < -400 || error > 1500 -> target
+                        error >= 300 -> shownMs + dt + (error * minOf(1f, dt / 130f)).toLong()
+                        else -> shownMs + dt + (error * dt / (dt + 600f)).toLong().coerceIn(-dt / 2, dt / 4)
+                    }
                     update(shownMs)
                 }
                 // Done sweeping: stop asking for frames until the position jumps (a seek back
                 // into this line); the next line restarts this effect anyway.
-                if (sungChars.floatValue >= length) {
+                if (sungChars.floatValue >= length && shownMs >= runUntilMs) {
                     val doneAt = progressState.value.currentPositionMs
                     snapshotFlow { progressState.value.currentPositionMs }.first { it < doneAt }
                     anchorMs = progressState.value.currentPositionMs
                     anchorNanos = System.nanoTime()
+                    lastNanos = anchorNanos
                     shownMs = anchorMs
                     update(anchorMs)
                 }
@@ -841,59 +988,56 @@ private fun LyricLineText(
     isPlaying: Boolean,
     isActive: Boolean,
     distance: Int,
-    justPassed: Boolean,
     blurEnabled: Boolean,
-    glow: Boolean,
     // Picking lines to share: picked ones bright, the rest dim, whichever is being sung.
     selected: Boolean?,
     onLongClick: () -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    // Words lift as they're sung; held words glow and their letters rise.
+    motion: Boolean = false,
+    // Backing vocals: smaller, right under their line.
+    backing: Boolean = false,
+    // Where the song is, from the page's clock.
+    clock: State<Long>,
+    modifier: Modifier = Modifier
 ) {
-    // Soft halo on the line being sung: eases in after the line lights up, leaves quickly so the
-    // old and new halos never overlap mid-scroll.
-    val haloAlpha by animateFloatAsState(
-        targetValue = if (glow && isActive && selected == null) 0.8f else 0f,
-        animationSpec = if (isActive) tween(500, delayMillis = 150, easing = LyricEasing) else tween(220, easing = LyricEasing),
-        label = "lyricHalo"
-    )
+    // Lines fade gradually the further they are from the one being sung, still readable.
     val alpha by animateFloatAsState(
-        targetValue = if (selected ?: isActive) 1f else 0.3f,
-        animationSpec = tween(durationMillis = 380, delayMillis = if (isActive) 120 else 60, easing = LyricEasing),
+        targetValue = when (selected) {
+            null -> if (isActive) 1f else LINE_FALLOFF_ALPHA[distance.coerceIn(0, LINE_FALLOFF_ALPHA.lastIndex)]
+            else -> if (selected) 1f else 0.3f
+        } * if (backing) BACKING_ALPHA else 1f,
+        animationSpec = tween(LINE_SETTLE_MS, easing = LineEasing),
         label = "lyricAlpha"
     )
     val scale by animateFloatAsState(
-        targetValue = if (selected ?: isActive) 1f else 0.96f,
-        animationSpec = tween(durationMillis = 420, delayMillis = if (isActive) 100 else 40, easing = LyricEasing),
+        targetValue = if (selected ?: isActive) 1f else INACTIVE_SCALE,
+        animationSpec = tween(LINE_SETTLE_MS, easing = LineEasing),
         label = "lyricScale"
     )
-    val blurRadius by rememberLineBlur(isActive, distance, justPassed, blurEnabled)
-    // The halo takes the cover's colour, made bright enough to light the letters; white when
-    // there's no colour yet. Read only while a halo shows.
-    val haloBase = if (haloAlpha > 0.01f) com.abn3li.telemusic.ui.navigation.CoverGlow.color.value else Color.Transparent
-    val haloColour = remember(haloBase) { lyricHaloColour(haloBase) }
-
-    val sungChars by rememberSungChars(text, sweep, progressState, isPlaying)
+    val blurRadius by rememberLineBlur(isActive, distance, blurEnabled)
+    val words = remember(text, sweep, motion) { if (motion && sweep != null) motionWords(text, sweep.points) else emptyList() }
+    val sungChars by remember(text, sweep, clock) {
+        derivedStateOf { sweep?.charsAt(clock.value)?.coerceIn(0f, text.length.toFloat()) ?: 0f }
+    }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val rtlLine = layout?.let { it.layoutInput.text.isNotEmpty() && it.getParagraphDirection(0) == ResolvedTextDirection.Rtl } == true
+    val wordMotion = remember(layout, words) { layout?.let { if (words.isEmpty()) null else wordMotion(it, words) } }
+    val padTop = if (backing) 0.dp else LINE_PADDING_V
+    val fontSize = if (backing) 23.sp else 34.sp
 
     Text(
         text = text,
         onTextLayout = { layout = it },
         color = Color.White,
-        fontSize = 30.sp,
-        fontWeight = FontWeight.Bold,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.3).sp,
+        fontSize = fontSize,
+        fontWeight = if (backing) FontWeight.Bold else FontWeight.ExtraBold,
+        lineHeight = if (backing) 29.sp else 41.sp,
+        letterSpacing = (-0.4).sp,
         // Each line runs its own language's way: Arabic from the right (and its sweep with it),
         // English from the left. Left unset, every line was laid out left to right.
-        style = if (haloAlpha > 0.01f) {
-            // Small, so it hugs the letters and lights them instead of hazing the whole line.
-            LocalTextStyle.current.copy(textDirection = TextDirection.Content,
-                shadow = Shadow(haloColour.copy(alpha = haloAlpha), Offset.Zero, blurRadius = 28f))
-        } else {
-            LocalTextStyle.current.copy(textDirection = TextDirection.Content)
-        },
-        modifier = Modifier
+        style = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
                 onLongClick = onLongClick, onClick = onClick)
@@ -907,12 +1051,16 @@ private fun LyricLineText(
                 if (sweep != null) Modifier
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
-                        drawContent()
-                        layout?.let { textLayout ->
-                            translate(LINE_PADDING_H.toPx(), (GLOW_ROOM + LINE_PADDING_V).toPx()) {
-                                maskUnsung(textLayout, sungChars)
-                            }
+                        val origin = Offset(LINE_PADDING_H.toPx(), (GLOW_ROOM + padTop).toPx())
+                        val textLayout = layout
+                        val position = clock.value
+                        val moving = wordMotion
+                        if (moving != null) {
+                            moving.draw(this, position, origin, WORD_LIFT.toPx(), fontSize.toPx()) { this@drawWithContent.drawContent() }
+                        } else {
+                            drawContent()
                         }
+                        if (textLayout != null) translate(origin.x, origin.y) { maskUnsung(textLayout, sungChars) }
                     }
                 else Modifier
             )
@@ -927,59 +1075,103 @@ private fun LyricLineText(
                 // Grows from the side the line starts on.
                 transformOrigin = TransformOrigin(if (rtlLine) 1f else 0f, 0.5f)
             }
-            .padding(horizontal = LINE_PADDING_H, vertical = GLOW_ROOM + LINE_PADDING_V)
+            .padding(start = LINE_PADDING_H, end = LINE_PADDING_H, top = GLOW_ROOM + padTop, bottom = GLOW_ROOM + LINE_PADDING_V)
             .then(if (blurRadius > 0.2.dp) Modifier.blur(blurRadius, BlurredEdgeTreatment.Unbounded) else Modifier)
     )
 }
 
-/** [cover] (the page's cover colour) as a soft, light glow around white letters. A grey or
- * black-and-white cover gets white: forcing colour into it shows a tint the cover never had. */
-private fun lyricHaloColour(cover: Color): Color {
-    if (cover.alpha <= 0f) return Color.White
-    val hsl = FloatArray(3)
-    androidx.core.graphics.ColorUtils.colorToHSL(cover.copy(alpha = 1f).toArgb(), hsl)
-    if (hsl[1] < 0.18f) return Color.White
-    // Yellows and greens turn sickly when strong; they keep less of their colour.
-    val maxSaturation = if (hsl[0] in 50f..160f) 0.6f else 0.85f
-    hsl[1] = hsl[1].coerceAtMost(maxSaturation)
-    hsl[2] = 0.66f
-    // A little white mixed in keeps it a glow rather than a loud colour.
-    val colour = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
-    return Color(androidx.core.graphics.ColorUtils.blendARGB(colour, android.graphics.Color.WHITE, 0.12f))
+// How far a sung word lifts.
+private val WORD_LIFT = 2.dp
+// Lines around the one being sung, by how far away they are: fainter and (with Lyrics Blur) a
+// little blurred, the further the fainter.
+private val LINE_FALLOFF_ALPHA = floatArrayOf(1f, 0.22f, 0.17f, 0.14f, 0.12f, 0.10f)
+private val LINE_FALLOFF_BLUR = floatArrayOf(0f, 1f, 1f, 1.7f, 2.4f)
+private const val INACTIVE_SCALE = 0.98f
+private const val BACKING_ALPHA = 0.72f
+// How lines settle when the line being sung changes: fade, size and blur together.
+private const val LINE_SETTLE_MS = 400
+
+/**
+ * Steers the page's clock toward the player's reports, frame by frame. Each report is dated by when
+ * it was read from the player and carried forward from there. The clock closes the gap by running a
+ * little faster or slower, and never goes back on its own: only a jump the player announces (a seek,
+ * a new song, a repeat) moves it back, at once. Far behind for a while with nothing announced, it
+ * believes the player.
+ */
+private class LyricPlayhead {
+    private var lastNanos = -1L
+    private var lastJumps = Long.MIN_VALUE
+    private var farBehindSince = -1L
+
+    fun frame(now: Long, reportedMs: Long, reportedAt: Long, jumps: Long, shownMs: Long): Long {
+        val target = reportedMs + (now - minOf(reportedAt, now)) / 1_000_000
+        val jumped = lastJumps != Long.MIN_VALUE && jumps != lastJumps
+        lastJumps = jumps
+        if (lastNanos < 0 || jumped) {
+            val firstRun = lastNanos < 0
+            lastNanos = now
+            farBehindSince = -1L
+            // Resuming: keep the words where they stopped unless the song is really elsewhere.
+            return if (firstRun && !jumped && target < shownMs && shownMs - target < FAR_OFF_MS) shownMs else target
+        }
+        val dt = ((now - lastNanos) / 1_000_000).coerceAtLeast(0L)
+        lastNanos = now
+        val error = target - (shownMs + dt)
+        if (error < -FAR_OFF_MS) {
+            if (farBehindSince < 0) farBehindSince = now
+            if ((now - farBehindSince) / 1_000_000 > FAR_BEHIND_TRUST_MS) {
+                farBehindSince = -1L
+                return target
+            }
+        } else {
+            farBehindSince = -1L
+        }
+        return when {
+            error > FAR_OFF_MS -> target
+            error >= 300 -> shownMs + dt + (error * minOf(1f, dt / 130f)).toLong()
+            // Behind the words: slow down (to half speed at most), never stop or go back.
+            else -> shownMs + dt + (error * dt / (dt + 600f)).toLong().coerceIn(-dt / 2, dt / 4)
+        }
+    }
 }
 
-/** How blurred a line [distance] lines from the one being sung is. Snapped, never animated: an
- * animated radius visibly smears in/out around the line on every change. The line just sung
- * waits until it has scrolled away before blurring. */
+// Further off than this, the clock jumps rather than glides.
+private const val FAR_OFF_MS = 1500L
+// How long the player must say the song is far behind the words, with no jump announced, before
+// the words go back to it.
+private const val FAR_BEHIND_TRUST_MS = 800L
+private val LineEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
+/** How blurred a line [distance] lines from the one being sung is: a touch more the further away,
+ * settling with the line's fade. */
 @Composable
-private fun rememberLineBlur(isActive: Boolean, distance: Int, justPassed: Boolean, blurEnabled: Boolean): State<Dp> {
+private fun rememberLineBlur(isActive: Boolean, distance: Int, blurEnabled: Boolean): State<Dp> {
     val target = if (!blurEnabled || isActive || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) 0.dp
-    else (distance * 1.6f).coerceAtMost(6f).dp
-    return animateDpAsState(target, snap(delayMillis = if (justPassed) 260 else 0), label = "lyricBlur")
+    else LINE_FALLOFF_BLUR[distance.coerceIn(0, LINE_FALLOFF_BLUR.lastIndex)].dp
+    return animateDpAsState(target, tween(LINE_SETTLE_MS, easing = LineEasing), label = "lyricBlur")
 }
 
 /** A line's translation, right under it: about 60% of its size, calmer, and fading and blurring
  * with it. */
 @Composable
-private fun TranslationLine(text: String, isActive: Boolean, distance: Int, justPassed: Boolean, blurEnabled: Boolean) {
+private fun TranslationLine(text: String, isActive: Boolean, distance: Int, blurEnabled: Boolean) {
     val alpha by animateFloatAsState(
-        targetValue = if (isActive) 0.62f else 0.2f,
-        animationSpec = tween(durationMillis = 380, delayMillis = if (isActive) 120 else 60, easing = LyricEasing),
+        targetValue = 0.85f * if (isActive) 1f else LINE_FALLOFF_ALPHA[distance.coerceIn(0, LINE_FALLOFF_ALPHA.lastIndex)],
+        animationSpec = tween(LINE_SETTLE_MS, easing = LineEasing),
         label = "translationAlpha"
     )
-    val blurRadius by rememberLineBlur(isActive, distance, justPassed, blurEnabled)
+    val blurRadius by rememberLineBlur(isActive, distance, blurEnabled)
     Text(
         text = text,
         color = Color.White,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold,
-        lineHeight = 24.sp,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 25.sp,
         style = TranslationStyle.copy(fontFamily = appFontFamily),
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { this.alpha = alpha }
-            .padding(start = LINE_PADDING_H, end = LINE_PADDING_H, bottom = LINE_PADDING_V + 8.dp)
-            .offset(y = (-4).dp)
+            .padding(start = LINE_PADDING_H, end = LINE_PADDING_H, bottom = LINE_PADDING_V)
+            .offset(y = (-6).dp)
             .then(if (blurRadius > 0.2.dp) Modifier.blur(blurRadius, BlurredEdgeTreatment.Unbounded) else Modifier)
     )
 }
@@ -987,15 +1179,17 @@ private fun TranslationLine(text: String, isActive: Boolean, distance: Int, just
 /** Three dots that fill one after another across an instrumental gap, gently breathing. */
 @Composable
 private fun CountdownDots(
-    progressState: State<PlaybackProgress>,
+    clock: State<Long>,
     isPlaying: Boolean,
     startMs: Long,
     endMs: Long,
     modifier: Modifier = Modifier
 ) {
+    // Fills on the page's clock, in step with the lines; read only when drawing.
     val span = (endMs - startMs).coerceAtLeast(1L)
-    val target = ((progressState.value.currentPositionMs - startMs).toFloat() / span).coerceIn(0f, 1f)
-    val fill by animateFloatAsState(target, tween(300, easing = LinearEasing), label = "countdownFill")
+    val fill by remember(startMs, span, clock) {
+        derivedStateOf { ((clock.value - startMs).toFloat() / span).coerceIn(0f, 1f) }
+    }
     // Breathes only while the song plays: paused, an endless animation here kept the whole
     // screen redrawing every frame with nothing moving.
     val breath: State<Float> = if (isPlaying) {
@@ -1017,11 +1211,10 @@ private fun CountdownDots(
         horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         repeat(3) { dot ->
-            val dotFill = (fill * 3f - dot).coerceIn(0f, 1f)
             Box(
                 Modifier
                     .size(11.dp)
-                    .graphicsLayer { alpha = 0.25f + 0.75f * dotFill }
+                    .graphicsLayer { alpha = 0.25f + 0.75f * (fill * 3f - dot).coerceIn(0f, 1f) }
                     .background(Color.White, CircleShape)
             )
         }
@@ -1034,7 +1227,7 @@ private fun CountdownDots(
  * No additive (Plus) blend over the artwork any more: that wrapped this whole screen-sized layer
  * in a second one, redrawn on every frame the lyrics changed - the sweep and the line glide make
  * that most frames - which tripled the GPU time per frame (measured: ~9 ms with it, ~2.3 without).
- * The glow is the halo on the line being sung (LyricLineText), cached with that line.
+ * The only glow is a held word's, on the line being sung (LyricLineText).
  */
 private fun Modifier.lyricsLayer(): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }

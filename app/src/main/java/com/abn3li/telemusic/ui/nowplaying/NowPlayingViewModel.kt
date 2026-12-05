@@ -35,7 +35,11 @@ import java.io.File
  */
 data class PlaybackProgress(
     val currentPositionMs: Long = 0L,
-    val durationMs: Long = 0L
+    val durationMs: Long = 0L,
+    // When the position was read from the player (System.nanoTime), and a count that goes up
+    // whenever the position jumps on purpose (a seek, a new song, a repeat).
+    val sampledAtNanos: Long = 0L,
+    val jumps: Int = 0
 )
 
 data class QueueUiState(
@@ -55,6 +59,8 @@ data class NowPlayingUiState(
     val lyricLines: List<LyricLine> = emptyList(),
     val currentPositionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val positionSampledAtNanos: Long = 0L,
+    val positionJumps: Int = 0,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     // The song ID currently being fetched/prepared, if any - distinct from `song` (which still
@@ -271,7 +277,7 @@ class NowPlayingViewModel(
      * on their own - see [PlaybackProgress].
      */
     val playbackProgress: StateFlow<PlaybackProgress> = uiState
-        .map { PlaybackProgress(it.currentPositionMs, it.durationMs) }
+        .map { PlaybackProgress(it.currentPositionMs, it.durationMs, it.positionSampledAtNanos, it.positionJumps) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PlaybackProgress())
 
@@ -317,8 +323,10 @@ class NowPlayingViewModel(
     private val playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) = startPositionTicker()
 
-            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) =
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                _uiState.value = _uiState.value.copy(positionJumps = _uiState.value.positionJumps + 1)
                 startPositionTicker()
+            }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val songId = mediaItem?.mediaId?.toLongOrNull() ?: return
@@ -502,6 +510,8 @@ class NowPlayingViewModel(
                 song = song,
                 lyricLines = lines,
                 currentPositionMs = positionMs,
+                positionSampledAtNanos = System.nanoTime(),
+                positionJumps = _uiState.value.positionJumps + 1,
                 durationMs = (song.durationSeconds * 1000L).coerceAtLeast(1L),
                 hasNext = queue.hasNext(),
                 hasPrevious = queue.hasPrevious(),
@@ -778,6 +788,8 @@ class NowPlayingViewModel(
                 song = song,
                 lyricLines = lines,
                 currentPositionMs = initialPos,
+                positionSampledAtNanos = System.nanoTime(),
+                positionJumps = _uiState.value.positionJumps + 1,
                 durationMs = (song.durationSeconds * 1000L).coerceAtLeast(1L),
                 hasNext = queue.hasNext(),
                 hasPrevious = queue.hasPrevious(),
@@ -879,11 +891,13 @@ class NowPlayingViewModel(
         tickerJob = viewModelScope.launch {
             while (true) {
                 val pos = playbackController.currentPositionMs()
+                val sampledAt = System.nanoTime()
                 val playing = playbackController.isPlaying()
                 val knownDurationMs = _uiState.value.song?.durationSeconds?.takeIf { it > 0 }?.times(1000L)
                 val effectiveDurationMs = knownDurationMs ?: playbackController.durationMs().coerceAtLeast(_uiState.value.durationMs)
                 _uiState.value = _uiState.value.copy(
                     currentPositionMs = pos,
+                    positionSampledAtNanos = sampledAt,
                     durationMs = effectiveDurationMs,
                     isPlaying = playing
                 )
@@ -928,7 +942,11 @@ class NowPlayingViewModel(
         // point it displays currentPositionMs straight from here - if that still held the
         // stale pre-seek value (only refreshed by the 300ms position ticker), the thumb would
         // visibly snap back to the old spot for up to 300ms before jumping to the real one.
-        _uiState.value = _uiState.value.copy(currentPositionMs = positionMs)
+        _uiState.value = _uiState.value.copy(
+            currentPositionMs = positionMs,
+            positionSampledAtNanos = System.nanoTime(),
+            positionJumps = _uiState.value.positionJumps + 1
+        )
         playbackController.seekTo(positionMs)
     }
 
