@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.DisposableEffect
 import com.abn3li.telemusic.ui.download.ArtistHeroLayout
 import com.abn3li.telemusic.ui.theme.LocalPalette
@@ -836,6 +837,7 @@ private fun PlaylistLikePage(
         onSubtitleClick = null,
         detailLine = detailLine ?: songCountLine(list),
         hero = { HeroImage(heroCovers, placeholder) },
+        coverHero = true,
         tintUrls = heroCovers,
         heroFooter = heroFooter,
         songs = list,
@@ -956,7 +958,8 @@ internal fun BoxScope.HeroImage(url: String?, placeholder: ImageVector) = HeroIm
 @Composable
 internal fun BoxScope.HeroImage(urls: List<String>, placeholder: ImageVector) {
     Box(Modifier.matchParentSize().background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
-        Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.size(120.dp))
+        // A share of the width: the same size as before on a full-width page, smaller in a cover.
+        Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth(0.3f).aspectRatio(1f))
     }
     CoverImages(urls, Modifier.matchParentSize())
 }
@@ -1015,6 +1018,7 @@ internal fun CollectionDetailPage(
     // Under the Play / Shuffle buttons.
     heroFooter: (@Composable ColumnScope.() -> Unit)? = null,
     emptyText: String = "No songs here yet",
+    coverHero: Boolean = false,
     body: LazyListScope.(shown: List<SongEntity>, searching: Boolean) -> Unit
 ) {
     val editing = rememberLibraryEditing(collectionKey, sortToken)
@@ -1032,6 +1036,7 @@ internal fun CollectionDetailPage(
     onSubtitleClick = onSubtitleClick,
     detailLine = detailLine,
     hero = hero,
+    coverHero = coverHero,
     items = ordered,
     listState = listState,
     loaded = loaded,
@@ -1126,6 +1131,8 @@ internal fun <T> DetailPageScaffold(
     // message over it. An in-page search with no matches still says "No results".
     showEmptyText: Boolean = true,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
+    // A playlist: [hero] as a square cover in the middle of the coloured page, the title under it.
+    coverHero: Boolean = false,
     body: LazyListScope.(shown: List<T>, searching: Boolean) -> Unit
 ) = ArtworkTintedPage(tintUrls) { tinted ->
     val scope = rememberCoroutineScope()
@@ -1134,7 +1141,10 @@ internal fun <T> DetailPageScaffold(
     val backdrop = rememberFrostedBackdrop()
     val captureForDock = LocalFrostedDockVisible.current
     val heroHeight = (configuration.screenHeightDp.dp * 0.6f).coerceIn(380.dp, 560.dp) + statusBar
-    val heroHeightPx = with(LocalDensity.current) { heroHeight.toPx() }
+    // A cover hero is as tall as what it holds: measured once it's laid out.
+    val fixedHeroPx = with(LocalDensity.current) { heroHeight.toPx() }
+    var heroHeightPx by remember(fixedHeroPx) { androidx.compose.runtime.mutableFloatStateOf(fixedHeroPx) }
+    val coverSize = (configuration.screenWidthDp.dp * 0.6f).coerceIn(200.dp, 280.dp)
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     val editing = LocalLibraryEditing.current
@@ -1225,14 +1235,22 @@ internal fun <T> DetailPageScaffold(
                         else if (heroAlpha.value < 1f) heroAlpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
                     }
                     Box(Modifier.fillMaxWidth().layout { measurable, constraints ->
-                        val full = heroHeightPx.roundToInt()
-                        val placeable = measurable.measure(constraints.copy(minHeight = full, maxHeight = full))
+                        val placeable = if (coverHero) measurable.measure(constraints.copy(minHeight = 0))
+                            else measurable.measure(constraints.copy(minHeight = heroHeightPx.roundToInt(), maxHeight = heroHeightPx.roundToInt()))
+                        if (coverHero && heroHeightPx != placeable.height.toFloat()) heroHeightPx = placeable.height.toFloat()
+                        val full = placeable.height
                         // Editing keeps the cover composed and measured but unplaced (nothing drawn or
                         // tappable), so Done/Cancel only places it again instead of building it.
                         layout(placeable.width, if (editingNow) (statusBar + LibraryBarHeight).roundToPx() else full) {
                             if (!editingNow) placeable.place(0, 0)
                         }
                     }.clipToBounds().graphicsLayer { alpha = heroAlpha.value }) {
+                        if (coverHero) Box(
+                            // A little light from above, as if the cover glowed onto the page.
+                            Modifier.matchParentSize().background(
+                                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
+                            )
+                        ) else {
                         Box(
                             Modifier.matchParentSize().graphicsLayer {
                                 // Slower than the page: the cover lags behind as it scrolls away.
@@ -1253,10 +1271,31 @@ internal fun <T> DetailPageScaffold(
                                     0.6f to paper.copy(alpha = 0.86f), 1f to paper)
                             )
                         )
+                        }
                         Column(
-                            Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(bottom = 4.dp),
+                            Modifier.then(if (coverHero) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(horizontal = 18.dp).padding(bottom = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            if (coverHero) {
+                                Spacer(Modifier.height(statusBar + 58.dp))
+                                Box(
+                                    Modifier.size(coverSize).slideUnderBar(barBottom)
+                                        .shadow(18.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                                ) { hero() }
+                                Spacer(Modifier.height(18.dp))
+                                Text(
+                                    title,
+                                    color = ink,
+                                    fontSize = (if (title.length <= 18) 30 else if (title.length <= 32) 26 else 22).sp,
+                                    lineHeight = (if (title.length <= 18) 34 else if (title.length <= 32) 30 else 26).sp,
+                                    letterSpacing = (-0.6).sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fadeBeforeBar(barBottom)
+                                )
+                            } else {
                             Spacer(Modifier.height(88.dp))
                             Spacer(Modifier.weight(1f))
                             val titleSize = when {
@@ -1278,6 +1317,7 @@ internal fun <T> DetailPageScaffold(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fadeBeforeBar(barBottom)
                             )
+                            }
                             if (subtitle != null) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(
@@ -1324,7 +1364,10 @@ internal fun <T> DetailPageScaffold(
                         if (searching) "No results" else emptyText,
                         color = ink.copy(alpha = 0.55f),
                         fontSize = 15.sp,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                        // Under the centred cover, the line sits in the middle too.
+                        textAlign = if (coverHero) TextAlign.Center else null,
+                        modifier = Modifier.then(if (coverHero) Modifier.fillMaxWidth() else Modifier)
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
                     )
                 }
             }

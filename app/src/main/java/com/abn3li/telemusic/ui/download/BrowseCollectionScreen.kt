@@ -232,6 +232,7 @@ fun BrowseCollectionScreen(
         photoUrl = cover,
         tintHint = tintHint,
         loaded = !state.isLoading,
+        coverHero = playlistPage,
         placeholder = if (isAlbum) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic,
         subtitle = artistName,
         onSubtitleClick = if (artistName != null && artistId != null) {

@@ -167,9 +167,30 @@ internal fun ArtworkTintedPage(urls: List<String>, fallback: List<String> = empt
 /** Fades this out as it nears the top bar ([barBottom], on screen), so a page's big title and
  * buttons never slide under Back and the menu. Only the layer's alpha changes as the page scrolls. */
 @Composable
-internal fun Modifier.fadeBeforeBar(barBottom: MutableFloatState): Modifier {
+internal fun Modifier.fadeBeforeBar(
+    barBottom: MutableFloatState,
+    // How far down the item it starts counting from, and over how much it fades: a tall cover
+    // that starts right under the bar fades from its middle, not its top edge.
+    from: androidx.compose.ui.unit.Dp = 0.dp,
+    over: androidx.compose.ui.unit.Dp = 48.dp
+): Modifier {
     val top = remember { mutableFloatStateOf(Float.MAX_VALUE) }
-    val range = with(LocalDensity.current) { 48.dp.toPx() }
-    return onGloballyPositioned { top.floatValue = it.positionInRoot().y }
+    val density = LocalDensity.current
+    val lead = with(density) { from.toPx() }
+    val range = with(density) { over.toPx() }
+    return onGloballyPositioned { top.floatValue = it.positionInRoot().y + lead }
         .graphicsLayer { alpha = ((top.floatValue - barBottom.floatValue) / range).coerceIn(0f, 1f) }
+}
+
+/** For a big cover: it slides on under the glass top bar ([barBottom]) and fades as it goes - half
+ * of it under the bar is half as bright, gone when its bottom reaches the bar - so the bar is glass
+ * over the cover from the start. Only drawing changes as the page scrolls. */
+@Composable
+internal fun Modifier.slideUnderBar(barBottom: MutableFloatState): Modifier {
+    val top = remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    return onGloballyPositioned { top.floatValue = it.positionInRoot().y }
+        .graphicsLayer {
+            val hidden = (barBottom.floatValue - top.floatValue).coerceAtLeast(0f)
+            alpha = if (size.height <= 0f) 1f else (1f - hidden / size.height).coerceIn(0f, 1f)
+        }
 }

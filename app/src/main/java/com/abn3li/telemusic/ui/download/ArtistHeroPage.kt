@@ -74,6 +74,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,6 +89,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.abn3li.telemusic.ui.library.fadeBeforeBar
+import com.abn3li.telemusic.ui.library.slideUnderBar
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -264,6 +267,8 @@ internal fun ArtistHeroLayout(
     // The artwork to colour the page from when it was opened from a Library tile (see
     // ArtworkTints.hint): known at once, so the page never starts black.
     tintHint: List<String>? = null,
+    // A playlist: the photo as a square cover in the middle of the coloured page, the title under it.
+    coverHero: Boolean = false,
     body: LazyListScope.(searching: Boolean, query: String) -> Unit
 ) = com.abn3li.telemusic.ui.library.ArtworkTintedPage(listOfNotNull(photoUrl), fallback = tintHint.orEmpty()) { tinted ->
     val scope = rememberCoroutineScope()
@@ -291,7 +296,10 @@ internal fun ArtistHeroLayout(
     val backdrop = rememberFrostedBackdrop()
     val captureForDock = LocalFrostedDockVisible.current
     val heroHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.6f).coerceIn(380.dp, 560.dp) + statusBar
-    val heroPx = with(density) { heroHeight.toPx() }
+    val fixedHeroPx = with(density) { heroHeight.toPx() }
+    // A cover hero is as tall as what it holds: measured once it's laid out.
+    var heroPx by remember(fixedHeroPx) { mutableFloatStateOf(fixedHeroPx) }
+    val coverSize = (LocalConfiguration.current.screenWidthDp.dp * 0.6f).coerceIn(200.dp, 280.dp)
     val listState = rememberLazyListState()
     val collapse by remember(searching) {
         derivedStateOf {
@@ -343,7 +351,16 @@ internal fun ArtistHeroLayout(
                     LibrarySearchField(searchText, searchHint.orEmpty(), { searchText = it })
                 }
             } else item("hero") {
-                Box(Modifier.fillMaxWidth().height(heroHeight).clipToBounds()) {
+                Box(Modifier.fillMaxWidth().then(
+                    if (coverHero) Modifier.onSizeChanged { if (heroPx != it.height.toFloat()) heroPx = it.height.toFloat() }
+                    else Modifier.height(heroHeight)
+                ).clipToBounds()) {
+                    if (coverHero) Box(
+                        // A little light from above, as if the cover glowed onto the page.
+                        Modifier.matchParentSize().background(
+                            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
+                        )
+                    ) else {
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
                             // Slower than the page: the photo lags behind as it scrolls away.
@@ -370,12 +387,29 @@ internal fun ArtistHeroLayout(
                                 0.6f to tint.copy(alpha = 0.86f), 1f to tint)
                         )
                     )
+                    }
                     Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        if (coverHero) {
+                            Spacer(Modifier.height(statusBar + 58.dp))
+                            Box(
+                                Modifier.size(coverSize).slideUnderBar(barBottom)
+                                    .shadow(18.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                                    .background(com.abn3li.telemusic.ui.theme.LocalPalette.current.raised),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (photoUrl.isNullOrEmpty()) {
+                                    if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
+                                } else {
+                                    AsyncImage(model = photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                        }
                         if (pillPlay || subtitle != null) {
-                        val nameSize = when {
+                        val nameSize = if (coverHero) (if (name.length <= 18) 30 else if (name.length <= 32) 26 else 22) else when {
                             name.length <= 6 -> 64
                             name.length <= 10 -> 54
                             name.length <= 15 -> 44
@@ -386,9 +420,9 @@ internal fun ArtistHeroLayout(
                             name,
                             color = pageInk,
                             fontSize = nameSize.sp,
-                            lineHeight = (nameSize * 1.02f).sp,
-                            letterSpacing = (-1.2).sp,
-                            fontWeight = FontWeight.Black,
+                            lineHeight = (if (coverHero) nameSize + 4f else nameSize * 1.02f).sp,
+                            letterSpacing = (if (coverHero) -0.6 else -1.2).sp,
+                            fontWeight = if (coverHero) FontWeight.Bold else FontWeight.Black,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -407,9 +441,10 @@ internal fun ArtistHeroLayout(
                                 modifier = Modifier.fadeBeforeBar(barBottom).then(if (onSubtitleClick != null) Modifier.clickable(onClick = onSubtitleClick) else Modifier)
                             )
                         }
-                        if (!detail.isNullOrBlank()) {
+                        // A playlist's line keeps its place while it loads, so the buttons don't jump down when it arrives.
+                        if (!detail.isNullOrBlank() || coverHero) {
                             Spacer(Modifier.height(4.dp))
-                            Text(detail, color = pageInk.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(detail.orEmpty(), color = pageInk.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fadeBeforeBar(barBottom))
                         }
                         Spacer(Modifier.height(22.dp))

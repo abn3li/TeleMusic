@@ -72,8 +72,8 @@ import com.abn3li.telemusic.ui.nowplaying.DOCK_OVER_CARD
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import kotlin.math.abs
 
-internal val ClassicDockInset = 136.dp
-internal val ClassicTabsInset = 72.dp
+internal val ClassicDockInset = 128.dp
+internal val ClassicTabsInset = 64.dp
 internal val ClassicMiniPlayerInset = 58.dp
 
 /**
@@ -206,7 +206,7 @@ internal fun ClassicDock(
         val search = measurables.firstOrNull { it.layoutId == "search" }
         val t = if (mini != null && tabs != null) fold.value else 0f
         // The tabs' height: padding, glyph and one label line (in sp, so larger text still fits).
-        val tabsH = if (tabs != null) 57.dp.roundToPx() + 13.sp.roundToPx() else 0
+        val tabsH = if (tabs != null) 49.dp.roundToPx() + 12.sp.roundToPx() else 0
         val height = when {
             mini != null && tabs != null -> miniH + gap + tabsH
             tabs != null -> tabsH
@@ -259,7 +259,7 @@ private fun ClassicTabs(
                 }
             }
             .graphicsLayer { alpha = (1f - fold() * 2f).coerceIn(0f, 1f) }
-            .padding(6.dp)) {
+            .padding(5.dp)) {
             val gap = 6.dp
             val rowW = with(density) { rowSize.width.toDp() }
             val rowHeight = with(density) { rowSize.height.toDp() }
@@ -295,7 +295,7 @@ private fun ClassicTabs(
             } else Modifier),
             contentAlignment = Alignment.Center) {
             Icon(icon, if (folded) "Show tabs, $label" else null,
-                tint = if (selectedIndex >= 0) ink else inactiveTint(palette.isLight), modifier = Modifier.size(24.dp))
+                tint = if (selectedIndex >= 0) ink else inactiveTint(palette.isLight), modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -317,7 +317,7 @@ private fun ClassicSearchButton(selected: Boolean, onClick: () -> Unit, modifier
         }, contentAlignment = Alignment.Center) {
         if (selected) Box(Modifier.matchParentSize().padding(6.dp).clip(CircleShape).background(palette.ink.copy(alpha = 0.14f)))
         Icon(NavIcons.Search, "Search", tint = if (selected) palette.ink else inactiveTint(palette.isLight),
-            modifier = Modifier.size(25.dp).graphicsLayer { scaleX = press.value; scaleY = press.value })
+            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = press.value; scaleY = press.value })
     }
 }
 
@@ -337,15 +337,15 @@ private fun ClassicTab(icon: ImageVector, label: String, selected: Boolean, onCl
         .clickable(interaction, indication = null, role = Role.Tab) {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
-        }.graphicsLayer { scaleX = press.value; scaleY = press.value }.padding(vertical = 9.dp),
+        }.graphicsLayer { scaleX = press.value; scaleY = press.value }.padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         // The label below names the tab; the glyph isn't read again.
-        Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp).graphicsLayer {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp).graphicsLayer {
             scaleX = glyphScale.value; scaleY = glyphScale.value
         })
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(1.dp))
         Text(label, color = tint, fontFamily = appFontFamily, fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, maxLines = 1)
+            fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.sp, maxLines = 1)
     }
 }
 
