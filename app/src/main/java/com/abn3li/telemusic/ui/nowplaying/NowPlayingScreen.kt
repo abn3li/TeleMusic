@@ -108,14 +108,15 @@ import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
 
-/** Opening and closing from a tap or Back: a set time with a soft ease out, so it starts and
- * ends the same way every time, with no long slow tail. */
-private val SHEET_EASE = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private val SHEET_OPEN_SPEC: AnimationSpec<Float> = tween(durationMillis = 450, easing = SHEET_EASE)
-private val SHEET_CLOSE_SPEC: AnimationSpec<Float> = tween(durationMillis = 450, easing = SHEET_EASE)
-/** Finishing after a finger lets go mid-way: the same ease, a little quicker, as part of the way
- * is already done. */
-private val SHEET_RELEASE_SPEC: AnimationSpec<Float> = tween(durationMillis = 360, easing = SHEET_EASE)
+/** Opening and closing: the card looks nearly in place after about 150 ms (its edges reach the
+ * screen's well before the movement ends), then eases in over the rest, done by about 350 ms.
+ * Critically damped: the movement is bounded at 0 and 1, so it can't run past the end. A
+ * finger's release speed carries into it. */
+private val SHEET_SPRING: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 240f)
+/** Opening is a touch slower than closing, as Apple Music's is. */
+private val SHEET_OPEN_SPEC: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 190f)
+private val SHEET_CLOSE_SPEC: AnimationSpec<Float> = SHEET_SPRING
+private val SHEET_RELEASE_SPEC: AnimationSpec<Float> = SHEET_SPRING
 /** The artwork's move between the big cover and the small header on the Lyrics/Queue pages. */
 private val ARTWORK_MORPH_SPEC = spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
 private val EaseOutQuart = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
@@ -132,13 +133,23 @@ const val CARD_BLEND = 0.12f
  * over it (from here down to [CARD_BLEND]) as the card shrinks underneath. */
 const val DOCK_OVER_CARD = 0.3f
 
-/** How far the card has grown: it holds the mini player's exact size while it fades in or out
- * (below [CARD_BLEND]), then grows. Growing while faded left a dark box bigger than the mini
- * player for a moment at the end of closing. */
-private fun cardGrowth(e: Float): Float = ((e - CARD_BLEND) / (1f - CARD_BLEND)).coerceIn(0f, 1f)
+/** The card fades in over this share of the movement past [CARD_BLEND] (and out over it when
+ * closing); [CARD_SOLID] is where it is fully there. */
+private const val CARD_FADE = 0.04f
+private const val CARD_SOLID = CARD_BLEND + CARD_FADE
+
+/** How far the card has grown: it holds the mini player's exact size, under it, until it is
+ * solid ([CARD_SOLID]), then grows. Growing while still see-through moved its top (and the cover
+ * riding on it) up out of the mini player: a second cover and a dark strip above it. */
+private fun cardGrowth(e: Float): Float = ((e - CARD_SOLID) / (1f - CARD_SOLID)).coerceIn(0f, 1f)
 
 /** How far into the movement the flying cover reaches the card's full width. */
 private const val COVER_FILL_AT = 0.3f
+
+/** How far the flying cover has grown, from the card's growth [g], easing out to full size by
+ * [COVER_FILL_AT]. */
+private fun coverGrowth(g: Float): Float =
+    1f - (1f - (g / COVER_FILL_AT).coerceIn(0f, 1f)).let { it * it }
 
 /** The growing card's bottom edge reaches the screen's bottom early (by 40%, easing in), so its
  * rounded bottom corners sit on the screen's own instead of uncovering the dock under them. */
@@ -153,7 +164,7 @@ private fun flyingCoverShown(
     val cardTop = lerpFloat(mini.top, 0f, cardTopProgress(e))
     val cardWidth = lerpFloat(mini.right, boxWidth, e) - cardLeft
     val cardBottom = lerpFloat(mini.bottom, parentHeight, cardBottomProgress(e))
-    val a = 1f - (1f - (e / COVER_FILL_AT).coerceIn(0f, 1f)).let { it * it }
+    val a = coverGrowth(e)
     val width = lerpFloat(miniArtSide, cardWidth, a)
     val top = cardTop + lerpFloat((mini.height - miniArtSide) / 2f, 0f, a)
     val height = minOf(lerpFloat(miniArtSide, boxHeight, a), cardBottom - top)
@@ -370,18 +381,22 @@ fun PlayerSheetOverlay(
         BackHandler(enabled = isExpanded) { collapse() }
     }
 
-    // Pulled up out of the mini player: it follows the finger, then settles from that speed.
+    // Pulled up out of the mini player: it doesn't follow the finger. Once the finger has gone a
+    // little way up (or flicks up), it opens on its own, the same as a tap. Following the finger
+    // left the growing card half-way, showing a dark strip above the mini player.
+    val swipeUpOpen = with(LocalDensity.current) { 24.dp.toPx() }
+    // Upward travel so far in this drag, and whether it has opened the player.
+    val swipeUp = remember { floatArrayOf(0f, 0f) }
     SideEffect {
         transition.dragBy = { dy ->
-            coroutineScope.launch {
-                expansionFraction.snapTo((expansionFraction.value - dy / parentHeightPx).coerceIn(0f, 1f))
+            if (swipeUp[1] == 0f) {
+                swipeUp[0] -= dy
+                if (swipeUp[0] >= swipeUpOpen) { swipeUp[1] = 1f; expand() }
             }
         }
         transition.dragEnd = { velocityPx ->
-            val velocity = -velocityPx / parentHeightPx
-            // A short upward flick is enough; a slow pull opens once it is a little way up.
-            val open = velocity > 0.25f || (velocity > -0.25f && expansionFraction.value > 0.12f)
-            if (open) expand(velocity) else collapse(velocity)
+            if (swipeUp[1] == 0f && velocityPx < -800f) expand()
+            swipeUp[0] = 0f; swipeUp[1] = 0f
         }
     }
 
@@ -399,11 +414,9 @@ fun PlayerSheetOverlay(
     // there; otherwise the player's own cover (or Lyrics / Queue) simply grows inside the card.
     var onCoverPage by remember { mutableStateOf(true) }
     var flyingReady by remember { mutableStateOf(false) }
-    // Nothing flies between the two players: the player grows out of the mini player as one card
-    // and the two crossfade (the mini player under the card as it fades in at the mini player's
-    // size, the player's content once the card is big enough to hold it). Copies flying between
-    // them never quite met their marks.
-    val coverFlying = { false }
+    // Only the cover travels: it grows out of the mini player's thumbnail into the open player's
+    // cover as the card grows. The title, artist and buttons just crossfade with the card.
+    val coverFlying = { growing() && onCoverPage && flyingReady }
     val textFlying = { false }
     val miniBusy = stableState.isBuffering || stableState.loadingSongId == stableState.song?.telegramMessageId
     val latestBusy by rememberUpdatedState(miniBusy)
@@ -462,7 +475,7 @@ fun PlayerSheetOverlay(
                     // Blends with the mini player's glass at the very start and end, instead of
                     // swapping with it (a dark card on light glass popped in light mode).
                     // Gone as it reaches the mini player's size, under the mini player fading in over it.
-                    alpha = ((e - CARD_BLEND) / 0.04f).coerceIn(0f, 1f)
+                    alpha = ((e - CARD_BLEND) / CARD_FADE).coerceIn(0f, 1f)
                     val g = cardGrowth(e)
                     val top = lerpFloat(mini.top, 0f, cardTopProgress(g))
                     // Not shifted at rest: a pixel or two left at the very end showed a line.
@@ -520,7 +533,7 @@ fun PlayerSheetOverlay(
                     val cardRound = cardCornerAt(g, mini.height / 2f, cardCorner)
                     // The cover fills the card's width early (by half way), so the card is never
                     // a bare block with a small picture in its corner; it stays inside the card.
-                    val a = 1f - (1f - (g / COVER_FILL_AT).coerceIn(0f, 1f)).let { it * it }
+                    val a = coverGrowth(g)
                     val width = lerpFloat(miniArtSide, cardWidth, a)
                     val top = cardTop + lerpFloat((mini.height - miniArtSide) / 2f, 0f, a)
                     val height = minOf(lerpFloat(miniArtSide, size.height, a), cardBottom - top)
@@ -539,7 +552,7 @@ fun PlayerSheetOverlay(
                 .drawWithContent {
                     drawContent()
                     // The cover's fade, grown in with the cover: none on the thumbnail.
-                    val e = 1f - (1f - (cardGrowth(expansionFraction.value) / COVER_FILL_AT).coerceIn(0f, 1f)).let { it * it }
+                    val e = coverGrowth(cardGrowth(expansionFraction.value))
                     drawRect(
                         Brush.verticalGradient(
                             colorStops = Array(CoverFadeCurve.size) { i ->
@@ -584,7 +597,7 @@ fun PlayerSheetOverlay(
                     .fillMaxWidth()
                     .height(shadeHeight)
                     .graphicsLayer {
-                        alpha = 1f - (1f - (cardGrowth(expansionFraction.value) / COVER_FILL_AT).coerceIn(0f, 1f)).let { it * it }
+                        alpha = coverGrowth(cardGrowth(expansionFraction.value))
                     }
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.32f), Color.Transparent)))
             )
