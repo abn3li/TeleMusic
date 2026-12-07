@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
+import com.abn3li.telemusic.ui.library.atLightness
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -299,7 +300,10 @@ internal fun ArtistHeroLayout(
     val fixedHeroPx = with(density) { heroHeight.toPx() }
     // A cover hero is as tall as what it holds: measured once it's laid out.
     var heroPx by remember(fixedHeroPx) { mutableFloatStateOf(fixedHeroPx) }
-    val coverSize = (LocalConfiguration.current.screenWidthDp.dp * 0.6f).coerceIn(200.dp, 280.dp)
+    val coverSize = (LocalConfiguration.current.screenWidthDp.dp * 0.75f).coerceIn(200.dp, 320.dp)
+    // A coloured playlist page fades from a lighter shade of its colour at the top to a deeper one below.
+    val fadeTop = remember(tint, coverHero, tinted) { if (coverHero && tinted) tint.atLightness { (it + 0.14f).coerceAtMost(0.44f) } else tint }
+    val fadeBottom = remember(tint, coverHero, tinted) { if (coverHero && tinted) tint.atLightness { it * 0.55f } else tint }
     val listState = rememberLazyListState()
     val collapse by remember(searching) {
         derivedStateOf {
@@ -339,7 +343,7 @@ internal fun ArtistHeroLayout(
                 )
                 layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
             }
-            .background(tint)
+            .then(if (coverHero && tinted) Modifier.background(Brush.verticalGradient(listOf(tint, fadeBottom))) else Modifier.background(tint))
     ) {
         val barsLayer = remember { PlayingBarsLayer() }
         CompositionLocalProvider(LocalPlayingBarsLayer provides barsLayer) {
@@ -358,7 +362,8 @@ internal fun ArtistHeroLayout(
                     if (coverHero) Box(
                         // A little light from above, as if the cover glowed onto the page.
                         Modifier.matchParentSize().background(
-                            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
+                            if (tinted) Brush.verticalGradient(0f to fadeTop, 1f to tint)
+                            else Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
                         )
                     ) else {
                     Box(

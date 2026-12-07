@@ -1170,7 +1170,11 @@ internal fun <T> DetailPageScaffold(
     // A cover hero is as tall as what it holds: measured once it's laid out.
     val fixedHeroPx = with(LocalDensity.current) { heroHeight.toPx() }
     var heroHeightPx by remember(fixedHeroPx) { androidx.compose.runtime.mutableFloatStateOf(fixedHeroPx) }
-    val coverSize = (configuration.screenWidthDp.dp * 0.6f).coerceIn(200.dp, 280.dp)
+    val coverSize = (configuration.screenWidthDp.dp * 0.75f).coerceIn(200.dp, 320.dp)
+    // A coloured playlist page fades from a lighter shade of its colour at the top to a deeper one below.
+    val pagePaper = paper
+    val fadeTop = remember(pagePaper, coverHero, tinted) { if (coverHero && tinted) pagePaper.atLightness { (it + 0.14f).coerceAtMost(0.44f) } else pagePaper }
+    val fadeBottom = remember(pagePaper, coverHero, tinted) { if (coverHero && tinted) pagePaper.atLightness { it * 0.55f } else pagePaper }
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     val editing = LocalLibraryEditing.current
@@ -1244,7 +1248,7 @@ internal fun <T> DetailPageScaffold(
                 )
                 layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
             }
-            .background(paper)
+            .then(if (coverHero && tinted) Modifier.background(Brush.verticalGradient(listOf(pagePaper, fadeBottom))) else Modifier.background(paper))
     ) {
         val barsLayer = remember { PlayingBarsLayer() }
         CompositionLocalProvider(LocalPlayingBarsLayer provides barsLayer) {
@@ -1274,7 +1278,8 @@ internal fun <T> DetailPageScaffold(
                         if (coverHero) Box(
                             // A little light from above, as if the cover glowed onto the page.
                             Modifier.matchParentSize().background(
-                                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
+                                if (tinted) Brush.verticalGradient(0f to fadeTop, 1f to pagePaper)
+                                else Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
                             )
                         ) else {
                         Box(

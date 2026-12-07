@@ -194,3 +194,12 @@ internal fun Modifier.slideUnderBar(barBottom: MutableFloatState): Modifier {
             alpha = if (size.height <= 0f) 1f else (1f - hidden / size.height).coerceIn(0f, 1f)
         }
 }
+
+/** This colour at another lightness, its hue and saturation kept: the lighter top and deeper
+ * bottom of a playlist page's fade. */
+internal fun Color.atLightness(lightness: (Float) -> Float): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt()), hsl)
+    hsl[2] = lightness(hsl[2]).coerceIn(0f, 1f)
+    return Color(ColorUtils.HSLToColor(hsl))
+}
