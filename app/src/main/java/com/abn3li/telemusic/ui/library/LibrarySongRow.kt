@@ -422,7 +422,8 @@ internal fun SongArtwork(song: SongEntity, size: Dp, corner: Dp, modifier: Modif
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(size * 0.45f))
-        if (!art.isNullOrEmpty()) {
+        val gate = com.abn3li.telemusic.ui.library.LocalArtworkGate.current
+        if (!art.isNullOrEmpty() && (gate == null || gate.open)) {
             AsyncImage(
                 model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 onError = { if (size >= LARGE_TILE && art != song.listArtwork) fullFailed = true }

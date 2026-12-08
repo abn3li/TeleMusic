@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
+import com.abn3li.telemusic.ui.library.drawBarDisc
 import androidx.compose.ui.graphics.Brush
 import com.abn3li.telemusic.ui.library.atLightness
 import androidx.compose.ui.graphics.Color
@@ -271,7 +272,17 @@ internal fun ArtistHeroLayout(
     // A playlist: the photo as a square cover in the middle of the coloured page, the title under it.
     coverHero: Boolean = false,
     body: LazyListScope.(searching: Boolean, query: String) -> Unit
-) = com.abn3li.telemusic.ui.library.ArtworkTintedPage(listOfNotNull(photoUrl), fallback = tintHint.orEmpty()) { tinted ->
+) {
+// Whether the tile's picture failed to load: then the page shows, and takes its colour from, its own.
+val tileFailedState = remember { mutableStateOf(false) }
+com.abn3li.telemusic.ui.library.ArtworkTintedPage(
+    // The page takes its colour from the picture it shows, not from one it doesn't. For the tile's
+    // picture, its colour comes from the tile's own small copy, already on the phone, so the page
+    // is coloured from its first frame instead of flashing dark while the big one downloads.
+    listOfNotNull(tilePicture(tintHint, coverHero || !(pillPlay || subtitle != null))?.takeIf { !tileFailedState.value }
+        ?.let { tintHint?.firstOrNull { url -> url.contains("googleusercontent.com") } } ?: photoUrl?.takeIf { it.isNotEmpty() }),
+    fallback = tintHint.orEmpty()
+) { tinted ->
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
@@ -372,10 +383,20 @@ internal fun ArtistHeroLayout(
                             translationY = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset * 0.45f else 0f
                         }
                     ) {
-                        if (photoUrl.isNullOrEmpty()) {
+                        // An artist: the profile photo of the tile it was opened from, asked for at full
+                        // size. It's square with the face in the middle, where the page's own photo is
+                        // a wide banner that the tall space cuts down to a blurry slice. Known before
+                        // the page loads, so it shows at once and never changes. Without one (opened
+                        // from a song's artist name), the page's own photo.
+                        val artistHero = !(pillPlay || subtitle != null)
+                        val profilePhoto = remember { tilePicture(tintHint, artistHero) }
+                        var profileFailed by tileFailedState
+                        val heroPhoto = profilePhoto?.takeIf { !profileFailed } ?: photoUrl?.takeIf { it.isNotEmpty() }
+                        if (heroPhoto == null) {
                             if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(140.dp).align(Alignment.Center))
                         } else {
-                            AsyncImage(model = photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            AsyncImage(model = heroPhoto, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                                onError = { if (heroPhoto == profilePhoto) profileFailed = true })
                         }
                     }
                     // Only where the fades show: a shade under the status bar and the fade into the
@@ -400,15 +421,20 @@ internal fun ArtistHeroLayout(
                         if (coverHero) {
                             Spacer(Modifier.height(statusBar + 58.dp))
                             Box(
-                                Modifier.size(coverSize).slideUnderBar(barBottom)
-                                    .shadow(18.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                                Modifier.size(coverSize).slideUnderBar(barBottom, 18.dp, RoundedCornerShape(12.dp))
                                     .background(com.abn3li.telemusic.ui.theme.LocalPalette.current.raised),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (photoUrl.isNullOrEmpty()) {
+                                // The tile it was opened from, asked for at full size: the cover starts loading
+                                // sharp at once, before the page, and stays (no small picture swapped for a big one).
+                                val firstCover = remember { tilePicture(tintHint, true) }
+                                var firstFailed by tileFailedState
+                                val coverUrl = firstCover?.takeIf { !firstFailed } ?: photoUrl?.takeIf { it.isNotEmpty() }
+                                if (coverUrl == null) {
                                     if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
                                 } else {
-                                    AsyncImage(model = photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    AsyncImage(model = coverUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                                        onError = { if (coverUrl == firstCover) firstFailed = true })
                                 }
                             }
                             Spacer(Modifier.height(16.dp))
@@ -583,6 +609,7 @@ internal fun ArtistHeroLayout(
         }
     }
 }
+}
 
 /** The newest of the artist's first album and first single, when YouTube gives their years. */
 private fun latestRelease(artist: ArtistPage): BrowseCollection? {
@@ -683,7 +710,7 @@ private fun BarButton(
         modifier
             .size(38.dp)
             .clip(CircleShape)
-            .drawBehind { drawRect(lerp(Color.Black.copy(alpha = 0.32f), barInk.copy(alpha = 0.08f), collapse())) }
+            .drawBehind { drawBarDisc(collapse(), barInk) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -705,3 +732,10 @@ internal fun NoResults() {
     Text("No results", color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
 }
 
+
+/** The picture of the tile a page was opened from, asked for at full size, when the page shows it
+ * ([uses]: a cover page, or an artist's photo) - the one its picture and its colour both come from. */
+private fun tilePicture(tintHint: List<String>?, uses: Boolean): String? =
+    if (!uses) null
+    else tintHint?.firstOrNull { it.contains("googleusercontent.com") }
+        ?.let { com.abn3li.telemusic.data.browse.googleArtworkAtSize(it, com.abn3li.telemusic.data.browse.FULL_ARTWORK_SIZE) }

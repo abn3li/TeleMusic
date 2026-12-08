@@ -315,7 +315,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     // The pages and the tab bar stay clear of the system bars; only the player (below) draws
     // behind them.
     com.abn3li.telemusic.ui.download.YouTubeContextProvider(
-        onOpen = { c -> navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+        onOpen = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
         onPlay = playStreams, onPlayNext = { ids -> playerViewModel.playNext(ids) }
     ) {
     // Behind the page while it steps back under the opening player: its own colour (dimmed with
@@ -396,13 +396,13 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         viewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                        onOpenCollection = { c -> navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
                         onPlayTracks = { tracks, index -> playStreams(tracks, index, false) }
                     )
                 }
                 composable(Routes.DISCOVER) {
                     DiscoverScreen(
-                        onOpenCollection = { c -> navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                     )
                 }
@@ -411,7 +411,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         libraryViewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
                         onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
-                        onOpenCollection = { c -> navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
                         onPlayTracks = playStreams,
                         focusRequest = searchFocusRequest.intValue
                     )
@@ -447,7 +447,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         libraryViewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
                         onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
-                        onOpenCollection = { c -> navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
                         onPlayTracks = playStreams,
                         startInLibrary = true
                     )
@@ -487,7 +487,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         browseId = browseId,
                         params = params,
                         onBack = { navController.popBackStack() },
-                        onOpenCollection = { c -> navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
                         onPlayTracks = playStreams,
                         onPlayNext = { track ->
                             playerViewModel.playNext(app.musicRepository.queueIdsForStreams(listOf(track)).first())

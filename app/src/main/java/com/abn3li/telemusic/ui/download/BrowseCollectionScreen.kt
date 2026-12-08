@@ -127,7 +127,8 @@ fun BrowseCollectionScreen(
     // Once the page's own picture is known, the next visit starts on its colour.
     val heroPhoto = state.artist?.thumbnailUrl ?: state.header?.thumbnailUrl
     androidx.compose.runtime.LaunchedEffect(heroPhoto) {
-        if (tintHint != null && heroPhoto != null) com.abn3li.telemusic.ui.library.ArtworkTints.settle(artistPage, title, heroPhoto)
+        // Not for an artist: its page shows the tile's profile photo, which the wide banner would replace.
+        if (!artistPage && tintHint != null && heroPhoto != null) com.abn3li.telemusic.ui.library.ArtworkTints.settle(artistPage, title, heroPhoto)
     }
     val onDownload: (BrowseTrack) -> Unit = { track -> app.downloadGate.run { viewModel.onDownloadClick(track) } }
     state.downloadConflict?.let { conflict -> DownloadAnywayPrompt(conflict, viewModel::dismissDownloadConflict) }
@@ -135,6 +136,13 @@ fun BrowseCollectionScreen(
     state.artist?.let { artist ->
         ArtistHeroPage(artist, browseId, state, onBack, onOpenCollection, onPlayTracks, onPlayNext, onDownload, libraryViewModel, libraryCallbacks,
             onKept = viewModel::markTelegramCopies, tintHint = tintHint)
+        return
+    }
+    // A category still loading: its own page - the title and shelves - not the album one.
+    if (state.isLoading && browseId.startsWith(com.abn3li.telemusic.data.browse.InnertubeBrowseClient.GENRES_BROWSE_ID)) {
+        LargeTitleList(title = title, onBack = onBack) {
+            item("loading") { Column { com.abn3li.telemusic.ui.library.SkeletonShelf(tile = 142.dp); com.abn3li.telemusic.ui.library.SkeletonShelf(tile = 142.dp) } }
+        }
         return
     }
     // An artist (a channel id) still loading: the artist page's own frame, not the album one.
@@ -220,6 +228,8 @@ fun BrowseCollectionScreen(
     val own = account?.own == true && !builtIn
     val savable = account != null && !own && !builtIn && account.saved != null
     val playlistPage = browseId.startsWith("VL")
+    // An album is known by its id before it loads: the page keeps the album's shape from the start.
+    val albumPage = isAlbum || browseId.startsWith("MPREb")
     var renaming by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -232,9 +242,10 @@ fun BrowseCollectionScreen(
         photoUrl = cover,
         tintHint = tintHint,
         loaded = !state.isLoading,
-        coverHero = playlistPage,
+        coverHero = playlistPage || albumPage,
         placeholder = if (isAlbum) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic,
-        subtitle = artistName,
+        // An album's artist line keeps its place while it loads, so the title doesn't move.
+        subtitle = artistName ?: if (albumPage && state.isLoading) "" else null,
         onSubtitleClick = if (artistName != null && artistId != null) {
             { onOpenCollection(BrowseCollection(artistId, null, artistName, null, null, BrowseKind.ARTIST)) }
         } else null,
@@ -263,11 +274,11 @@ fun BrowseCollectionScreen(
         // Import is in the menu there.
         // Search beside Play on albums too: an album is added to the Library from its ••• menu,
         // so the old Import button there is gone.
-        searchBesidePlay = playlistPage || isAlbum,
+        searchBesidePlay = playlistPage || albumPage,
         menu = if (!playlistPage) {
-            if (!isAlbum) null else { close ->
+            if (!albumPage) null else { close ->
                 LibraryMenuItem(if (albumSaved) "Remove from Library" else "Add to Library",
-                    if (albumSaved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) {
+                    if (albumSaved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd, enabled = !state.isLoading) {
                     com.abn3li.telemusic.ui.library.LibraryFollows.setSaved(app, pageTitle, !albumSaved,
                         artist = artistName, youtubeId = browseId, coverUrl = cover)
                     com.abn3li.telemusic.ui.library.AccountLibrary.sendAlbum(app, pageTitle, artistName, browseId, state.albumPlaylistId, !albumSaved)

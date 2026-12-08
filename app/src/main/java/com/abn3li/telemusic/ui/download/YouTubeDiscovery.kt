@@ -85,7 +85,8 @@ internal fun Thumbnail(url: String?, modifier: Modifier, corner: Int, requestPx:
     val context = LocalContext.current
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.fillMaxSize(0.4f))
-        if (url != null) {
+        val gate = com.abn3li.telemusic.ui.library.LocalArtworkGate.current
+        if (url != null && (gate == null || gate.open)) {
             val request = remember(url) { ImageRequest.Builder(context).data(url).size(requestPx, requestPx).build() }
             AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
@@ -142,9 +143,8 @@ internal fun TrackResultRow(
 
 @Composable
 internal fun CenteredSpinner() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-        CalmSpinner(color = AppAccent)
-    }
+    // The rows that are on their way, as shimmering placeholders.
+    com.abn3li.telemusic.ui.library.SkeletonSongRows()
 }
 
 @Composable

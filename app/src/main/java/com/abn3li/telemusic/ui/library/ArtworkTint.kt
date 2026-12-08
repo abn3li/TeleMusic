@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.MutableFloatState
@@ -48,11 +49,13 @@ internal object ArtworkTints {
 
     private fun hintKey(artist: Boolean, title: String) = (if (artist) "artist:" else "page:") + title.lowercase()
 
-    /** The tile's artwork, unless the page already gave its own ([settle]). */
+    /** The artwork of the tile just tapped: always the latest, so another page with the same title
+     * (two playlists called "Chill", two artists of one name) never opens with this one's picture.
+     * No artwork on the tile: what was kept for that title goes too. */
     fun hint(artist: Boolean, title: String, urls: List<String>) {
         val shown = urls.filter { it.isNotEmpty() }
         val key = hintKey(artist, title)
-        if (shown.isNotEmpty() && hints.get(key) == null) hints.put(key, shown)
+        if (shown.isNotEmpty()) hints.put(key, shown) else hints.remove(key)
     }
 
     /** The page's own artwork, once loaded: the next visit starts on the colour it ended on. */
@@ -156,12 +159,32 @@ internal fun ArtworkTintedPage(urls: List<String>, fallback: List<String> = empt
         if (key.isNotEmpty()) runCatching { ArtworkTints.of(context, key) }.getOrNull()?.let { value = it }
     }
     val base = LocalPalette.current
-    // Fades in from the theme's page the first time; a remembered colour shows at once.
-    val shown by animateColorAsState(found ?: base.background, tween(320), label = "page tint")
+    // A remembered colour shows at once. One worked out as the page opens (its artwork already on
+    // the phone) is put straight on, under the page's own opening, instead of fading up from dark -
+    // that fade read as a flash. Later changes fade.
+    val opened = remember { android.os.SystemClock.uptimeMillis() }
+    val tint = remember { androidx.compose.animation.Animatable(known ?: base.background) }
+    val target = found ?: base.background
+    androidx.compose.runtime.LaunchedEffect(target) {
+        if (android.os.SystemClock.uptimeMillis() - opened < 300) tint.snapTo(target)
+        else tint.animateTo(target, tween(320))
+    }
+    val shown = tint.value
     val tinted = found != null
     // One call site either way, so the page keeps its state (scroll, search) when the colour arrives.
     val palette = remember(shown, tinted, base) { if (tinted) tintedPalette(shown) else base }
-    CompositionLocalProvider(LocalPalette provides palette) { content(tinted) }
+    // The page's big artwork first: song thumbnails wait until it's in, or a moment at most.
+    val gate = remember { ArtworkGate() }
+    androidx.compose.runtime.LaunchedEffect(key) {
+        if (gate.open) return@LaunchedEffect
+        // No big artwork (yet): nothing to wait for. A page whose picture comes with its data
+        // loads its rows with that data anyway.
+        if (key.isNotEmpty()) kotlinx.coroutines.withTimeoutOrNull(2000) {
+            context.imageLoader.execute(ImageRequest.Builder(context).data(key.first()).size(720).build())
+        }
+        gate.open = true
+    }
+    CompositionLocalProvider(LocalPalette provides palette, LocalArtworkGate provides gate) { content(tinted) }
 }
 
 /** Fades this out as it nears the top bar ([barBottom], on screen), so a page's big title and
@@ -186,13 +209,42 @@ internal fun Modifier.fadeBeforeBar(
  * of it under the bar is half as bright, gone when its bottom reaches the bar - so the bar is glass
  * over the cover from the start. Only drawing changes as the page scrolls. */
 @Composable
-internal fun Modifier.slideUnderBar(barBottom: MutableFloatState): Modifier {
+internal fun Modifier.slideUnderBar(
+    barBottom: MutableFloatState,
+    // The cover's shadow and rounded shape, drawn by the same layer that fades it: a separate
+    // shadow inside a fading layer gets cut to a square, a dark box at the rounded corners.
+    elevation: androidx.compose.ui.unit.Dp = 0.dp,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape
+): Modifier {
     val top = remember { mutableFloatStateOf(Float.MAX_VALUE) }
     return onGloballyPositioned { top.floatValue = it.positionInRoot().y }
         .graphicsLayer {
             val hidden = (barBottom.floatValue - top.floatValue).coerceAtLeast(0f)
             alpha = if (size.height <= 0f) 1f else (1f - hidden / size.height).coerceIn(0f, 1f)
+            shadowElevation = elevation.toPx()
+            this.shape = shape
+            clip = shape != androidx.compose.ui.graphics.RectangleShape
         }
+}
+
+/**
+ * Song artwork on a page waits for the page's own big artwork: that loads first, the rows'
+ * thumbnails after it. Null outside such a page: artwork loads at once.
+ */
+internal class ArtworkGate { var open by androidx.compose.runtime.mutableStateOf(false) }
+
+internal val LocalArtworkGate = androidx.compose.runtime.staticCompositionLocalOf<ArtworkGate?> { null }
+
+/** Behind a top-bar button over a photo: a dark wash under a light one, so the disc shows on a
+ * black photo (lighter than it) and on a white one (darker than it) alike. [collapse] 1 is the
+ * filled-in bar, where the disc is the theme's [ink] at 8%. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBarDisc(collapse: Float, ink: Color) {
+    val over = 1f - collapse.coerceIn(0f, 1f)
+    if (over > 0f) {
+        drawRect(Color.Black.copy(alpha = 0.24f * over))
+        drawRect(Color.White.copy(alpha = 0.14f * over))
+    }
+    if (over < 1f) drawRect(ink.copy(alpha = 0.08f * (1f - over)))
 }
 
 /** This colour at another lightness, its hue and saturation kept: the lighter top and deeper

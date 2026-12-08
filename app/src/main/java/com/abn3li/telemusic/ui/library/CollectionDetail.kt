@@ -130,6 +130,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -215,6 +216,7 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
         onSubtitleClick = albumArtist?.let { artist -> { callbacks.onOpenArtist(artist) } },
         detailLine = songCountLine(list),
         hero = { HeroImage(list.firstNotNullOfOrNull { it.displayArtwork }, Icons.Rounded.Album) },
+        coverHero = true,
         tintUrls = listOfNotNull(list.firstNotNullOfOrNull { it.displayArtwork }),
         songs = list,
         loaded = songs != null,
@@ -1310,8 +1312,7 @@ internal fun <T> DetailPageScaffold(
                             if (coverHero) {
                                 Spacer(Modifier.height(statusBar + 58.dp))
                                 Box(
-                                    Modifier.size(coverSize).slideUnderBar(barBottom)
-                                        .shadow(18.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                                    Modifier.size(coverSize).slideUnderBar(barBottom, 18.dp, RoundedCornerShape(12.dp))
                                 ) { hero() }
                                 Spacer(Modifier.height(16.dp))
                                 Text(
@@ -1526,7 +1527,7 @@ private fun DetailTopBar(
     val progress = collapse()
     // Over the cover the buttons are white on a dark disc; once the bar has filled in with the
     // page colour they take the theme's own ink.
-    val surface = lerp(Color.Black.copy(alpha = 0.34f), ink.copy(alpha = 0.08f), progress)
+    val inkNow = ink
     val barInk = lerp(Color.White, ink, progress)
     var menuOpen by remember { mutableStateOf(false) }
     val editing = LocalLibraryEditing.current
@@ -1558,7 +1559,7 @@ private fun DetailTopBar(
                     Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(surface)
+                        .drawBehind { drawBarDisc(progress, inkNow) }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1566,7 +1567,7 @@ private fun DetailTopBar(
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
-                    Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(surface).padding(horizontal = 4.dp),
+                    Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).drawBehind { drawBarDisc(progress, inkNow) }.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (favorite != null) {
