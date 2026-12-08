@@ -55,13 +55,13 @@ private fun Step.color() = when (this) { Step.OK -> Ok; Step.WARN -> Warn; Step.
 @Composable
 internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
             Icon(Icons.Rounded.Close, "Close", tint = Color.White, modifier = Modifier.size(24.dp).clip(CircleShape).clickable(onClick = onClose))
-            Spacer(Modifier.width(14.dp))
-            Text("Signal Path", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.width(16.dp))
+            Text("Signal Path", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         }
         if (path == null) {
-            Text("Play a song to see its path.", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp, modifier = Modifier.padding(vertical = 24.dp))
+            Text("Play a song to see its path.", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp, modifier = Modifier.padding(vertical = 24.dp))
             return
         }
         val bitPerfectRoute = path.route != SignalPath.Route.MIXER
@@ -77,12 +77,12 @@ internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Text(
             badge, color = badgeStep.color().takeIf { badgeStep != Step.NEUTRAL } ?: Color.White.copy(alpha = 0.75f),
-            fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+            fontSize = 13.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(RoundedCornerShape(14.dp))
                 .background((if (badgeStep == Step.NEUTRAL) Color.White else badgeStep.color()).copy(alpha = 0.13f))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
 
         val routeStep = when {
             path.exact == false -> Step.WARN
@@ -128,13 +128,13 @@ private fun PathNode(
             }
             if (!last) Box(Modifier.width(2.dp).weight(1f).background(step.color().copy(alpha = if (step == Step.NEUTRAL) 0.5f else 0.8f)))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = Color.White.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            if (!detail.isNullOrBlank()) Text(detail, color = Color.White.copy(alpha = 0.7f), fontSize = 13.5.sp)
+            Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            if (!detail.isNullOrBlank()) Text(detail, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
             if (note != null) Text(note, color = if (step == Step.NEUTRAL) Color.White.copy(alpha = 0.6f) else step.color(),
-                fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp))
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

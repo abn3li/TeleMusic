@@ -53,18 +53,18 @@ internal fun SleepTimerOptions(onPicked: () -> Unit, onBack: () -> Unit) {
                 Icons.AutoMirrored.Rounded.ArrowBackIos, contentDescription = "Back", tint = Color.White,
                 modifier = Modifier.size(36.dp).clip(CircleShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack)
-                    .padding(start = 6.dp, top = 8.dp, bottom = 8.dp, end = 10.dp)
+                    .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 12.dp)
             )
             Spacer(Modifier.width(4.dp))
             Column {
-                Text("Sleep Timer", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Sleep Timer", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when (state) {
                         is SleepTimer.State.At -> "Stops in ${timer.minutesLeft()} min."
                         SleepTimer.State.EndOfSong -> "Stops when this song ends."
                         SleepTimer.State.Off -> "The music fades out and stops."
                     },
-                    fontSize = 13.5.sp, color = Color.White.copy(alpha = 0.6f)
+                    fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)
                 )
             }
         }
@@ -83,7 +83,7 @@ internal fun SleepTimerOptions(onPicked: () -> Unit, onBack: () -> Unit) {
             Spacer(Modifier.size(12.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f))) {
                 Row(Modifier.fillMaxWidth().clickable { pick({ timer.cancel() }, "Sleep timer off") }.padding(16.dp)) {
-                    Text("Turn Off Timer", fontSize = 16.sp, color = Color(0xFFFF453A))
+                    Text("Turn Off Timer", fontSize = 17.sp, color = Color(0xFFFF453A))
                 }
             }
         }
@@ -93,10 +93,10 @@ internal fun SleepTimerOptions(onPicked: () -> Unit, onBack: () -> Unit) {
 @Composable
 private fun TimerChoice(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 15.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(label, fontSize = 17.sp, modifier = Modifier.weight(1f))
         if (selected) Icon(Icons.Rounded.Check, contentDescription = "On", tint = AppAccent, modifier = Modifier.size(20.dp))
     }
 }

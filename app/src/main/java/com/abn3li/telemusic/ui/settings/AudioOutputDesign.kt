@@ -53,7 +53,7 @@ internal fun NowPlayingOutput() {
     var showPath by remember { mutableStateOf(false) }
     val muted = ink.copy(alpha = 0.5f)
 
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp)) {
         Text("NOW PLAYING", color = GroupLabelColor, fontSize = 13.sp, letterSpacing = 0.4.sp)
         if (path == null) {
             Text("Play a song to see how it sounds here.", color = muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
@@ -75,27 +75,27 @@ internal fun NowPlayingOutput() {
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(tone ?: muted))
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(8.dp))
             Text(state, color = tone ?: ink.copy(alpha = 0.8f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(" · ${path.output}", color = muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(
             Modifier
-                .padding(top = 14.dp)
+                .padding(top = 16.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(GroupCardColor)
                 .clickable { showPath = true }
-                .padding(horizontal = 15.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Signal Path", color = ink, fontSize = 16.5.sp, modifier = Modifier.weight(1f))
+            Text("Signal Path", color = ink, fontSize = 17.sp, modifier = Modifier.weight(1f))
             val dots = tone ?: muted
             repeat(3) { i ->
                 if (i > 0) Box(Modifier.width(11.dp).height(1.5.dp).background(dots.copy(alpha = 0.6f)))
                 Box(Modifier.size(6.dp).clip(CircleShape).background(dots))
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             ChevronIcon()
         }
     }
@@ -108,7 +108,7 @@ internal fun NowPlayingOutput() {
             contentColor = Color.White,
             dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) }
         ) {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 22.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                 SignalPathView(path, onClose = { showPath = false })
             }
         }
@@ -125,7 +125,7 @@ private fun BigNumber(text: String) {
 
 @Composable
 private fun UnitLabel(text: String) {
-    Text(text, color = ink.copy(alpha = 0.5f), fontSize = 14.sp, modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
+    Text(text, color = ink.copy(alpha = 0.5f), fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
 }
 
 private class ModeLook(val icon: ImageVector, val tile: Color, val title: String, val detail: String, val needs: String?)
@@ -165,18 +165,18 @@ internal fun BitPerfectModes() {
                             app.audioOutput.onModeChanged()
                         }
                     }
-                    .padding(horizontal = 15.dp, vertical = 11.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 GroupIcon(look.icon, look.tile)
-                Spacer(Modifier.width(13.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(look.title, color = ink, fontSize = 16.5.sp, lineHeight = 20.5.sp)
-                    Text(look.detail, color = ink.copy(alpha = 0.5f), fontSize = 13.2.sp, lineHeight = 16.2.sp)
-                    look.needs?.let { Text(it, color = ink.copy(alpha = 0.32f), fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 1.dp)) }
+                    Text(look.title, color = ink, fontSize = 17.sp, lineHeight = 20.5.sp)
+                    Text(look.detail, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 16.2.sp)
+                    look.needs?.let { Text(it, color = ink.copy(alpha = 0.32f), fontSize = 13.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 1.dp)) }
                 }
                 if (mode == output.bitPerfect) {
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp))
                 }
             }

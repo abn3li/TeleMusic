@@ -66,7 +66,7 @@ internal fun QualityUpgradeButton(song: SongEntity, active: Boolean, onClick: ()
         .semantics(mergeDescendants = true) {
             contentDescription = if (tappable) "$label. Open quality upgrade status" else label
         }
-        .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.GraphicEq, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(14.dp))
         Text(label, color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
@@ -113,12 +113,12 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         containerColor = Color(0xFF1C1C1E), contentColor = Color.White,
         contentWindowInsets = { WindowInsets(0) }, dragHandle = null) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 22.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(32.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f)))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Quality upgrade", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("Quality upgrade", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onDismiss) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
                         contentAlignment = Alignment.Center) {
@@ -126,7 +126,7 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Row(Modifier.padding(top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 12.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(QualityGreen.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.GraphicEq, null, tint = QualityGreen, modifier = Modifier.size(21.dp))
@@ -134,7 +134,7 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(subtitleLine,
-                        fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
                 }
             }
             if (transfer != null) key(transfer.progress) { QualityTransferProgress(transfer) }
@@ -148,8 +148,8 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
             QualityDetailRow(if (upgraded) "Quality" else "Upgrade", format)
             if (transfer != null) key(transfer.progress) { QualityTransferSpeed(transfer) }
             // Not when it only repeats the line under the title ("Quality upgraded successfully.").
-            if (status.detail != subtitleLine) Text(status.detail, fontSize = 12.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.6f),
-                maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
+            if (status.detail != subtitleLine) Text(status.detail, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.6f),
+                maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
         }
     }
 }
@@ -160,10 +160,10 @@ private fun QualityTransferProgress(transfer: FlacTransferInfo) {
     val fraction = (progress.downloadedBytes.toFloat() / transfer.sizeBytes.coerceAtLeast(1)).coerceIn(0f, 1f)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(if (progress.downloadedBytes >= transfer.sizeBytes) "Buffered" else "Downloaded",
-            fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
-        Text("${qualitySize(progress.downloadedBytes)} / ${qualitySize(transfer.sizeBytes)} MiB", fontSize = 12.sp)
+            fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+        Text("${qualitySize(progress.downloadedBytes)} / ${qualitySize(transfer.sizeBytes)} MiB", fontSize = 13.sp)
     }
-    Box(Modifier.padding(top = 9.dp, bottom = 18.dp).fillMaxWidth().height(4.dp)
+    Box(Modifier.padding(top = 8.dp, bottom = 16.dp).fillMaxWidth().height(4.dp)
         .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))
         .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(QualityGreen))
@@ -181,7 +181,7 @@ private fun QualityTransferSpeed(transfer: FlacTransferInfo) {
 @Composable
 private fun QualityDetailRow(label: String, value: String) {
     HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
         Text(value, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))

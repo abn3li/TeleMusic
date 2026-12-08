@@ -118,8 +118,8 @@ internal fun NowPlayingOverflowSheet(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 18.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
         ) {
             AnimatedContent(
                 targetState = timerPage,
@@ -151,23 +151,23 @@ internal fun NowPlayingOverflowSheet(
                         )
                     }
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         song.title,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         song.artist,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .padding(top = 3.dp)
+                            .padding(top = 4.dp)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 closeThen { onOpenArtist(song.artist) }
                             }
@@ -176,7 +176,7 @@ internal fun NowPlayingOverflowSheet(
                     if (album != null) {
                         Text(
                             album,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.5f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -190,7 +190,7 @@ internal fun NowPlayingOverflowSheet(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             Column(
                 Modifier
@@ -276,7 +276,7 @@ private fun SheetAction(
         Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
             .alpha(if (enabled || busy) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -287,8 +287,8 @@ private fun SheetAction(
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
         }
-        Spacer(Modifier.width(14.dp))
-        Text(label, fontSize = 16.sp, color = Color.White, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(16.dp))
+        Text(label, fontSize = 17.sp, color = Color.White, modifier = Modifier.weight(1f))
         trailing?.let { Text(it, fontSize = 15.sp, color = Color.White.copy(alpha = 0.55f)) }
     }
 }

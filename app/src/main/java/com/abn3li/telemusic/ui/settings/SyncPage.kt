@@ -80,11 +80,11 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
                 Modifier.fillMaxWidth().padding(horizontal = 16.5.dp).padding(top = 8.dp)
                     .clip(RoundedCornerShape(22.dp)).background(GroupCardColor)
                     .then(if (account.signedIn) Modifier else Modifier.clickable(onClick = onSignIn))
-                    .padding(horizontal = 17.dp, vertical = 15.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AccountBadge(account, null, 46.dp)
-                Spacer(Modifier.width(13.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (account.signedIn) account.name ?: "YouTube Music" else "Sign In to YouTube", color = ink, fontSize = 17.sp,
                         fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -97,7 +97,7 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
                             sync.likes -> "Likes are up to date"
                             else -> "Connected to YouTube"
                         },
-                        color = ink.copy(alpha = 0.5f), fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp)
+                        color = ink.copy(alpha = 0.5f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -164,7 +164,7 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
                     scope.launch { oldLikes = withContext(Dispatchers.IO) { app.musicRepository.likedYouTubeIds() } }
                 },
                 contentAlignment = Alignment.CenterStart
-            ) { Text("Like My Old Songs on YouTube…", color = AppAccent, fontSize = 16.5.sp) }
+            ) { Text("Like My Old Songs on YouTube…", color = AppAccent, fontSize = 17.sp) }
         }
         item("end") { Spacer(Modifier.height(12.dp)) }
     }
@@ -194,18 +194,18 @@ internal fun SyncPage(app: TgMusicApp, onBack: () -> Unit, onSignIn: () -> Unit)
 private fun LazyListScope.syncCard(key: String, icon: ImageVector, tile: Color, title: String, notes: List<String>, content: @Composable ColumnScope.() -> Unit) {
     item(key) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.5.dp).padding(top = 14.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 16.5.dp).padding(top = 16.dp)
                 .clip(RoundedCornerShape(22.dp)).background(GroupCardColor)
-                .padding(start = 17.dp, end = 17.dp, top = 17.dp, bottom = 9.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(tile), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
                 }
-                Text(title, color = ink, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+                Text(title, color = ink, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
             }
-            Column(Modifier.padding(top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                notes.forEach { Text(it, color = GroupLabelColor, fontSize = 13.5.sp, lineHeight = 18.sp) }
+            Column(Modifier.padding(top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                notes.forEach { Text(it, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 18.sp) }
             }
             content()
         }
@@ -223,7 +223,7 @@ private fun SyncSwitch(label: String, checked: Boolean, onChange: (Boolean) -> U
             Modifier.fillMaxWidth().heightIn(min = 54.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = ink, fontSize = 16.5.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
+            Text(label, color = ink, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
             GroupSwitch(checked, onChange)
         }
     }
@@ -233,7 +233,7 @@ private fun SyncSwitch(label: String, checked: Boolean, onChange: (Boolean) -> U
 private fun <T> SyncChoice(label: String, options: List<Pair<T, String>>, selected: T, onChange: (T) -> Unit) {
     Column {
         SyncDivider()
-        Text(label, color = ink.copy(alpha = 0.85f), fontSize = 14.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 9.dp))
-        SegmentedChoice(options, selected, onChange, Modifier.padding(bottom = 10.dp))
+        Text(label, color = ink.copy(alpha = 0.85f), fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+        SegmentedChoice(options, selected, onChange, Modifier.padding(bottom = 12.dp))
     }
 }

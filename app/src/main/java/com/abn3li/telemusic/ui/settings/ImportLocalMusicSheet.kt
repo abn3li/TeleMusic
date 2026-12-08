@@ -72,19 +72,19 @@ fun ImportLocalMusicSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 20.dp)
+                .padding(bottom = 24.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Import from Folder", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Import from Folder", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 if (selectableCount > 0) {
                     Text(
                         if (allSelected) "Deselect All" else "Select All",
                         color = AppAccent,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         modifier = Modifier
                             .clickable {
                                 files.forEach { file ->
@@ -110,7 +110,7 @@ fun ImportLocalMusicSheet(
                     text = "No audio files found in that folder.",
                     color = GroupLabelColor,
                     fontSize = 15.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)
                 )
 
                 else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
@@ -124,18 +124,18 @@ fun ImportLocalMusicSheet(
                                 .clickable(enabled = !alreadyImported) {
                                     selectedIds[songId] = !(selectedIds[songId] ?: false)
                                 }
-                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .padding(horizontal = 24.dp, vertical = 12.dp)
                                 .alpha(if (alreadyImported) 0.5f else 1f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CheckCircle(checked)
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(file.title, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(file.title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     text = if (alreadyImported) "${file.artist} · Already imported" else file.artist,
                                     color = GroupLabelColor,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -146,12 +146,12 @@ fun ImportLocalMusicSheet(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 24.dp)
                     .height(50.dp)
                     .alpha(if (selectedCount > 0) 1f else 0.4f)
                     .clip(RoundedCornerShape(12.dp))

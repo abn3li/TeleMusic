@@ -160,7 +160,7 @@ internal fun AlphabetIndexBar(letters: List<String>, onLetter: (String) -> Unit,
                     .background(LocalPalette.current.raised.copy(alpha = 0.95f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(shownLetter, color = AppAccent, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(shownLetter, color = AppAccent, fontSize = 34.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -139,9 +139,9 @@ internal fun QrStep(link: String) {
     }
     GroupHeader("QR Code")
     GroupCard {
-        Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
             // Always dark on white: cameras need it in the dark theme too.
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).padding(18.dp)) {
+            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).padding(16.dp)) {
                 Canvas(Modifier.size(220.dp).semantics { contentDescription = "Telegram sign-in QR code" }) {
                     val modules = matrix ?: return@Canvas
                     val side = size.width / modules.width

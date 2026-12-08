@@ -120,7 +120,7 @@ internal fun AudioOutputSettingsGroup(onOpenBitPerfect: () -> Unit) {
 @Composable
 private fun QualityAccountField(value: String, onChange: (String) -> Unit, hint: String, secret: Boolean, enabled: Boolean) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(LocalPalette.current.field)
-        .padding(horizontal = 10.dp, vertical = 10.dp)) {
+        .padding(horizontal = 12.dp, vertical = 12.dp)) {
         if (value.isEmpty()) Text(hint, color = ink.copy(alpha = 0.35f), fontSize = 15.sp)
         BasicTextField(value, onChange, singleLine = true, enabled = enabled,
             textStyle = TextStyle(color = ink, fontSize = 15.sp, fontFamily = appFontFamily), cursorBrush = SolidColor(AppAccent),

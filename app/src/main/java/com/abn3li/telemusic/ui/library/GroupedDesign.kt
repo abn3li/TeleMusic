@@ -68,7 +68,7 @@ internal fun GroupHeader(text: String) {
         color = GroupLabelColor,
         fontSize = 13.sp,
         lineHeight = 15.sp,
-        modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 7.dp)
+        modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 8.dp)
     )
 }
 
@@ -80,7 +80,7 @@ internal fun GroupFooter(text: String, color: Color = GroupLabelColor) {
         color = color,
         fontSize = 13.sp,
         lineHeight = 16.sp,
-        modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 7.dp)
+        modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 8.dp)
     )
 }
 
@@ -138,22 +138,22 @@ internal fun GroupRow(
             .fillMaxWidth()
             .heightIn(min = 46.dp)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .padding(horizontal = 15.dp, vertical = 11.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .alpha(if (enabled) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             icon()
-            Spacer(Modifier.width(13.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleColor, fontSize = 16.5.sp, lineHeight = 20.5.sp)
+            Text(title, color = titleColor, fontSize = 17.sp, lineHeight = 20.5.sp)
             if (desc != null) {
-                Text(desc, color = ink.copy(alpha = 0.5f), fontSize = 13.2.sp, lineHeight = 16.2.sp)
+                Text(desc, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 16.2.sp)
             }
         }
         if (trailing != null) {
-            Spacer(Modifier.width(15.dp))
+            Spacer(Modifier.width(16.dp))
             trailing()
         }
     }
@@ -228,26 +228,26 @@ internal fun GroupTextField(
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 15.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (label != null) {
-            Text(label, color = ink, fontSize = 16.5.sp, modifier = Modifier.width(92.dp))
+            Text(label, color = ink, fontSize = 17.sp, modifier = Modifier.width(92.dp))
         }
         if (leading != null) {
             leading()
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) {
-                Text(placeholder, color = ink.copy(alpha = 0.3f), fontSize = 16.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(placeholder, color = ink.copy(alpha = 0.3f), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
                 enabled = enabled,
-                textStyle = TextStyle(color = ink, fontSize = 16.5.sp, fontFamily = appFontFamily),
+                textStyle = TextStyle(color = ink, fontSize = 17.sp, fontFamily = appFontFamily),
                 cursorBrush = SolidColor(AppAccent),
                 keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType),
                 visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -255,7 +255,7 @@ internal fun GroupTextField(
             )
         }
         if (trailing != null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             trailing()
         }
     }
@@ -275,11 +275,11 @@ internal fun GroupActionRow(
             .fillMaxWidth()
             .heightIn(min = 46.dp)
             .clickable(enabled = enabled && !loading, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 11.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .alpha(if (enabled) 1f else 0.4f),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = color, fontSize = 16.5.sp, modifier = Modifier.weight(1f))
+        Text(label, color = color, fontSize = 17.sp, modifier = Modifier.weight(1f))
         if (loading) CalmSpinner(color = color, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
     }
 }
@@ -319,15 +319,15 @@ internal fun GroupOption(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = startPadding.dp, end = 15.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = startPadding.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = ink, fontSize = 15.5.sp)
-            if (detail != null) Text(detail, color = ink.copy(alpha = 0.45f), fontSize = 12.5.sp)
+            Text(label, color = ink, fontSize = 15.sp)
+            if (detail != null) Text(detail, color = ink.copy(alpha = 0.45f), fontSize = 13.sp)
         }
         if (selected) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp))
         }
     }

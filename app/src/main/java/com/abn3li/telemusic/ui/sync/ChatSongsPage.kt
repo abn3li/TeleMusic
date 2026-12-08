@@ -90,7 +90,7 @@ internal fun ChatSongsPage(chat: TelegramChatInfo, title: String, onBack: () -> 
                 Text(
                     if (allPicked) "Deselect All" else "Select All", color = AppAccent, fontSize = 17.sp,
                     modifier = Modifier.clickable { selected = if (allPicked) selected - pickable.toSet() else selected + pickable }
-                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
                 )
             }
         },
@@ -109,19 +109,19 @@ internal fun ChatSongsPage(chat: TelegramChatInfo, title: String, onBack: () -> 
                             SyncService.startPicked(context, chat.id, picked)
                             onBack()
                         }
-                        .padding(vertical = 15.dp),
+                        .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(if (count == 1) "Sync 1 Song" else "Sync $count Songs", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(if (count == 1) "Sync 1 Song" else "Sync $count Songs", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
     ) {
         item("summary") {
             val have = songs.count { it.inLibrary }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val total = if (songs.size == 1) "1 song" else "${songs.size} songs"
-                Text(if (have > 0) "$total · $have in your library" else total, color = ink.copy(alpha = 0.5f), fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                Text(if (have > 0) "$total · $have in your library" else total, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, modifier = Modifier.weight(1f))
                 if (loading) CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
             }
         }
@@ -138,8 +138,8 @@ internal fun ChatSongsPage(chat: TelegramChatInfo, title: String, onBack: () -> 
         val byMonth = shown.groupBy { monthOf(it.message.dateSeconds) }
         for ((month, monthSongs) in byMonth) {
             if (month.isNotEmpty()) item("month_$month", contentType = "month") {
-                Text(month, color = ink.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 4.dp))
+                Text(month, color = ink.copy(alpha = 0.85f), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
             }
             items(monthSongs, key = { it.message.messageId }, contentType = { "song" }) { song ->
                 val id = song.message.messageId
@@ -171,7 +171,7 @@ private fun ChatSongRow(
     Row(
         Modifier.fillMaxWidth()
             .toggleable(checked || have, enabled = !have, role = Role.Checkbox) { onToggle() }
-            .padding(start = 4.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
+            .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -207,7 +207,7 @@ private fun ChatSongRow(
                 }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(msg.title, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(msg.title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val parts = buildList {
                         if (msg.performer.isNotBlank() && msg.performer != "Telegram Document") add(msg.performer)

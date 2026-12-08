@@ -105,12 +105,12 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
             Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
                 // Cancel - Edit Info - Save
                 Box(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp)) {
-                    Text("Cancel", color = AppAccent, fontSize = 16.sp,
+                    Text("Cancel", color = AppAccent, fontSize = 17.sp,
                         modifier = Modifier.align(Alignment.CenterStart).clickable(enabled = !saving, onClick = onDismiss))
                     Text("Edit Info", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.CenterEnd)) {
                         if (saving) CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        else Text("Save", color = AppAccent.copy(alpha = if (canSave) 1f else 0.4f), fontSize = 16.sp,
+                        else Text("Save", color = AppAccent.copy(alpha = if (canSave) 1f else 0.4f), fontSize = 17.sp,
                             fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = canSave) { save() })
                     }
                 }
@@ -121,7 +121,7 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                 ) {
                     // The cover, with a pencil: tap it to pick another.
                     Box(
-                        Modifier.padding(top = 18.dp).size(168.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.padding(top = 16.dp).size(168.dp).clip(RoundedCornerShape(12.dp))
                             .background(LocalPalette.current.field).clickable(enabled = !saving) { pickerOpen = true },
                         contentAlignment = Alignment.Center
                     ) {
@@ -134,7 +134,7 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                         ) { Icon(Icons.Rounded.Edit, "Change Artwork", tint = Color.White, modifier = Modifier.size(16.dp)) }
                     }
                     Text("Change Artwork", color = AppAccent, fontSize = 15.sp,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 22.dp).clickable(enabled = !saving) { pickerOpen = true })
+                        modifier = Modifier.padding(top = 12.dp, bottom = 24.dp).clickable(enabled = !saving) { pickerOpen = true })
 
                     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(LocalPalette.current.field)) {
@@ -146,11 +146,11 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                     }
 
                     if (failed) Text("Couldn't save. Check your connection and try again.", color = RestoreRed, fontSize = 13.sp,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth())
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth())
 
                     if (original != null || hasOriginalArt) {
                         Box(
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp).fillMaxWidth().height(46.dp)
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp).fillMaxWidth().height(46.dp)
                                 .clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.field)
                                 .clickable(enabled = !saving) {
                                     // Puts the original back in the page; Save keeps it.
@@ -158,7 +158,7 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                                     if (hasOriginalArt) pending = PickedArtwork.Original(false)
                                 },
                             contentAlignment = Alignment.Center
-                        ) { Text("Restore Original", color = RestoreRed, fontSize = 16.sp) }
+                        ) { Text("Restore Original", color = RestoreRed, fontSize = 17.sp) }
                     }
                 }
             }
@@ -176,17 +176,17 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
 
 @Composable
 private fun FieldDivider() {
-    Box(Modifier.padding(start = 14.dp).fillMaxWidth().height(0.5.dp).background(ink.copy(alpha = 0.12f)))
+    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(ink.copy(alpha = 0.12f)))
 }
 
 /** A labelled field on one line, inside the Title/Artist/Album group. */
 @Composable
 private fun InfoField(label: String, value: String, onChange: (String) -> Unit, ime: ImeAction, onDone: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ink.copy(alpha = 0.45f), fontSize = 14.sp, modifier = Modifier.width(64.dp))
+    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = ink.copy(alpha = 0.45f), fontSize = 15.sp, modifier = Modifier.width(64.dp))
         BasicTextField(
             value = value, onValueChange = onChange, singleLine = true,
-            textStyle = TextStyle(color = ink, fontSize = 16.sp),
+            textStyle = TextStyle(color = ink, fontSize = 17.sp),
             cursorBrush = SolidColor(AppAccent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ime),
             keyboardActions = KeyboardActions(onDone = { onDone() }),

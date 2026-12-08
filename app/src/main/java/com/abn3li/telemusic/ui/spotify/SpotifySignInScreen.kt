@@ -152,7 +152,7 @@ fun SpotifySignInScreen(onDone: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 CircularProgressIndicator(color = AppAccent, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
-                Text("Signing in…", color = ink.copy(alpha = 0.7f), fontSize = 15.sp, modifier = Modifier.padding(top = 14.dp))
+                Text("Signing in…", color = ink.copy(alpha = 0.7f), fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
             } else if (loading && failed == null) CircularProgressIndicator(
                 color = AppAccent, strokeWidth = 2.5.dp,
                 modifier = Modifier.align(Alignment.Center).size(28.dp)

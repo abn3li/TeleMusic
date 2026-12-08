@@ -160,8 +160,8 @@ fun BrowseCollectionScreen(
             items(state.collections, key = { it.browseId + ":" + it.params.orEmpty() }) { collection ->
                 Column(Modifier.fillMaxWidth().youtubeCollectionActions(collection) { onOpenCollection(collection) }) {
                     Thumbnail(collection.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 7, requestPx = 300)
-                    Spacer(Modifier.height(5.dp))
-                    Text(collection.title, color = ink.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(collection.title, color = ink.copy(alpha = 0.9f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     collection.subtitle?.let {
                         Text(it, color = ink.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -339,7 +339,7 @@ fun BrowseCollectionScreen(
                     state.errorMessage ?: "Nothing here",
                     color = ink.copy(alpha = 0.55f),
                     fontSize = 15.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                 )
             }
         }
@@ -348,7 +348,7 @@ fun BrowseCollectionScreen(
                 Text(
                     "Importing ${progress.first}/${progress.second}…",
                     color = ink.copy(alpha = 0.6f),
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 )
@@ -359,7 +359,7 @@ fun BrowseCollectionScreen(
             val keptIds = keptAlbum.map { it.telegramMessageId }
             item("library_header") {
                 Text("In Your Library", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 8.dp))
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
             }
             keptAlbum.forEachIndexed { index, song ->
                 item("library_${song.telegramMessageId}") {
@@ -380,7 +380,7 @@ fun BrowseCollectionScreen(
         if (isAlbum && keptAlbum.isNotEmpty() && keptActions != null && libraryCallbacks != null && tracks.isNotEmpty()) {
             item("all_songs_header") {
                 Text("All Songs", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 8.dp))
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp))
             }
         }
         trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload)
@@ -463,8 +463,8 @@ internal fun MixedBrowsePage(
                     item("collections_$kind") {
                         LazyRow(
                             Modifier.graphicsLayer(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) {
                             items(cards.take(BROWSE_PREVIEW_SIZE), key = { it.browseId + ":" + it.params.orEmpty() }) { card ->
                                 CollectionCard(card, artworkBorder = true) { onOpenCollection(card) }
@@ -480,8 +480,8 @@ internal fun MixedBrowsePage(
                     item("songs") {
                         LazyRow(
                             Modifier.graphicsLayer(),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) {
                             itemsIndexed(state.tracks.take(BROWSE_PREVIEW_SIZE), key = { _, track -> track.videoId }) { index, track ->
                                 BrowseSongCard(track, onDownload = { onDownload(track) }) {

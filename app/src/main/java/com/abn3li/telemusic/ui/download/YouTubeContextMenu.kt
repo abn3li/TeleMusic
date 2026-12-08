@@ -216,10 +216,10 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
             .background(LibraryCardColor)
             .border(0.5.dp, ink.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Thumbnail(artwork, Modifier.size(44.dp), 6, 150)
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(title, color = ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle ?: collection?.kind?.name?.lowercase()?.replaceFirstChar { it.uppercase() }.orEmpty(),
                         color = ink.copy(alpha = .55f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

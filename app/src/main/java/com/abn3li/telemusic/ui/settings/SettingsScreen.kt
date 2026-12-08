@@ -843,12 +843,12 @@ fun SettingsScreen(
 @Composable
 internal fun SettingsNote(text: String) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 7.dp),
+        Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Outlined.Info, contentDescription = null, tint = GroupLabelColor.copy(alpha = 0.8f), modifier = Modifier.size(13.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(text, color = GroupLabelColor, fontSize = 12.sp, lineHeight = 15.sp)
+        Spacer(Modifier.width(4.dp))
+        Text(text, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 15.sp)
     }
 }
 
@@ -887,7 +887,7 @@ private fun LinkRow(title: String, value: String, icon: androidx.compose.ui.grap
         onClick = onClick,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, color = ink.copy(alpha = 0.45f), fontSize = 15.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(value, color = ink.copy(alpha = 0.45f), fontSize = 15.sp, modifier = Modifier.padding(end = 8.dp))
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(15.dp))
             }
         }

@@ -38,8 +38,8 @@ internal fun LicensesSheet(onDismiss: () -> Unit) {
         contentColor = palette.ink
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text("Licenses", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text("Licenses", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Text("Done", Modifier.clickable(onClick = onDismiss).padding(start = 16.dp, bottom = 8.dp), color = AppAccent, fontWeight = FontWeight.SemiBold)
             }
             HorizontalDivider(color = palette.hairline)

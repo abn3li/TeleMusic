@@ -178,12 +178,12 @@ private fun WelcomeStep(onNext: () -> Unit) {
                     fontSize = 13.sp,
                     lineHeight = 17.sp,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
                 )
             }
         ) {
             AppIcon()
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             StepTitle("Welcome to TeleMusic", "Your music from Telegram, YouTube and Spotify, together in one player.")
             Spacer(Modifier.height(24.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GroupCardColor)) {
@@ -204,7 +204,7 @@ private fun FeaturesStep(onBack: () -> Unit, onNext: () -> Unit) {
     StepLayout(onBack = onBack, bottom = { PrimaryButton("Continue", onNext) }) {
         StepTitle("Everything in one player", "Made to feel good every time you press play.")
         Spacer(Modifier.height(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureRow(
                 Triple(Icons.Rounded.Lyrics, "Synced lyrics", "Sing along, line by line"),
                 Triple(Icons.Rounded.Download, "Play offline", "Download songs and whole playlists")
@@ -233,7 +233,7 @@ private fun NotificationsStep(onBack: () -> Unit, onNext: () -> Unit) {
         bottom = {
             if (allowed) {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -257,7 +257,7 @@ private fun NotificationsStep(onBack: () -> Unit, onNext: () -> Unit) {
                     .size(width = 320.dp, height = 220.dp)
                     .background(Brush.radialGradient(listOf(AppAccent.copy(alpha = 0.26f), Color.Transparent)))
             )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PlayerNotificationPreview()
                 DownloadNotificationPreview()
             }
@@ -328,8 +328,8 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
         }
     ) {
         StepTitle("Where should downloads go?", "Songs you download play without internet. You can change this later in Settings.")
-        Spacer(Modifier.height(26.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceCard(
                 icon = Icons.Rounded.Folder,
                 title = "A folder on your phone",
@@ -347,11 +347,11 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF2C2C2E))
                         .clickable { folderPicker.launch(null) }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Rounded.Folder, contentDescription = null, tint = GroupLabelColor, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         folder?.let { readableFolderName(Uri.parse(it)) } ?: "No folder chosen yet",
                         color = if (folder != null) Color.White else GroupLabelColor,
@@ -376,7 +376,7 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
             color = GroupLabelColor,
             fontSize = 13.sp,
             lineHeight = 17.sp,
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp)
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp)
         )
     }
 }
@@ -390,7 +390,7 @@ private fun StepLayout(
     bottom: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 24.dp)) {
         if (onBack != null) {
             Box(
                 Modifier.offset(x = (-10).dp).size(44.dp).clip(CircleShape).clickable(onClick = onBack),
@@ -413,8 +413,8 @@ private fun StepLayout(
 
 @Composable
 private fun StepTitle(title: String, subtitle: String) {
-    Text(title, color = Color.White, fontSize = 35.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(10.dp))
+    Text(title, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(12.dp))
     Text(subtitle, color = GroupLabelColor, fontSize = 17.sp, lineHeight = 23.sp)
 }
 
@@ -429,14 +429,14 @@ private fun PrimaryButton(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun LinkButton(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().padding(top = 6.dp).height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = AppAccent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
@@ -469,12 +469,12 @@ private fun IconTile(icon: ImageVector, size: Dp = 42.dp) {
 
 @Composable
 private fun SourceRow(icon: ImageVector, title: String, desc: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconTile(icon)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
         Column {
-            Text(title, color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Medium)
-            Text(desc, color = GroupLabelColor, fontSize = 13.5.sp)
+            Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(desc, color = GroupLabelColor, fontSize = 13.sp)
         }
     }
 }
@@ -486,7 +486,7 @@ private fun RowDivider() {
 
 @Composable
 private fun FeatureRow(left: Triple<ImageVector, String, String>, right: Triple<ImageVector, String, String>) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FeatureTile(left, Modifier.weight(1f))
         FeatureTile(right, Modifier.weight(1f))
     }
@@ -500,12 +500,12 @@ private fun FeatureTile(feature: Triple<ImageVector, String, String>, modifier: 
             .heightIn(min = 124.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(GroupCardColor)
-            .padding(14.dp)
+            .padding(16.dp)
     ) {
         IconTile(feature.first, size = 38.dp)
-        Spacer(Modifier.height(10.dp))
-        Text(feature.second, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(feature.second, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(4.dp))
         Text(feature.third, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 17.sp)
     }
 }
@@ -527,16 +527,16 @@ private fun ChoiceCard(
             .background(GroupCardColor)
             .border(BorderStroke(2.dp, if (selected) AppAccent else Color.Transparent), shape)
             .clickable(onClick = onClick)
-            .padding(start = 13.dp, end = 15.dp, top = 12.dp, bottom = 12.dp)
+            .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(icon)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Medium)
-                Text(desc, color = GroupLabelColor, fontSize = 13.5.sp, lineHeight = 17.sp)
+                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(desc, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 17.sp)
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             if (selected) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(AppAccent), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(17.dp))
@@ -557,7 +557,7 @@ private fun PlayerNotificationPreview() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(GroupCardColor)
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
@@ -571,10 +571,10 @@ private fun PlayerNotificationPreview() {
             Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(MixDaily), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
             }
-            Spacer(Modifier.width(13.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Song title", color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Medium)
-                Text("Artist", color = GroupLabelColor, fontSize = 14.sp)
+                Text("Song title", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text("Artist", color = GroupLabelColor, fontSize = 15.sp)
             }
             Icon(Icons.Rounded.SkipPrevious, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
@@ -592,17 +592,17 @@ private fun DownloadNotificationPreview() {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 16.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(GroupCardColor.copy(alpha = 0.85f))
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconTile(Icons.Rounded.Download, size = 36.dp)
-        Spacer(Modifier.width(13.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Downloading 12 of 40 songs", color = Color.White, fontSize = 14.5.sp)
-            Spacer(Modifier.height(6.dp))
+            Text("Downloading 12 of 40 songs", color = Color.White, fontSize = 15.sp)
+            Spacer(Modifier.height(8.dp))
             ProgressBar(0.3f, AppAccent)
         }
     }

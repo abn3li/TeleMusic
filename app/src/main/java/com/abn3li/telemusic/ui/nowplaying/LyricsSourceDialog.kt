@@ -64,11 +64,11 @@ internal fun LyricsSourceDialog(viewModel: NowPlayingViewModel, song: SongEntity
                         .fillMaxWidth()
                         .clickable(enabled = !busy) { viewModel.changeLyricsSource(provider) }
                         .alpha(if (busy && source.loading != provider) 0.5f else 1f)
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(provider.label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(provider.label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                         Text(provider.detail, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                     }
                     when {

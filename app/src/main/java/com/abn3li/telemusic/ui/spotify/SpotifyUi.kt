@@ -293,13 +293,13 @@ private fun LibraryRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(enabled = progress == null, onClick = onOpen)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Cover(item, 36.dp)
-        Spacer(Modifier.width(13.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val subtitle = when {
                 progress != null && progress.total == 0 -> "Reading from Spotify…"
                 progress != null -> "Importing ${progress.done} of ${progress.total}"
@@ -310,26 +310,26 @@ private fun LibraryRow(
             }
             Text(subtitle, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (progress != null && progress.total > 0) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(LocalPalette.current.raised)) {
                     Box(Modifier.fillMaxWidth(progress.done.toFloat() / progress.total).height(3.dp).background(AppAccent))
                 }
             }
         }
         if (progress == null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             if (link != null) {
                 Text(
                     "Update",
                     color = if (busy) AppAccent.copy(alpha = 0.4f) else AppAccent,
                     fontSize = 15.sp,
-                    modifier = Modifier.clip(CircleShape).clickable(enabled = !busy, onClick = onUpdate).padding(horizontal = 6.dp, vertical = 4.dp)
+                    modifier = Modifier.clip(CircleShape).clickable(enabled = !busy, onClick = onUpdate).padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             } else {
                 Text(
                     "Import",
                     color = if (busy) AppAccent.copy(alpha = 0.4f) else AppAccent,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     modifier = Modifier
                         .clip(CircleShape)
                         .border(1.dp, AppAccent.copy(alpha = if (busy) 0.25f else 0.55f), CircleShape)

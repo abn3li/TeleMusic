@@ -111,8 +111,8 @@ internal fun SongInfoSheet(song: SongEntity, onDismiss: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 22.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
         ) {
             if (showPath) {
                 // Read once when opened; nothing keeps polling playback.
@@ -138,16 +138,16 @@ internal fun SongInfoSheet(song: SongEntity, onDismiss: () -> Unit) {
                         )
                     }
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(song.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(song.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         song.artist,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 3.dp)
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -196,10 +196,10 @@ private fun InfoSection(title: String, content: @Composable () -> Unit) {
     Text(
         title.uppercase(),
         color = Color.White.copy(alpha = 0.45f),
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp)
     )
     Column(
         Modifier
@@ -233,7 +233,7 @@ private fun InfoRow(label: String, value: String, onClick: (() -> Unit)? = null)
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        if (onClick != null) Text("  ›", color = Color.White.copy(alpha = 0.4f), fontSize = 18.sp)
+        if (onClick != null) Text("  ›", color = Color.White.copy(alpha = 0.4f), fontSize = 17.sp)
     }
 }
 

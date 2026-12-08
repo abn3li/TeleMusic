@@ -121,15 +121,15 @@ fun UpdateDialog(
                 .border(0.5.dp, ink.copy(alpha = 0.12f), shape)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // The drawable keeps the adaptive-icon margin (artwork is the middle 2/3).
                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                     Image(painterResource(R.drawable.ic_launcher_tile), contentDescription = null, modifier = Modifier.requiredSize(96.dp))
                 }
-                Spacer(Modifier.height(14.dp))
-                Text("New Version Available", color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Text("New Version Available", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Version ${update.version} · You have $currentVersion",
@@ -157,19 +157,19 @@ fun UpdateDialog(
                             }
                         }
                         .verticalScroll(scroll)
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (notes.first() !is NoteLine.Heading) NoteHeading("WHAT'S NEW")
                     notes.forEach { line ->
                         when (line) {
                             is NoteLine.Heading -> NoteHeading(line.text.uppercase())
                             is NoteLine.Bullet -> Row {
-                                Text("•", color = AppAccent, fontSize = 13.5.sp, lineHeight = 20.sp)
+                                Text("•", color = AppAccent, fontSize = 13.sp, lineHeight = 20.sp)
                                 Spacer(Modifier.width(8.dp))
-                                Text(line.text, color = ink.copy(alpha = 0.85f), fontSize = 13.5.sp, lineHeight = 20.sp)
+                                Text(line.text, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 20.sp)
                             }
-                            is NoteLine.Text -> Text(line.text, color = ink.copy(alpha = 0.85f), fontSize = 13.5.sp, lineHeight = 20.sp)
+                            is NoteLine.Text -> Text(line.text, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 20.sp)
                         }
                     }
                 }
@@ -189,7 +189,7 @@ fun UpdateDialog(
                     Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onLater),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Later", color = ink.copy(alpha = 0.7f), fontSize = 14.5.sp)
+                    Text("Later", color = ink.copy(alpha = 0.7f), fontSize = 15.sp)
                 }
             }
         }
@@ -203,7 +203,7 @@ private fun NoteHeading(text: String) {
         color = ink.copy(alpha = 0.45f),
         fontSize = 11.sp,
         letterSpacing = 0.4.sp,
-        modifier = Modifier.padding(top = 6.dp, bottom = 3.dp)
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
     )
 }
 

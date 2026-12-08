@@ -291,7 +291,7 @@ fun DiscoverScreen(onOpenCollection: (BrowseCollection) -> Unit, onOpenSettings:
         if (feed.importedPlaylists.isEmpty()) item("imported_empty") {
             ImportInvite { showImport = true }
         } else item("imported") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
                 itemsIndexed(feed.importedPlaylists, key = { index, p -> "imported_${index}_${p.browseId}" }) { _, p -> ImportedCard(p, {
                     onOpenCollection(BrowseCollection(p.browseId, null, p.title, p.subtitle, p.thumbnailUrl, BrowseKind.PLAYLIST))
                 }, { discovery.removeImportedPlaylist(p) }) }
@@ -314,7 +314,7 @@ private fun LazyListScope.browseContent(genres: List<BrowseCollection>, open: (B
             genres.chunked(2),
             key = { index, pair -> "genre_row_${index}_${pair.joinToString("|") { it.title }}" }
         ) { _, pair ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { genre -> GenreTile(genre, GenreColors[genres.indexOf(genre) % GenreColors.size], Modifier.weight(1f)) { open(genre) } }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -395,7 +395,7 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
     if (start.recents.isEmpty()) item("search_hint") {
         Text(if (page == 0) "Search songs, artists, albums and playlists on YouTube Music."
             else "Search songs, artists, albums and playlists in your library.", color = GroupLabelColor,
-            fontSize = 16.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp))
+            fontSize = 17.sp, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 4.dp))
     } else {
         item("recent_header") { Header("Recent", compact = true, action = {
             Text("Clear", color = AppAccent, fontSize = 15.sp, modifier = Modifier
@@ -405,10 +405,10 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
         itemsIndexed(start.recents, key = { _, it -> "recent_$it" }) { index, text ->
             val focusManager = LocalFocusManager.current
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { focusManager.clearFocus(); start.onPick(text) }
-                .padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, null, tint = ink.copy(.5f), modifier = Modifier.size(20.dp))
-                Text(text, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+                Text(text, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
                 Box(Modifier.size(44.dp).clickable(remember { MutableInteractionSource() }, null) { start.onRemove(text) },
                     contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Close, "Remove", tint = ink.copy(.4f), modifier = Modifier.size(17.dp))
@@ -420,13 +420,13 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
     if (page == 0 && start.genres.isNotEmpty()) {
         item("browse_header") { Header("Browse", compact = true) }
         item("browse_chips") {
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 start.genres.forEach { genre ->
                     Box(Modifier.clip(CircleShape).background(LibraryFieldColor)
                         .youtubeCollectionActions(genre) { openCollection(genre) }
-                        .padding(horizontal = 15.dp, vertical = 9.dp)) {
-                        Text(genre.title, color = ink.copy(.9f), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(genre.title, color = ink.copy(.9f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -478,10 +478,10 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
     }
     Column(Modifier.fillMaxWidth().height(ResultsHeaderHeight + statusBar)
         .frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
-        .padding(top = statusBar).padding(horizontal = 18.dp).padding(top = 5.dp, bottom = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        .padding(top = statusBar).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(LibraryFieldColor).padding(horizontal = 10.dp),
+            Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(LibraryFieldColor).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, null, tint = ink.copy(.55f), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp))
                 BasicTextField(fieldValue, { value ->
@@ -501,7 +501,7 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
                 }
             }
             // With nothing typed there is nothing to cancel - unless Cancel is the way back out.
-            if (cancelAlways || fieldValue.text.isNotEmpty()) Text("Cancel", color = AppAccent, fontSize = 16.sp, modifier = Modifier.clickable {
+            if (cancelAlways || fieldValue.text.isNotEmpty()) Text("Cancel", color = AppAccent, fontSize = 17.sp, modifier = Modifier.clickable {
                 focusManager.clearFocus()
                 keyboard?.hide()
                 onCancel()
@@ -515,7 +515,7 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
                     .background(if (selected) LocalPalette.current.raised else Color.Transparent)
                     .clickable(remember { MutableInteractionSource() }, null) { onSource(item) }, contentAlignment = Alignment.Center) {
                     Text(if (item == SearchSource.YOUTUBE) "YouTube Music" else "Your Library",
-                        color = if (selected) ink else ink.copy(.65f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        color = if (selected) ink else ink.copy(.65f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -524,7 +524,7 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
 
 private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeDownloadUiState, loading: Boolean,
     show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit, play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
-    state.actionError?.let { item("action_error") { Text(it, color = DestructiveRed, fontSize = 14.sp, modifier = Modifier.padding(18.dp, 8.dp)) } }
+    state.actionError?.let { item("action_error") { Text(it, color = DestructiveRed, fontSize = 15.sp, modifier = Modifier.padding(16.dp, 8.dp)) } }
     if (loading) { item("loading") { CenteredSpinner() }; return }
     if (section != ResultSection.OVERVIEW) {
         item("section_title") { Header(section.title(), compact = true) }
@@ -627,11 +627,11 @@ private fun <T> LazyListScope.libraryShelf(title: String, section: ResultSection
     show: (ResultSection) -> Unit, card: @Composable (T) -> Unit) {
     if (values.isEmpty()) return
     item("${section.name}_header") { Header(title, { show(section) }) }
-    item("${section.name}_shelf") { LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 18.dp)) { items(values) { card(it) } } }
+    item("${section.name}_shelf") { LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) { items(values) { card(it) } } }
 }
 
 @Composable private fun CollectionShelf(values: List<BrowseCollection>, open: (BrowseCollection) -> Unit) =
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         itemsIndexed(values, key = { index, it -> "shelf_${index}_${it.browseId}" }) { _, item -> CollectionCard(item) { open(item) } }
     }
 
@@ -645,13 +645,13 @@ private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiSt
     // Tap plays, swipe right queues it next, hold opens the menu - like a library song row.
     SwipeToPlayNext({ playNext(result) }) { swipeModifier ->
     Row(swipeModifier.fillMaxWidth().heightIn(min = 60.dp).youtubeTrackActions(BrowseTrack(result.videoId, result.title,
-        result.artist, result.thumbnailUrl, result.durationSeconds), { play(result) }, { download(result) }).padding(start = 18.dp, end = 8.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        result.artist, result.thumbnailUrl, result.durationSeconds), { play(result) }, { download(result) }).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             Thumbnail(result.thumbnailUrl, Modifier.size(50.dp), 8, 150)
             if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(8.dp))
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)) {
-            Text(result.title, color = if (current) AppAccent else ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+            Text(result.title, color = if (current) AppAccent else ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.YouTubeMark)
                 Text(prefix + result.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -683,10 +683,10 @@ private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiSt
 @Composable
 private fun CollectionRow(title: String, subtitle: String, round: Boolean, art: String?, remote: BrowseCollection? = null, covers: List<String> = listOfNotNull(art), onClick: () -> Unit) {
     val actions = if (remote != null) Modifier.youtubeCollectionActions(remote, onClick) else Modifier.clickable(onClick = onClick)
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(actions).padding(start = 18.dp, end = 16.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(actions).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (round) ArtistAvatar(art, 50) else CoverTile(covers, Modifier.size(50.dp), 8, Icons.AutoMirrored.Rounded.QueueMusic)
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Text(title, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = ink.copy(.35f), modifier = Modifier.size(14.dp))
@@ -722,19 +722,19 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
             drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.75f,
                 center = androidx.compose.ui.geometry.Offset(size.width * 0.95f, size.height * 1.05f))
         }
-        .youtubeCollectionActions(collection, click).padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.TopStart) {
-        Text(collection.title, color = Color.White, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        .youtubeCollectionActions(collection, click).padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.TopStart) {
+        Text(collection.title, color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 
 /** No imported playlists yet: what can be brought in, and the button that starts it. */
 @Composable private fun ImportInvite(onImport: () -> Unit) {
-    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LibraryFieldColor)
-        .padding(vertical = 18.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LibraryFieldColor)
+        .padding(vertical = 16.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SourceMark(Color(0xFF1DB954), Icons.Rounded.GraphicEq, Color.Black)
             SourceMark(Color(0xFFFF0033), Icons.Rounded.PlayArrow, Color.White)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text("Bring your playlists here", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Text("From Spotify or YouTube, by link.", color = GroupLabelColor, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.height(12.dp))
@@ -742,7 +742,7 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
             .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Add, null, tint = paper, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Import playlist", color = paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Import playlist", color = paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -754,7 +754,7 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
 
 @Composable
 private fun Header(title: String, seeAll: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null, compact: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = if (compact) 16.dp else 22.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (compact) 16.dp else 22.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         seeAll?.let { SectionLink("See all", "See all $title", it) }; action?.invoke()
     }

@@ -198,9 +198,9 @@ internal fun LibraryEditingTopBar(edit: LibraryEditing, modifier: Modifier = Mod
     val count = songs.count { it.telegramMessageId in edit.selected }
     Row(modifier.fillMaxWidth().height(LibraryBarHeight).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Text("Cancel", color = AppAccent, fontSize = 17.sp, modifier = Modifier.clickable { edit.cancel() }.padding(horizontal = 10.dp, vertical = 12.dp))
+            Text("Cancel", color = AppAccent, fontSize = 17.sp, modifier = Modifier.clickable { edit.cancel() }.padding(horizontal = 12.dp, vertical = 12.dp))
         }
-        Text(if (edit.reordering) "Reorder" else "$count Selected", color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(if (edit.reordering) "Reorder" else "$count Selected", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             // With every song picked, the same button clears them.
             val allPicked = songs.isNotEmpty() && count == songs.size
@@ -213,7 +213,7 @@ internal fun LibraryEditingTopBar(edit: LibraryEditing, modifier: Modifier = Mod
                         else -> edit.selected = songs.map { it.telegramMessageId }.toSet()
                     }
                 }
-                    .padding(horizontal = 10.dp, vertical = 12.dp))
+                    .padding(horizontal = 12.dp, vertical = 12.dp))
         }
     }
 }
@@ -258,7 +258,7 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
                 Row(Modifier.height(44.dp).clip(CircleShape).background(AppAccent.copy(alpha = if (displayedSongs.isNotEmpty()) 1f else 0.35f))
                     .clickable(enabled = edit.selecting && selectedSongs.isNotEmpty()) {
                         onPlay(selectedSongs.map { it.telegramMessageId }, false); edit.cancel()
-                    }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Text("Play", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -285,12 +285,12 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).libraryContextCardSurface(opaque = true)
             .semantics { paneTitle = "Add to Playlist" }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Add to Playlist", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text("${selectedSongs.size} ${if (selectedSongs.size == 1) "song" else "songs"} selected",
-                    color = ink.copy(alpha = 0.5f), fontSize = 12.sp)
+                    color = ink.copy(alpha = 0.5f), fontSize = 13.sp)
             }
             CardDivider()
             Column(Modifier.verticalScroll(rememberScrollState())) {

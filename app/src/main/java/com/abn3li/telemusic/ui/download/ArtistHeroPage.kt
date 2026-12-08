@@ -227,7 +227,7 @@ internal fun ArtistHeroPage(
         artist.shelves.forEachIndexed { index, shelf ->
             item("shelf_title_$index") { SectionHeader(shelf.title, null) }
             item("shelf_$index") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
                     items(shelf.items, key = { it.browseId }) { card -> CollectionCard(card) { onOpenCollection(card) } }
                 }
             }
@@ -394,7 +394,7 @@ internal fun ArtistHeroLayout(
                     )
                     }
                     Column(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 14.dp),
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (coverHero) {
@@ -411,7 +411,7 @@ internal fun ArtistHeroLayout(
                                     AsyncImage(model = photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
                             }
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(16.dp))
                         }
                         if (pillPlay || subtitle != null) {
                         val nameSize = if (coverHero) (if (name.length <= 18) 30 else if (name.length <= 32) 26 else 22) else when {
@@ -434,11 +434,11 @@ internal fun ArtistHeroLayout(
                             modifier = Modifier.fadeBeforeBar(barBottom)
                         )
                         if (subtitle != null) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 subtitle,
                                 color = pageInk,
-                                fontSize = 18.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
@@ -449,11 +449,11 @@ internal fun ArtistHeroLayout(
                         // A playlist's line keeps its place while it loads, so the buttons don't jump down when it arrives.
                         if (!detail.isNullOrBlank() || coverHero) {
                             Spacer(Modifier.height(4.dp))
-                            Text(detail.orEmpty(), color = pageInk.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(detail.orEmpty(), color = pageInk.copy(alpha = 0.6f), fontSize = 15.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fadeBeforeBar(barBottom))
                         }
-                        Spacer(Modifier.height(22.dp))
-                        Row(Modifier.fadeBeforeBar(barBottom), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (pillPlay) 18.dp else 26.dp)) {
+                        Spacer(Modifier.height(24.dp))
+                        Row(Modifier.fadeBeforeBar(barBottom), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (pillPlay) 16.dp else 24.dp)) {
                             RoundGlassButton(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, onClick = onShuffle)
                             val haptics = LocalHapticFeedback.current
                             Box(
@@ -471,8 +471,8 @@ internal fun ArtistHeroLayout(
                                 if (pillPlay) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.PlayArrow, null, tint = tint, modifier = Modifier.size(32.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Play", color = tint, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Play", color = tint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     }
                                 } else {
                                     Icon(Icons.Rounded.PlayArrow, "Play", tint = tint, modifier = Modifier.size(46.dp))
@@ -508,7 +508,7 @@ internal fun ArtistHeroLayout(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Spacer(Modifier.width(14.dp))
+                                Spacer(Modifier.width(16.dp))
                                 val haptics = LocalHapticFeedback.current
                                 Box(
                                     Modifier
@@ -526,7 +526,7 @@ internal fun ArtistHeroLayout(
                                 }
                             }
                             Spacer(Modifier.height(16.dp))
-                            Row(Modifier.fillMaxWidth().fadeBeforeBar(barBottom), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth().fadeBeforeBar(barBottom), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 GlassPill(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, modifier = Modifier.weight(1f), onClick = onShuffle)
                                 GlassPill(Icons.AutoMirrored.Rounded.QueueMusic, "All Songs", enabled = onAllSongs != null, modifier = Modifier.weight(1f)) {
                                     onAllSongs?.invoke()
@@ -548,7 +548,7 @@ internal fun ArtistHeroLayout(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = statusBar)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
                     name,
@@ -562,7 +562,7 @@ internal fun ArtistHeroLayout(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     BarButton(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", { collapse }, iconStart = 5.dp, onClick = if (searching) closeSearch else onBack)
                     Spacer(Modifier.weight(1f))
-                    if (!searching) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!searching) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (onShare != null) BarButton(Icons.Rounded.Share, "Share", { collapse }, onClick = onShare)
                         if (searchHint != null && !searchBesidePlay) BarButton(Icons.Rounded.Search, "Search", { collapse }) {
                             searching = true
@@ -598,7 +598,7 @@ private fun LatestReleaseCard(item: BrowseCollection, onClick: () -> Unit) {
     Row(
         Modifier
             .padding(horizontal = 16.dp)
-            .padding(top = 6.dp)
+            .padding(top = 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(LocalPalette.current.field)
@@ -607,12 +607,12 @@ private fun LatestReleaseCard(item: BrowseCollection, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Thumbnail(item.thumbnailUrl, Modifier.size(92.dp), corner = 12, requestPx = 300)
-        Column(Modifier.padding(start = 14.dp)) {
-            Text("LATEST RELEASE", color = ink.copy(alpha = 0.55f), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-            Spacer(Modifier.height(3.dp))
+        Column(Modifier.padding(start = 16.dp)) {
+            Text("LATEST RELEASE", color = ink.copy(alpha = 0.55f), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            Spacer(Modifier.height(4.dp))
             Text(item.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             item.subtitle?.let {
-                Text(it, color = ink.copy(alpha = 0.6f), fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it, color = ink.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -635,7 +635,7 @@ internal fun GlassPill(icon: ImageVector, label: String, enabled: Boolean, modif
     ) {
         Icon(icon, null, tint = pillInk, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = pillInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = pillInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -702,6 +702,6 @@ internal fun heroTopInset(): Dp =
 /** An in-page search that matched nothing. */
 @Composable
 internal fun NoResults() {
-    Text("No results", color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp))
+    Text("No results", color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
 }
 

@@ -80,7 +80,7 @@ internal fun AppAlert(
                 .background(AlertColor)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 22.sp)
@@ -89,7 +89,7 @@ internal fun AppAlert(
                     Text(message, color = ink.copy(alpha = 0.85f), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 17.sp)
                 }
                 if (content != null) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     content()
                 }
             }
@@ -153,7 +153,7 @@ internal fun AlertTextField(
             .clip(RoundedCornerShape(8.dp))
             .background(LocalPalette.current.field)
             .then(if (isError) Modifier.background(DestructiveRed.copy(alpha = 0.12f)) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         if (value.isEmpty()) {
@@ -174,5 +174,5 @@ internal fun AlertTextField(
 /** Small note under alert fields (errors, hints). */
 @Composable
 internal fun AlertNote(text: String, color: Color = ink.copy(alpha = 0.6f)) {
-    Text(text, color = color, fontSize = 12.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+    Text(text, color = color, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 }

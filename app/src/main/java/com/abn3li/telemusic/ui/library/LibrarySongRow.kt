@@ -179,7 +179,7 @@ internal val LocalSongSourceMark = androidx.compose.runtime.staticCompositionLoc
 @Composable
 internal fun SourceMark(mark: Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color>) {
     Icon(mark.first, contentDescription = null, tint = mark.second, modifier = Modifier.size(13.dp))
-    Spacer(Modifier.width(5.dp))
+    Spacer(Modifier.width(4.dp))
 }
 
 internal sealed interface SongRowLeading {
@@ -286,10 +286,10 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                     val marks = LocalSongSourceMark.current?.invoke(song) ?: listOf(songSourceMark(song))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         marks.forEachIndexed { i, (icon, tint) ->
-                            if (i > 0) Spacer(Modifier.width(3.dp))
+                            if (i > 0) Spacer(Modifier.width(4.dp))
                             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
                         }
-                        if (marks.isNotEmpty()) Spacer(Modifier.width(5.dp))
+                        if (marks.isNotEmpty()) Spacer(Modifier.width(4.dp))
                         Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = if (likeTrackRows) TextUnit.Unspecified else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -364,7 +364,7 @@ internal fun SwipeToPlayNext(
                         contentDescription = null,
                         tint = Color.Black,
                         modifier = Modifier
-                            .padding(start = 22.dp)
+                            .padding(start = 24.dp)
                             .size(28.dp)
                             .graphicsLayer { scaleX = 0.82f + progress * 0.18f; scaleY = scaleX }
                     )
@@ -592,7 +592,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.ButtonAnc
             scaleOut(spring(dampingRatio = 0.86f, stiffness = 520f), targetScale = 0.88f, transformOrigin = origin),
         modifier = Modifier
             .align(if (below) Alignment.TopEnd else Alignment.BottomEnd)
-            .padding(end = 14.dp)
+            .padding(end = 16.dp)
             .then(if (below) Modifier.padding(top = buttonBottom + gap) else Modifier.padding(bottom = maxHeight - buttonTop + gap))
             .fillMaxWidth(0.72f)
     ) {
@@ -633,10 +633,10 @@ private fun SongContextCard(
             .libraryContextCardSurface()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             SongArtwork(song, 44.dp, 6.dp)
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(song.title, color = ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(song.title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     if (album != null) "${song.artist} · $album" else song.artist,
                     color = ink.copy(alpha = 0.55f),
@@ -746,13 +746,13 @@ internal fun CardItem(
             .fillMaxWidth()
             .height(44.dp)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(start = 19.dp, end = 18.dp),
+            .padding(start = 16.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = color, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(label, color = color, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (expandable) {
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowForwardIos,
                     null,
@@ -822,12 +822,12 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
                     Modifier.weight(1f).height(if (standalone) 36.dp else 30.dp).clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.08f)).padding(horizontal = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    if (name.isEmpty()) Text("Playlist name", color = ink.copy(alpha = 0.45f), fontSize = 12.sp)
+                    if (name.isEmpty()) Text("Playlist name", color = ink.copy(alpha = 0.45f), fontSize = 13.sp)
                     BasicTextField(
                         value = name,
                         onValueChange = { name = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = ink, fontSize = 12.sp, fontFamily = appFontFamily),
+                        textStyle = TextStyle(color = ink, fontSize = 13.sp, fontFamily = appFontFamily),
                         cursorBrush = SolidColor(AppAccent),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -836,7 +836,7 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
                 Text(
                     "Create",
                     color = if (name.isNotBlank()) AppAccent else ink.copy(alpha = 0.3f),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable(enabled = name.isNotBlank()) {
                         val title = name.trim()
@@ -847,7 +847,7 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
             if (youtube && sync.newPlaylists == NewPlaylistPlace.ASK) PlaylistPlaceChoice(chosenYouTube, { chosenYouTube = it }, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
         } else {
             Row(
-                Modifier.fillMaxWidth().height(if (standalone) 50.dp else 36.dp).clickable { creating = true }.padding(horizontal = 19.dp),
+                Modifier.fillMaxWidth().height(if (standalone) 50.dp else 36.dp).clickable { creating = true }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("New Playlist…", color = AppAccent, fontSize = if (standalone) 16.sp else 13.sp, modifier = Modifier.weight(1f))
@@ -856,14 +856,14 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
         }
         if (playlists.isEmpty() && youtubePlaylists.isEmpty() && !creating) {
             if (standalone) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 16.dp),
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("No playlists yet", color = ink.copy(alpha = 0.5f), fontSize = 13.sp)
                     Text("Your playlists will appear here", color = ink.copy(alpha = 0.38f), fontSize = 11.sp)
                 }
             } else {
-                Text("No playlists yet", color = ink.copy(alpha = 0.4f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 19.dp, vertical = 6.dp))
+                Text("No playlists yet", color = ink.copy(alpha = 0.4f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
         // The phone's playlists come first and the account's below them: the account's list
@@ -884,7 +884,7 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
 @Composable
 private fun PickerRow(label: String, standalone: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(if (standalone) 50.dp else 36.dp).clickable(onClick = onClick).padding(horizontal = 19.dp),
+        Modifier.fillMaxWidth().height(if (standalone) 50.dp else 36.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = ink, fontSize = if (standalone) 15.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -894,5 +894,5 @@ private fun PickerRow(label: String, standalone: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PickerGroupLabel(label: String, standalone: Boolean) {
     Text(label, color = ink.copy(alpha = 0.5f), fontSize = if (standalone) 12.sp else 11.sp, maxLines = 1,
-        modifier = Modifier.padding(start = 19.dp, end = 19.dp, top = 6.dp, bottom = 4.dp))
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
 }

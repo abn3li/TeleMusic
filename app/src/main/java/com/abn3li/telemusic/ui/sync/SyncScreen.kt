@@ -174,7 +174,7 @@ fun SyncScreen(onBack: () -> Unit) {
                 GroupHeader(if (syncing) "Syncing" else "Last Sync")
                 GroupCard {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 15.dp, vertical = 11.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (syncing) {
@@ -245,7 +245,7 @@ private fun ConnectionStatus(connection: TelegramConnectionState) {
     GroupHeader("Telegram")
     GroupCard {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 15.dp, vertical = 11.dp),
+            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (connected) {
@@ -331,7 +331,7 @@ private fun PhoneStep(viewModel: SyncViewModel, connection: TelegramConnectionSt
             placeholder = "555 123 4567",
             keyboardType = KeyboardType.Phone,
             enabled = !isSubmitting,
-            leading = { Text(selectedCountry.dialCode, color = ink, fontSize = 16.5.sp) }
+            leading = { Text(selectedCountry.dialCode, color = ink, fontSize = 17.sp) }
         )
         GroupDivider()
         GroupActionRow("Continue", enabled = canSend && nationalNumber.any { it.isDigit() }, loading = isSubmitting) {
@@ -381,7 +381,7 @@ private fun CountryPickerDialog(selected: Country, onDismiss: () -> Unit, onSele
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.82f)
-                .padding(horizontal = 14.dp)
+                .padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(AlertColor)
         ) {
@@ -400,23 +400,23 @@ private fun CountryPickerDialog(selected: Country, onDismiss: () -> Unit, onSele
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
-                    .padding(bottom = 10.dp)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp)
                     .height(38.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(LocalPalette.current.field)
-                    .padding(horizontal = 9.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Rounded.Search, contentDescription = null, tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Search", color = ink.copy(alpha = 0.45f), fontSize = 16.sp)
+                    if (query.isEmpty()) Text("Search", color = ink.copy(alpha = 0.45f), fontSize = 17.sp)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = ink, fontSize = 16.sp, fontFamily = appFontFamily),
+                        textStyle = TextStyle(color = ink, fontSize = 17.sp, fontFamily = appFontFamily),
                         cursorBrush = SolidColor(AppAccent),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -433,8 +433,8 @@ private fun CountryPickerDialog(selected: Country, onDismiss: () -> Unit, onSele
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(country.flagEmoji, fontSize = 20.sp, modifier = Modifier.width(36.dp))
-                        Text(country.name, color = ink, fontSize = 16.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(country.flagEmoji, fontSize = 22.sp, modifier = Modifier.width(36.dp))
+                        Text(country.name, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(country.dialCode, color = GroupLabelColor, fontSize = 15.sp)
                         Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) {
                             if (country.isoCode == selected.isoCode) {
@@ -577,14 +577,14 @@ private fun ChatRow(title: String, subtitle: String, icon: ImageVector, tint: Co
         Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
         }
-        Column(Modifier.weight(1f).padding(start = 13.dp)) {
-            Text(title, color = ink, fontSize = 16.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = ink.copy(alpha = 0.5f), fontSize = 13.sp)
         }
         ChevronIcon()

@@ -269,7 +269,7 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
             item("album_songs_heading") {
                 if (LocalLibraryEditing.current?.active != true) {
                     Text("Songs", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 12.dp))
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
                 }
             }
         }
@@ -359,8 +359,8 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
             item("albums_header") { SectionHeader("Albums", null) }
             item("albums_row") {
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
                     items(artistAlbums, key = { it.album }) { album ->
                         Column(Modifier.width(142.dp).clickable { callbacks.onOpenAlbum(album.album) }) {
@@ -575,13 +575,13 @@ private fun BoxScope.CoverPickBar(onCancel: () -> Unit) {
             .clip(CircleShape)
             .background(LibraryCardColor)
             .border(0.5.dp, ink.copy(alpha = 0.12f), CircleShape)
-            .padding(start = 20.dp, end = 6.dp),
+            .padding(start = 24.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Tap a song to use its artwork", color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(
-            "Cancel", color = AppAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(CircleShape).clickable(onClick = onCancel).padding(horizontal = 14.dp, vertical = 10.dp)
+            "Cancel", color = AppAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(CircleShape).clickable(onClick = onCancel).padding(horizontal = 16.dp, vertical = 12.dp)
         )
     }
 }
@@ -685,7 +685,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
                 Text(
                     "Kept on the phone as they played, so they play without internet. The oldest go when the cache is full.",
                     color = ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 17.sp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 4.dp, bottom = 10.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 4.dp, bottom = 12.dp)
                 )
             }
         } } else null,
@@ -766,8 +766,8 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
 private fun DownloadsTabs(cached: Boolean, onSelect: (cached: Boolean) -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(36.dp).clip(shape)
-            .background(ink.copy(alpha = 0.08f)).padding(3.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(36.dp).clip(shape)
+            .background(ink.copy(alpha = 0.08f)).padding(4.dp)
     ) {
         for ((label, isCached) in listOf("Downloaded" to false, "Cached" to true)) {
             val selected = cached == isCached
@@ -777,7 +777,7 @@ private fun DownloadsTabs(cached: Boolean, onSelect: (cached: Boolean) -> Unit) 
                     .clickable(enabled = !selected) { onSelect(isCached) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = ink.copy(alpha = if (selected) 1f else 0.6f), fontSize = 14.sp,
+                Text(label, color = ink.copy(alpha = if (selected) 1f else 0.6f), fontSize = 15.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
             }
         }
@@ -994,14 +994,14 @@ internal fun BoxScope.HeroImage(urls: List<String>, placeholder: ImageVector) {
 internal fun SectionHeader(title: String, onMore: (() -> Unit)?) {
     // The title itself opens the section, with a chevron after it.
     Row(
-        Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 6.dp).heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp).heightIn(min = 48.dp)
             .then(
                 if (onMore != null) Modifier
                     .semantics { contentDescription = "See all $title" }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onMore)
                 else Modifier
             )
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1103,7 +1103,7 @@ internal fun CollectionDetailPage(
             if (isThisPlaying) PlaybackStatusLine(playing = playingNow, shuffled = shuffleOn)
         }
         heroFooter?.let { footer ->
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             footer()
             Spacer(Modifier.height(4.dp))
         }
@@ -1123,7 +1123,7 @@ internal fun CollectionDetailPage(
 internal fun HeroButtonRow(content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
         content = content
     )
@@ -1304,7 +1304,7 @@ internal fun <T> DetailPageScaffold(
                         )
                         }
                         Column(
-                            Modifier.then(if (coverHero) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(horizontal = 18.dp).padding(bottom = 4.dp),
+                            Modifier.then(if (coverHero) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(horizontal = 16.dp).padding(bottom = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             if (coverHero) {
@@ -1313,7 +1313,7 @@ internal fun <T> DetailPageScaffold(
                                     Modifier.size(coverSize).slideUnderBar(barBottom)
                                         .shadow(18.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                                 ) { hero() }
-                                Spacer(Modifier.height(18.dp))
+                                Spacer(Modifier.height(16.dp))
                                 Text(
                                     title,
                                     color = ink,
@@ -1350,11 +1350,11 @@ internal fun <T> DetailPageScaffold(
                             )
                             }
                             if (subtitle != null) {
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text(
                                     subtitle,
                                     color = ink,
-                                    fontSize = 18.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
@@ -1366,13 +1366,13 @@ internal fun <T> DetailPageScaffold(
                             Text(
                                 detailLine,
                                 color = ink.copy(alpha = 0.6f),
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 lineHeight = 20.sp,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
                                 modifier = Modifier.fadeBeforeBar(barBottom)
                             )
-                            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(24.dp))
                             Column(Modifier.fadeBeforeBar(barBottom), horizontalAlignment = Alignment.CenterHorizontally) {
                                 heroActions(shown) {
                                     searching = true
@@ -1398,7 +1398,7 @@ internal fun <T> DetailPageScaffold(
                         // Under the centred cover, the line sits in the middle too.
                         textAlign = if (coverHero) TextAlign.Center else null,
                         modifier = Modifier.then(if (coverHero) Modifier.fillMaxWidth() else Modifier)
-                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
                     )
                 }
             }
@@ -1486,8 +1486,8 @@ internal fun HeroButton(
         if (primary) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, tint = paper, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(description, color = paper, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+                Text(description, color = paper, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
         } else {
             Icon(icon, description, tint = if (active) Color.White else ink, modifier = Modifier.size(26.dp))
@@ -1500,12 +1500,12 @@ internal fun HeroButton(
 @Composable
 private fun PlaybackStatusLine(playing: Boolean, shuffled: Boolean) {
     val color = if (shuffled) AppAccent else ink.copy(alpha = 0.75f)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text(
             (if (playing) "Playing" else "Paused") + (if (shuffled) " · Shuffled" else " · In order"),
             color = color,
-            fontSize = 13.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -1539,7 +1539,7 @@ private fun DetailTopBar(
         Box(
             Modifier.fillMaxWidth()
                 .padding(top = statusBar)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Text(
                 title,
@@ -1562,7 +1562,7 @@ private fun DetailTopBar(
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = barInk, modifier = Modifier.padding(start = 5.dp).size(18.dp))
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = barInk, modifier = Modifier.padding(start = 4.dp).size(18.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Row(

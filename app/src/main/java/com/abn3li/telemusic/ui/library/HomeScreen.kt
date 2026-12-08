@@ -222,11 +222,11 @@ fun HomeScreen(
             val lists = moodLists?.takeIf { it.first == moodToken }?.second
             when {
                 lists != null -> item("mood_lists_$moodToken") {
-                    MoodPlaylistGrid(lists, onOpenCollection, Modifier.padding(top = 14.dp).moodFadeIn(moodToken, moodsShown))
+                    MoodPlaylistGrid(lists, onOpenCollection, Modifier.padding(top = 16.dp).moodFadeIn(moodToken, moodsShown))
                 }
                 moodFailed == moodToken -> item("mood_failed") {
                     Text("Couldn't load ${selectedMood.title}. Check your connection and tap it again.",
-                        color = ink.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 18.dp, vertical = 24.dp))
+                        color = ink.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
                 }
                 else -> item("mood_loading") {
                     Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(144.dp), contentAlignment = Alignment.Center) {
@@ -261,7 +261,7 @@ fun HomeScreen(
         if (homeFeeds.telegram && (home.dailyMix.isNotEmpty() || home.rediscover.isNotEmpty())) {
             item("mixes_header") { HomeSectionHeader("Made for You") }
             item("mixes") {
-                LazyRow(ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyRow(ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (home.dailyMix.isNotEmpty()) item("daily") {
                         MixCard("Daily Mix", "Your most played", MixDaily, home.dailyMix) { callbacks.onPlayCollection(home.dailyMix.map { it.telegramMessageId }, false) }
                     }
@@ -287,8 +287,8 @@ fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             ArtistAvatar(artist.albumArtUrl, 84, Modifier.feedArtworkBorder(CircleShape))
-                            Spacer(Modifier.height(6.dp))
-                            Text(artist.artist, color = ink.copy(alpha = 0.9f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(8.dp))
+                            Text(artist.artist, color = ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -338,7 +338,7 @@ fun HomeScreen(
 
         if (!homeFeeds.telegram && !homeFeeds.youtube) item("feeds_off") {
             Text("Home feeds are turned off. Enable them in Settings.", color = ink.copy(alpha = 0.55f),
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 24.dp))
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
         }
         item("end") { Spacer(Modifier.height(8.dp)) }
     }
@@ -395,8 +395,8 @@ private fun HomeHeroRow(heroes: List<HomeHero>, open: (BrowseCollection) -> Unit
     val cardWidth = LocalConfiguration.current.screenWidthDp.dp * 0.64f
     val tracks = remember(heroes) { heroes.mapNotNull { it.track } }
     val playback = LocalCollectionPlayback.current
-    LazyRow(ShelfOwnLayer.padding(bottom = 6.dp), state = row, flingBehavior = rememberStartSnap(row),
-        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(ShelfOwnLayer.padding(bottom = 8.dp), state = row, flingBehavior = rememberStartSnap(row),
+        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(heroes, key = { it.rowKey }) { hero ->
             val track = hero.track
             val current = track != null && playback.isCurrent(null, track.videoId)
@@ -405,7 +405,7 @@ private fun HomeHeroRow(heroes: List<HomeHero>, open: (BrowseCollection) -> Unit
                 // "LISTEN AGAIN"), so the cover carries only the name and the artist.
                 Text(hero.label.uppercase(), color = ink.copy(alpha = 0.55f), fontSize = 11.sp, lineHeight = 14.sp,
                     fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
+                    modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
                 HomeHeroCard(hero, current, playback.isPlaying, {
                     if (track != null) play(tracks, tracks.indexOf(track).coerceAtLeast(0)) else hero.item?.let(open)
                 }, Modifier.fillMaxWidth().aspectRatio(0.76f))
@@ -435,11 +435,11 @@ private fun HomeHeroCard(hero: HomeHero, current: Boolean, playing: Boolean, onC
         coil.compose.AsyncImage(model = art, contentDescription = null, error = coil.compose.rememberAsyncImagePainter(small),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize())
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.55f).align(Alignment.BottomCenter).background(HeroShade))
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-            Text(hero.title, color = if (current) AppAccent else Color.White, fontSize = 19.sp, lineHeight = 23.sp,
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Text(hero.title, color = if (current) AppAccent else Color.White, fontSize = 17.sp, lineHeight = 21.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis)
             hero.subtitle?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(it, color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -447,7 +447,7 @@ private fun HomeHeroCard(hero: HomeHero, current: Boolean, playing: Boolean, onC
         Box(Modifier.matchParentSize().border(androidx.compose.foundation.BorderStroke(0.75.dp, MoodEdge), HeroShape))
         if (current) {
             Box(Modifier.matchParentSize().border(2.dp, AppAccent, HeroShape))
-            Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(30.dp)) {
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(30.dp)) {
                 PlayingMark(playing, Color.White, RoundedCornerShape(8.dp))
             }
         }
@@ -507,9 +507,9 @@ private fun MoodPlaylistTile(item: BrowseCollection, onClick: () -> Unit, modifi
         coil.compose.AsyncImage(model = item.thumbnailUrl, contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize())
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(MoodShade))
-        Text(item.title, color = Color.White, fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold,
+        Text(item.title, color = Color.White, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 8.dp))
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp))
         Box(Modifier.matchParentSize().border(androidx.compose.foundation.BorderStroke(0.75.dp, MoodEdge), MoodTileShape))
     }
 }
@@ -556,7 +556,7 @@ internal fun HomeSectionHeader(
         // The 48 dp minimum sits inside the padding, so a header with "See all" and one without
         // are the same height and the gaps between shelves stay even.
         Modifier.fillMaxWidth()
-            .padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 6.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -565,7 +565,7 @@ internal fun HomeSectionHeader(
         val onTitleLine = if (strapline != null) Modifier.alignBy(LastBaseline) else Modifier
         Column(Modifier.weight(1f).then(onTitleLine)) {
             if (strapline != null) {
-                Text(strapline.uppercase(), color = ink.copy(alpha = 0.5f), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                Text(strapline.uppercase(), color = ink.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                     letterSpacing = 0.3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -581,7 +581,7 @@ internal fun SectionLink(text: String, description: String, onClick: () -> Unit,
         modifier.heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(start = 12.dp, top = 14.dp, bottom = 14.dp),
+            .padding(start = 12.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text, color = AppAccent, fontSize = 15.sp)
@@ -633,7 +633,7 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
         if (atStart) rowState.scrollToItem(0)
     }
     val playback = LocalCollectionPlayback.current
-    LazyRow(state = rowState, modifier = ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(state = rowState, modifier = ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         itemsIndexed(songs, key = { _, s -> s.telegramMessageId }) { index, song ->
             val current = playback.isCurrent(song.telegramMessageId, null)
             Column(Modifier.width(128.dp).then(homeSongActions(song) { callbacks.onPlay(ids, index) })) {
@@ -641,9 +641,9 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
                     SongArtwork(song, 128.dp, 6.dp, Modifier.feedArtworkBorder(RoundedCornerShape(6.dp)))
                     if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(6.dp))
                 }
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(song.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -677,7 +677,7 @@ private fun MixCard(title: String, subtitle: String, color: Color, songs: List<S
                 .fillMaxWidth()
                 .height(66.dp)
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to color))
-                .padding(horizontal = 11.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
             Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -766,7 +766,7 @@ private fun YouTubeShelf(
         "mix" in title && shelf.collections.isNotEmpty() && shelf.tracks.isEmpty() ->
             LazyRow(state = LocalShelfRow.current!!.state, modifier = Modifier.shelfDrag(LocalShelfRow.current!!.state, LocalShelfRow.current!!.fling, COVER_MAX_FLING, LocalShelfRow.current!!.snapToItem).then(ShelfOwnLayer),
                 flingBehavior = LocalShelfRow.current!!.fling, userScrollEnabled = false,
-                contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(shelf.collections, key = { i, item -> "mix_${index}_${i}_${item.browseId}" }) { i, item ->
                     YouTubeMixTile(item, MixColors[i % MixColors.size]) { onOpenCollection(item) }
                 }
@@ -984,7 +984,7 @@ private fun YouTubeMixTile(item: BrowseCollection, color: Color, onClick: () -> 
                 .fillMaxWidth()
                 .height(66.dp)
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to color))
-                .padding(horizontal = 11.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
             Text(item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1003,7 +1003,7 @@ private fun CoverCaption(entry: HomeCoverEntry, current: Boolean, top: Dp) {
     Text(entry.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, lineHeight = 17.sp,
         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = top))
     if (!entry.subtitle.isNullOrBlank()) Text(entry.subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f),
-        fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** A mixed YouTube shelf: one row of covers; songs play and collections open in place. */

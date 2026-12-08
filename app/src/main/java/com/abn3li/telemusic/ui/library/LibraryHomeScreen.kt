@@ -339,14 +339,14 @@ fun LibraryHomeScreen(
         onPinnedClick = onOpenSettings,
         pinnedDescription = "Settings",
         titleTrailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LibraryHeaderButton(Icons.Rounded.Search, "Search Library", onOpenSearch)
                 LibraryHeaderButton(Icons.Rounded.Add, "Create Playlist") { createPlaylist = true }
             }
         },
         stickyHeight = 46.dp,
         stickyContent = {
-            Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
+            Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                 // Every filter stays: tapping another switches to it, tapping the picked one again
                 // shows everything.
                 FilterRow {
@@ -373,13 +373,13 @@ fun LibraryHomeScreen(
                     LibraryFilter.ALBUMS -> "Albums you add appear here. Open an album and tap ••• then Add to Library."
                     else -> "Nothing here yet."
                 },
-                    color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp))
+                    color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
             }
         }
         if (grid) {
             val rows = shown.chunked(3)
             items(rows.size, key = { "grid_${rows[it].first().key}" }, contentType = { "library_grid_row" }) { i ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (column in 0 until 3) {
                         val entry = rows[i].getOrNull(column)
                         Box(Modifier.weight(1f)) {
@@ -487,7 +487,7 @@ internal fun LibraryHeaderButton(icon: ImageVector, description: String, onClick
 
 @Composable
 private fun FilterRow(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    LazyRow(Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(horizontal = 18.dp),
+    LazyRow(Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
@@ -502,22 +502,22 @@ internal fun FilterChip(label: String?, icon: ImageVector?, selected: Boolean, c
         horizontalArrangement = Arrangement.Center
     ) {
         if (icon != null) Icon(icon, contentDescription, tint = if (selected) Color.White else ink, modifier = Modifier.size(17.dp))
-        if (label != null) Text(label, color = if (selected) Color.White else ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (label != null) Text(label, color = if (selected) Color.White else ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
 @Composable
 private fun SortLine(sort: LibrarySort, grid: Boolean, onSort: (LibrarySort) -> Unit, onToggleView: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 0.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 0.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable { menuOpen = true }.padding(vertical = 8.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Rounded.SwapVert, null, tint = ink, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(sort.label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Text(sort.label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, alignStart = true) {
                 LibraryMenuHeader("Sort by")
@@ -641,11 +641,11 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
 @Composable
 private fun LibraryEntryRow(entry: LibraryEntry, pinned: Boolean, callbacks: LibraryCallbacks, onTogglePin: () -> Unit) {
     PinnableEntry(entry, pinned, callbacks, onTogglePin, Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EntryCover(entry, 56.dp)
-            Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                Text(entry.title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(3.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(entry.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
                 EntrySubtitle(entry, pinned, 13f)
             }
         }
@@ -657,7 +657,7 @@ private fun LibraryGridTile(entry: LibraryEntry, pinned: Boolean, callbacks: Lib
     PinnableEntry(entry, pinned, callbacks, onTogglePin, Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             EntryCover(entry, null)
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(8.dp))
             Text(entry.title, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             EntrySubtitle(entry, pinned, 11.5f)
@@ -685,8 +685,8 @@ fun LibraryYouTubePlaylistsScreen(onBack: () -> Unit, onOpenYouTubePlaylist: (St
                 CoverTile(playlist.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f)
                     .feedArtworkBorder(RoundedCornerShape(12.dp)), corner = 12,
                     placeholder = if (playlist.browseId == "VLLM") Icons.Rounded.Star else Icons.AutoMirrored.Rounded.QueueMusic)
-                Spacer(Modifier.height(7.dp))
-                Text(playlist.title, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                Spacer(Modifier.height(8.dp))
+                Text(playlist.title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(playlist.subtitle ?: "YouTube Music", color = ink.copy(alpha = 0.5f),

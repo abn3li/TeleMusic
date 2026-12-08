@@ -114,7 +114,7 @@ internal fun TrackResultRow(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .youtubeTrackActions(track, onPlayClick, onDownloadClick)
-            .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {
@@ -122,13 +122,13 @@ internal fun TrackResultRow(
             if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(8.dp))
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Text(title, color = if (current) AppAccent else ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = if (current) AppAccent else ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Also yours (Telegram or the phone): its mark first, and it plays from there.
                 if (ownMark != null) {
                     val (icon, tint) = ownMark
                     androidx.compose.material3.Icon(icon, contentDescription = "In your library", tint = tint, modifier = Modifier.size(13.dp))
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(3.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
                 }
                 com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.YouTubeMark)
                 Text(artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

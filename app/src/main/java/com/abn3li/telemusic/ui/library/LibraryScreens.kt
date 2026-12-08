@@ -289,7 +289,7 @@ internal fun SongListPage(
                     if (query.isBlank()) emptyText else "No results",
                     color = ink.copy(alpha = 0.55f),
                     fontSize = 17.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                 )
             }
         }
@@ -424,8 +424,8 @@ internal fun AlbumGridItem(album: AlbumSummary, onClick: () -> Unit) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
     ) {
         CoverTile(album.albumArtUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 12)
-        Spacer(Modifier.height(7.dp))
-        Text(album.album, color = ink.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        Text(album.album, color = ink.copy(alpha = 0.9f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // The artist, as under every other cover (Home, Recently added).
         Text(
             album.artist,
@@ -502,17 +502,17 @@ private fun ArtistRow(artist: ArtistSummary, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(62.dp)
             .clickable(onClick = onClick)
-            .padding(start = 18.dp, end = 18.dp),
+            .padding(start = 16.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArtistAvatar(artist.albumArtUrl, 48)
         Text(
             artist.artist,
             color = ink,
-            fontSize = 16.5.sp,
+            fontSize = 17.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 15.dp)
+            modifier = Modifier.weight(1f).padding(start = 16.dp)
         )
         ChevronIcon()
     }
@@ -627,13 +627,13 @@ private fun PlaylistRow(label: String, tile: @Composable () -> Unit, detail: Str
             .fillMaxWidth()
             .height(76.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         tile()
         Column(Modifier.weight(1f).padding(start = 16.dp, end = 12.dp)) {
             Text(label, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = ink.copy(alpha = 0.5f), fontSize = 12.5.sp, maxLines = 1)
+            if (detail != null) Text(detail, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1)
         }
         ChevronIcon()
     }
@@ -674,7 +674,7 @@ internal fun NewPlaylistDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit
         AlertTextField(name, { name = it }, "Playlist name")
         if (offerYouTube) {
             if (sync.newPlaylists == com.abn3li.telemusic.data.settings.NewPlaylistPlace.ASK)
-                PlaylistPlaceChoice(chosenYouTube, { chosenYouTube = it }, Modifier.padding(top = 10.dp))
+                PlaylistPlaceChoice(chosenYouTube, { chosenYouTube = it }, Modifier.padding(top = 12.dp))
             AlertNote(if (toYouTube) sync.privacy.note else "On this phone, for YouTube and Telegram songs")
         }
     }

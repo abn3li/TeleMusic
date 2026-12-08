@@ -203,7 +203,7 @@ internal fun ArtworkPickerPage(
                     item(span = { GridItemSpan(3) }) {
                         Column {
                             // The cover now and the one picked, side by side in the middle.
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp),
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
                                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 CoverBox(song.displayArtwork, highlighted = false, label = "Now")
                                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = ink.copy(alpha = 0.35f),
@@ -213,11 +213,11 @@ internal fun ArtworkPickerPage(
                             // Title and Artist as one group, then the search itself on its own line.
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.field)) {
                                 PickerField("Title", title, { title = it }, ImeAction.Search) { if (title.isNotBlank()) search() }
-                                Box(Modifier.padding(start = 14.dp).fillMaxWidth().height(0.5.dp).background(ink.copy(alpha = 0.12f)))
+                                Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(ink.copy(alpha = 0.12f)))
                                 PickerField("Artist", artist, { artist = it }, ImeAction.Search) { if (title.isNotBlank()) search() }
                             }
                             Row(
-                                Modifier.padding(top = 10.dp).fillMaxWidth().height(42.dp).clip(RoundedCornerShape(21.dp))
+                                Modifier.padding(top = 12.dp).fillMaxWidth().height(42.dp).clip(RoundedCornerShape(21.dp))
                                     .background(AppAccent.copy(alpha = 0.14f))
                                     .clickable(enabled = title.isNotBlank() && !searching) { search() },
                                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
@@ -225,12 +225,12 @@ internal fun ArtworkPickerPage(
                                 if (searching) CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                                 else {
                                     Icon(Icons.Rounded.Search, null, tint = AppAccent, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text("Search", color = AppAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             if (sources.size > 1) {
-                                LazyRow(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LazyRow(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     // The picked cover is always one that's shown.
                                     fun show(s: String?) {
                                         source = s
@@ -275,7 +275,7 @@ internal fun ArtworkPickerPage(
                 Column(Modifier.fillMaxWidth().background(page).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)) {
                 if (albumSize > 1) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("All $albumSize songs in ${song.album}", color = ink, fontSize = 14.sp, maxLines = 2,
+                        Text("All $albumSize songs in ${song.album}", color = ink, fontSize = 15.sp, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
                         GroupSwitch(wholeAlbum, { wholeAlbum = it }, enabled = !saving)
                     }
@@ -300,7 +300,7 @@ internal fun ArtworkPickerPage(
                     contentAlignment = Alignment.Center
                 ) {
                     if (saving) CalmSpinner(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                    else Text("Use Artwork", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    else Text("Use Artwork", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 }
             }
@@ -313,22 +313,22 @@ private fun CoverBox(url: String?, highlighted: Boolean, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(112.dp)
-                .then(if (highlighted) Modifier.border(2.dp, AppAccent, RoundedCornerShape(13.dp)).padding(3.dp) else Modifier)
+                .then(if (highlighted) Modifier.border(2.dp, AppAccent, RoundedCornerShape(13.dp)).padding(4.dp) else Modifier)
                 .clip(RoundedCornerShape(10.dp)).background(LocalPalette.current.field),
             contentAlignment = Alignment.Center
         ) {
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(32.dp))
         }
-        Text(label, color = ink.copy(alpha = 0.5f), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(label, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
 /** A labelled field on one line, inside the Title/Artist group. */
 @Composable
 internal fun PickerField(label: String, value: String, onChange: (String) -> Unit, ime: ImeAction, onSearch: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ink.copy(alpha = 0.45f), fontSize = 14.sp, modifier = Modifier.width(56.dp))
+    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = ink.copy(alpha = 0.45f), fontSize = 15.sp, modifier = Modifier.width(56.dp))
         BasicTextField(
             value = value, onValueChange = onChange, singleLine = true,
             textStyle = TextStyle(color = ink, fontSize = 15.sp),
@@ -347,8 +347,8 @@ private fun ActionTile(icon: androidx.compose.ui.graphics.vector.ImageVector, la
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         Icon(icon, null, tint = ink.copy(alpha = 0.85f), modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(5.dp))
-        Text(label, color = ink.copy(alpha = 0.8f), fontSize = 12.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
     }
 }
 
@@ -362,12 +362,12 @@ private fun CoverTile(choice: ArtworkChoice, selected: Boolean, onClick: () -> U
         AsyncImage(choice.artworkUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         // Where it's from, small in a corner so it doesn't hide the cover's own lettering.
         if (choice.source.isNotEmpty()) Text(
-            choice.source, color = Color.White.copy(alpha = 0.9f), fontSize = 9.sp, lineHeight = 9.sp,
+            choice.source, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 13.sp,
             modifier = Modifier.align(Alignment.TopStart).padding(4.dp).clip(RoundedCornerShape(4.dp))
                 .background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 4.dp, vertical = 1.5.dp)
         )
         if (selected) Box(
-            Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(CircleShape).background(AppAccent),
+            Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(AppAccent),
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(13.dp)) }
     }

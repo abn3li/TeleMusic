@@ -47,7 +47,7 @@ fun NotFoundButton(count: Int, onClick: () -> Unit) {
         "$count ${if (count == 1) "Song" else "Songs"} Not Found  ›",
         color = AppAccent,
         fontSize = 15.sp,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center
     )
 }
@@ -72,12 +72,12 @@ fun NotFoundSongs(rows: List<SpotifyMissingEntity>, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
         ) {
             rows.forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(row.title, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(row.artists, color = ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Text("Skip", color = ink.copy(alpha = 0.5f), fontSize = 14.sp,
+                    Text("Skip", color = ink.copy(alpha = 0.5f), fontSize = 15.sp,
                         modifier = Modifier.clickable { scope.launch { app.spotifyImporter.skipMissing(row) } }.padding(8.dp))
                     Icon(Icons.Rounded.Search, contentDescription = "Search for ${row.title}", tint = AppAccent,
                         modifier = Modifier.clickable { searching = row }.padding(8.dp).size(22.dp))
@@ -120,7 +120,7 @@ private fun FindSong(row: SpotifyMissingEntity, onDone: () -> Unit) {
                 found == null || adding -> CircularProgressIndicator(
                     color = AppAccent, strokeWidth = 2.5.dp, modifier = Modifier.align(Alignment.Center).size(24.dp)
                 )
-                found.isEmpty() -> Text("Nothing found", color = ink.copy(alpha = 0.5f), fontSize = 14.sp,
+                found.isEmpty() -> Text("Nothing found", color = ink.copy(alpha = 0.5f), fontSize = 15.sp,
                     modifier = Modifier.align(Alignment.Center))
                 else -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     found.forEach { track ->

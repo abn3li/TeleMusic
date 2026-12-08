@@ -76,7 +76,7 @@ internal fun LibraryMergeSheet(
     // Stays until it's answered: Back and taps outside do nothing.
     // Drawn in the app's own window over everything, edge to edge; Back does nothing here.
     ContextMenuLayer(onDismissRequest = {}) {
-        Column(Modifier.fillMaxSize().background(GroupCardColor).systemBarsPadding().padding(top = 20.dp)) {
+        Column(Modifier.fillMaxSize().background(GroupCardColor).systemBarsPadding().padding(top = 24.dp)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier.size(58.dp).clip(RoundedCornerShape(16.dp))
@@ -90,10 +90,10 @@ internal fun LibraryMergeSheet(
                     "Albums and artists now show when you add them. Pick the ones to keep." +
                         (if (signedIn) " They're added to your YouTube account too." else "") +
                         (if (likeChoices.isNotEmpty()) " Liked Songs now holds your likes from the app and YouTube together." else ""),
-                    color = ink.copy(alpha = 0.62f), fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center
+                    color = ink.copy(alpha = 0.62f), fontSize = 15.sp, lineHeight = 19.sp, textAlign = TextAlign.Center
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { i, t ->
                     if (i > 0) Spacer(Modifier.width(8.dp))
                     FilterChip(t.label, null, selected = tab == t) { tab = t }
@@ -104,7 +104,7 @@ internal fun LibraryMergeSheet(
                     MergeTab.ALBUMS -> pickedAlbums.size == albumChoices.size
                     MergeTab.LIKED -> pickedLikes.size == likeChoices.size
                 }
-                Text(if (allPicked) "None" else "All", color = AppAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                Text(if (allPicked) "None" else "All", color = AppAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         when (tab) {
                             MergeTab.ARTISTS -> { pickedArtists.clear(); if (!allPicked) pickedArtists.addAll(artistChoices.map { it.artist }) }
@@ -115,8 +115,8 @@ internal fun LibraryMergeSheet(
             }
             if (tab == MergeTab.LIKED) Text(
                 "Liked in the app but not on YouTube yet. The ones you keep ticked are liked on YouTube too; a Telegram song is looked up there first.",
-                color = ink.copy(alpha = 0.55f), fontSize = 12.5.sp, lineHeight = 17.sp,
-                modifier = Modifier.padding(horizontal = 18.dp).padding(bottom = 6.dp)
+                color = ink.copy(alpha = 0.55f), fontSize = 13.sp, lineHeight = 17.sp,
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
             )
             LazyColumn(Modifier.weight(1f)) {
                 if (tab == MergeTab.LIKED) items(likeChoices, key = { "lk_" + it.telegramMessageId }) { song ->
@@ -132,11 +132,11 @@ internal fun LibraryMergeSheet(
                         picked = a.album in pickedAlbums) { if (!pickedAlbums.remove(a.album)) pickedAlbums.add(a.album) }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 24.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 24.dp)) {
                 val count = pickedAlbums.size + pickedArtists.size + pickedLikes.size
                 Text("${pickedAlbums.size} albums, ${pickedArtists.size} artists" +
                         (if (likeChoices.isNotEmpty()) ", ${pickedLikes.size} likes" else "") + if (signedIn) " • also on YouTube" else "",
-                    color = ink.copy(alpha = 0.55f), fontSize = 12.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    color = ink.copy(alpha = 0.55f), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Box(
                     Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp))
@@ -146,7 +146,7 @@ internal fun LibraryMergeSheet(
                                 likeChoices.filter { it.telegramMessageId in pickedLikes })
                         },
                     contentAlignment = Alignment.Center
-                ) { Text(if (count > 0) "Add $count" else "Add Selected", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (count > 0) "Add $count" else "Add Selected", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                 Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onStartFresh),
                     contentAlignment = Alignment.Center) {
                     Text("Start Fresh", color = ink.copy(alpha = 0.75f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -158,12 +158,12 @@ internal fun LibraryMergeSheet(
 
 @Composable
 private fun MergeRow(title: String, subtitle: String, art: String?, round: Boolean, picked: Boolean, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (round) ArtistAvatar(art, 48)
         else CoverTile(art, Modifier.size(48.dp), corner = 6, placeholder = Icons.Rounded.Album)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = ink.copy(alpha = 0.55f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
             Modifier.size(24.dp).clip(CircleShape)

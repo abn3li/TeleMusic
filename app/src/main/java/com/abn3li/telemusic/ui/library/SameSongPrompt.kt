@@ -44,7 +44,7 @@ internal fun SameSongPrompt(app: TgMusicApp) {
             actions = listOf(AlertAction("No") { ask.answer(false) }, AlertAction("Yes", bold = true) { ask.answer(true) })
         ) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = 0.06f)).padding(9.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = 0.06f)).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 coil.compose.AsyncImage(ask.found.thumbnailUrl, null, contentScale = ContentScale.Crop,
@@ -53,8 +53,8 @@ internal fun SameSongPrompt(app: TgMusicApp) {
                 Column(Modifier.weight(1f)) {
                     Text(ask.found.title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val length = "%d:%02d".format(java.util.Locale.US, ask.found.durationSeconds / 60, ask.found.durationSeconds % 60)
-                    Text("${ask.found.artist} • $length • YouTube", color = ink.copy(alpha = 0.5f), fontSize = 12.5.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                    Text("${ask.found.artist} • $length • YouTube", color = ink.copy(alpha = 0.5f), fontSize = 13.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

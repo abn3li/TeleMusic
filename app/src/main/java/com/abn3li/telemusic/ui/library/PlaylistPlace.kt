@@ -33,7 +33,7 @@ internal fun <T> SegmentedChoice(options: List<Pair<T, String>>, selected: T, on
                     .background(if (value == selected) chosen else Color.Transparent)
                     .semantics { this.selected = value == selected }
                     .clickable(role = Role.RadioButton) { onChange(value) }
-                    .padding(vertical = 7.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) { Text(label, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
         }

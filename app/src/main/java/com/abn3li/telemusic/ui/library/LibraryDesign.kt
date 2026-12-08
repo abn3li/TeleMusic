@@ -265,7 +265,7 @@ private fun LargeTitleListBody(
                     // With a pinned button, the title's own buttons sit just before its place.
                     LargeTitle(title, if (pinnedButton != null) { {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (titleTrailing != null) { titleTrailing(); Spacer(Modifier.width(10.dp)) }
+                            if (titleTrailing != null) { titleTrailing(); Spacer(Modifier.width(12.dp)) }
                             Spacer(Modifier.size(PinnedButtonSize))
                         }
                     } } else titleTrailing, { titleAlpha })
@@ -316,7 +316,7 @@ private fun LargeTitleListBody(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = statusBar + 6.dp, end = 14.dp)
+                    .padding(top = statusBar + 8.dp, end = 16.dp)
                     .size(PinnedButtonSize)
                     .graphicsLayer { alpha = if (stickyContent == null) 1f else titleAlpha }
                     .frostedSurface(backdrop, shape = CircleShape, glass = pinnedGlass(LocalPalette.current.isLight))
@@ -384,13 +384,13 @@ internal fun LargeTitleGrid(
                 if ((captureForDock || showSmallTitle || stuck) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
                 else Modifier
             ),
-            horizontalArrangement = Arrangement.spacedBy(15.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = LibraryBarHeight + statusBar)
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = LibraryBarHeight + statusBar)
         ) {
             item("large_title", span = { GridItemSpan(2) }) { LargeTitle(title, null, { titleAlpha }, grid = true) }
             if (stickyContent != null) {
-                item("sticky_space", span = { GridItemSpan(2) }) { Spacer(Modifier.height(SearchStickyHeight - 20.dp)) }
+                item("sticky_space", span = { GridItemSpan(2) }) { Spacer(Modifier.height(SearchStickyHeight - 24.dp)) }
             }
             content()
             item("bottom_inset", span = { GridItemSpan(2) }) { Spacer(Modifier.height(bottomInset)) }
@@ -433,7 +433,7 @@ private fun LargeTitle(title: String, trailing: (@Composable () -> Unit)?, alpha
         Text(
             title,
             color = ink,
-            fontSize = 35.sp,
+            fontSize = 34.sp,
             lineHeight = 40.sp,
             fontWeight = FontWeight.Bold,
             // Big text reads tighter: the page titles close up like large headings do.
@@ -499,7 +499,7 @@ private fun LibraryTitleBar(
                 tint = AppAccent,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 14.dp)
+                    .padding(start = 16.dp)
                     .size(22.dp)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack)
             )
@@ -510,11 +510,11 @@ private fun LibraryTitleBar(
             exit = fadeOut(tween(120)),
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 70.dp)
         ) {
-            Text(title, color = ink, fontSize = 18.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (actions != null) {
             Row(
-                Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
+                Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions
             )
@@ -561,12 +561,12 @@ internal fun LibrarySearchField(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp)
-            .padding(top = 5.dp, bottom = 12.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = 12.dp)
             .height(44.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(LibraryFieldColor)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f)) {
@@ -627,9 +627,9 @@ internal fun PlayShuffleButtons(
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 15.dp)) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp)) {
         TopActionButton(Icons.Rounded.PlayArrow, "Play", enabled, onPlay, Modifier.weight(1f))
-        Spacer(Modifier.width(15.dp))
+        Spacer(Modifier.width(16.dp))
         TopActionButton(Icons.Rounded.Shuffle, "Shuffle", enabled, onShuffle, Modifier.weight(1f))
     }
 }
@@ -656,7 +656,7 @@ private fun TopActionButton(icon: ImageVector, label: String, enabled: Boolean, 
         horizontalArrangement = Arrangement.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(4.dp))
         Text(label, color = tint, fontSize = 17.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -799,12 +799,12 @@ internal fun LibrarySubmenu(title: String, current: String, gapBefore: Boolean =
         if (gapBefore) LibraryMenuGroupGap()
         if (nav == null) return
         Row(
-            Modifier.fillMaxWidth().height(40.dp).clickable { nav.page = title }.padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().height(40.dp).clickable { nav.page = title }.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(title, color = ink, fontSize = 15.sp)
-            Text(current, color = ink.copy(alpha = 0.5f), fontSize = 13.5.sp, textAlign = TextAlign.End, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp, end = 6.dp))
+            Text(current, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp, end = 8.dp))
             Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = ink.copy(alpha = 0.45f), modifier = Modifier.size(12.dp))
         }
         return
@@ -817,7 +817,7 @@ internal fun LibrarySubmenu(title: String, current: String, gapBefore: Boolean =
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(13.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
     CompositionLocalProvider(LocalMenuPage provides title) {
@@ -859,9 +859,9 @@ internal fun LibraryMenuItem(
         }
         Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = color, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (detail != null && enabled) Text(detail, color = ink.copy(alpha = 0.45f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+            if (detail != null && enabled) Text(detail, color = ink.copy(alpha = 0.45f), fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         }
-        if (!enabled && detail != null) Text(detail, color = color, fontSize = 12.sp, maxLines = 1)
+        if (!enabled && detail != null) Text(detail, color = color, fontSize = 13.sp, maxLines = 1)
         else if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
     }
 }
@@ -873,8 +873,8 @@ internal fun LibraryMenuHeader(text: String) {
     Text(
         text,
         color = ink.copy(alpha = 0.5f),
-        fontSize = 12.sp,
-        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 7.dp, bottom = 6.dp)
+        fontSize = 13.sp,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
     )
     LibraryMenuDivider()
 }
