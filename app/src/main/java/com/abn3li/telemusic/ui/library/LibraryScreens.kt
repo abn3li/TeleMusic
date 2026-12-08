@@ -445,26 +445,32 @@ internal fun CoverTile(url: String?, modifier: Modifier, corner: Int, placeholde
 /** [CoverTile] for a playlist's [urls]: four make a 2x2 cover. */
 @Composable
 internal fun CoverTile(urls: List<String>, modifier: Modifier, corner: Int, placeholder: ImageVector = Icons.Rounded.MusicNote) {
-    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(LibraryTileColor), contentAlignment = Alignment.Center) {
-        Icon(placeholder, null, tint = Color(0xFFC7C7CC), modifier = Modifier.fillMaxSize(0.42f))
-        CoverImages(urls, Modifier.fillMaxSize())
+    // While the picture loads, a shimmering tile in the page's own colour; the icon only when
+    // there's no picture at all.
+    var shown by remember(urls) { mutableStateOf(false) }
+    var failed by remember(urls) { mutableStateOf(false) }
+    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
+        if (urls.isEmpty() || failed) Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxSize(0.42f))
+        else if (!shown) SkeletonBlock(Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape)
+        CoverImages(urls, Modifier.fillMaxSize(), onShown = { shown = true }, onFailed = { failed = true })
     }
 }
 
 /** Four images as a 2x2 grid, otherwise the first one filling [modifier]'s space. */
 @Composable
-internal fun CoverImages(urls: List<String>, modifier: Modifier) {
+internal fun CoverImages(urls: List<String>, modifier: Modifier, onShown: () -> Unit = {}, onFailed: () -> Unit = {}) {
     if (urls.size >= 4) {
         Column(modifier) {
             for (row in 0..1) Row(Modifier.weight(1f).fillMaxWidth()) {
                 for (column in 0..1) AsyncImage(
                     model = urls[row * 2 + column], contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
+                    modifier = Modifier.weight(1f).fillMaxHeight(), onSuccess = { onShown() }
                 )
             }
         }
     } else if (urls.isNotEmpty()) {
-        AsyncImage(model = urls[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+        AsyncImage(model = urls[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier,
+            onSuccess = { onShown() }, onError = { onFailed() })
     }
 }
 

@@ -295,7 +295,7 @@ private fun SuggestionsList(state: NowPlayingUiState, viewModel: NowPlayingViewM
     YouTubeContextHost {
         val current = related.videoId == state.song?.youtubeVideoId
         if (!current || related.loading) {
-            Box(Modifier.fillMaxSize().padding(bottom = 40.dp), contentAlignment = Alignment.Center) { CalmSpinner() }
+            com.abn3li.telemusic.ui.library.SkeletonSongRows(count = 7)
         } else if (related.error != null || related.tracks.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 26.dp).padding(bottom = 40.dp),

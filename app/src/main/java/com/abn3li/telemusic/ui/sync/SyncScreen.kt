@@ -496,9 +496,7 @@ private fun LazyListScope.chatPicker(
     }
     when {
         state.isLoadingChats -> item("loading") {
-            Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                CalmSpinner(color = AppAccent)
-            }
+            com.abn3li.telemusic.ui.library.SkeletonSongRows(count = 7, art = 44.dp, round = true, modifier = Modifier.padding(top = 8.dp))
         }
         state.loadChatsError != null -> item("load_error") {
             GroupHeader("Chats")

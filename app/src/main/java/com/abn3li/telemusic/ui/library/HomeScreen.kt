@@ -138,9 +138,22 @@ fun HomeScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val homeFeeds by app.settingsStore.homeFeeds.collectAsState()
-    val waitingForFeed = homeFeeds.youtube && newReleases.isLoading &&
+    val feedMissing = homeFeeds.youtube &&
         if (newReleases.account.signedIn) newReleases.personal.isNullOrEmpty()
         else newReleases.section?.items.isNullOrEmpty() && newReleases.community?.items.isNullOrEmpty()
+    // Whether the phone has a connection: told by the system when it changes, nothing polled.
+    // Coming back online fetches the feed that was missing.
+    val online = rememberOnline { newReleasesViewModel.retryIfMissing() }
+    val waitingForFeed = feedMissing && newReleases.isLoading && online
+    // No connection, or the feed came back empty: say so instead of loading forever.
+    val feedUnavailable = feedMissing && (!online || !newReleases.isLoading)
+    // While the feed loads, the rest of Home waits with it so the page appears in one go, not
+    // shoved down when the feed lands - a few seconds at most.
+    var waitedLongEnough by remember { mutableStateOf(false) }
+    LaunchedEffect(waitingForFeed) {
+        if (waitingForFeed) { kotlinx.coroutines.delay(6000); waitedLongEnough = true }
+    }
+    val holdLocal = waitingForFeed && !waitedLongEnough
     val refresh = rememberPullToRefreshState()
     var refreshing by remember { mutableStateOf(false) }
     val refreshScope = rememberCoroutineScope()
@@ -229,9 +242,7 @@ fun HomeScreen(
                         color = ink.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
                 }
                 else -> item("mood_loading") {
-                    Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(144.dp), contentAlignment = Alignment.Center) {
-                        CalmSpinner(Modifier.size(28.dp), strokeWidth = 2.dp)
-                    }
+                    SkeletonTileRows(modifier = Modifier.padding(top = 16.dp))
                 }
             }
         } else if (heroes.isNotEmpty()) {
@@ -241,11 +252,15 @@ fun HomeScreen(
 
         // Cached shelves stay visible during refresh; animate only while the feed is missing.
         if (waitingForFeed && !refreshing) item("feed_loading") {
-            Box(
-                Modifier.fillMaxWidth().height(144.dp).semantics { contentDescription = "Loading feed" },
-                contentAlignment = Alignment.Center
-            ) {
-                CalmSpinner(Modifier.size(28.dp), strokeWidth = 2.dp)
+            Column { SkeletonShelf(); SkeletonShelf(); if (holdLocal) SkeletonShelf() }
+        }
+        if (feedUnavailable && !refreshing) item("feed_unavailable") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)) {
+                Text(if (online) "Couldn't load your feed" else "No internet connection",
+                    color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(if (online) "Pull down to try again." else "Your feed will load when you're back online.",
+                    color = ink.copy(alpha = 0.55f), fontSize = 15.sp)
             }
         }
 
@@ -253,12 +268,12 @@ fun HomeScreen(
         personal.forEachIndexed { index, shelf -> youTubeShelf(shelf, index, onPlayTracks, onOpenCollection) }
 
 
-        if (homeFeeds.telegram && home.recentlyPlayed.isNotEmpty()) {
+        if (homeFeeds.telegram && !holdLocal && home.recentlyPlayed.isNotEmpty()) {
             item("recent_played_header") { HomeSectionHeader("Recently Played") }
             item("recent_played") { SongShelf(home.recentlyPlayed, callbacks) }
         }
 
-        if (homeFeeds.telegram && (home.dailyMix.isNotEmpty() || home.rediscover.isNotEmpty())) {
+        if (homeFeeds.telegram && !holdLocal && (home.dailyMix.isNotEmpty() || home.rediscover.isNotEmpty())) {
             item("mixes_header") { HomeSectionHeader("Made for You") }
             item("mixes") {
                 LazyRow(ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -272,12 +287,12 @@ fun HomeScreen(
             }
         }
 
-        if (homeFeeds.telegram && home.recentlyAdded.isNotEmpty()) {
+        if (homeFeeds.telegram && !holdLocal && home.recentlyAdded.isNotEmpty()) {
             item("recent_added_header") { HomeSectionHeader("Recently Added") }
             item("recent_added") { SongShelf(home.recentlyAdded, callbacks) }
         }
 
-        if (homeFeeds.telegram && topArtists.isNotEmpty()) {
+        if (homeFeeds.telegram && !holdLocal && topArtists.isNotEmpty()) {
             item("artists_header") { HomeSectionHeader("Top Artists") }
             item("artists") {
                 LazyRow(ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1041,4 +1056,35 @@ private fun HomeCoverShelf(
             CoverCaption(entry, current, top = 8.dp)
         }
     }
+}
+
+/** Whether the phone has a working connection, kept current by the system's network callback
+ * (no polling). [onBack] runs when it comes back after being lost. */
+@Composable
+private fun rememberOnline(onBack: () -> Unit): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(android.net.ConnectivityManager::class.java) }
+    fun now(): Boolean = manager?.getNetworkCapabilities(manager.activeNetwork)?.let {
+        it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } == true
+    var online by remember { mutableStateOf(now()) }
+    val back by androidx.compose.runtime.rememberUpdatedState(onBack)
+    DisposableEffect(manager) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            // Online once the system has checked the network really reaches the internet.
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                val ok = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                main.post { if (ok && !online) { online = true; back() } else if (!ok) online = false }
+            }
+            // The default network gone: offline until another one is checked (the system's own
+            // record can still name the lost one at this moment).
+            override fun onLost(network: android.net.Network) { main.post { online = false } }
+        }
+        runCatching { manager?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { manager?.unregisterNetworkCallback(callback) } }
+    }
+    return online
 }
