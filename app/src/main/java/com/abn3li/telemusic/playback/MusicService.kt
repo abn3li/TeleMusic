@@ -452,6 +452,8 @@ class MusicService : MediaLibraryService() {
             val uri = if (song != null) {
                 val videoId = song.youtubeVideoId ?: return@launch
                 repository.invalidateStreamCache(videoId)
+                // A music video plays as its song version: that's the link that ran out.
+                repository.invalidateStreamCache(com.abn3li.telemusic.data.youtube.SongVersions.playbackId(this@MusicService, videoId))
                 withContext(Dispatchers.IO) { repository.resolvePlaybackUri(song) } ?: return@launch
             } else {
                 // A stream played from search or Discovery: no library row, so its video id

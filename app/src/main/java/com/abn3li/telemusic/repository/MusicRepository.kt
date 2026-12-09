@@ -78,6 +78,8 @@ private const val THUMBNAIL_BATCH = 60
 private const val THUMBNAIL_OFFLINE_STREAK = 3
 
 private const val NO_INTERNET = "no internet connection"
+// How long the first play of a YouTube song waits to learn whether it's a video with a song version.
+private const val VERSION_LOOKUP_MS = 2_500L
 
 /** What playing a song resolves to - see MusicRepository.resolvePlayback. */
 sealed interface PlaybackResolution {
@@ -521,7 +523,12 @@ class MusicRepository(
                 freed += size
             }
         }
-        song.youtubeVideoId?.let { freed += youtubeAudioCache.removeVideo(it) }
+        song.youtubeVideoId?.let { video ->
+            freed += youtubeAudioCache.removeVideo(video)
+            // A music video plays as its song version, cached under that id.
+            com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, video).takeIf { it != video }
+                ?.let { freed += youtubeAudioCache.removeVideo(it) }
+        }
         freed += flacCache.evictSong(song.telegramMessageId.toString())
         return freed
     }
@@ -752,8 +759,10 @@ class MusicRepository(
      * at all), so callers can try this first and fall back to their existing local/TDLib logic
      * unchanged - see NowPlayingViewModel/MusicService's own playback resolution. */
     suspend fun resolveDirectPlaybackUri(song: SongEntity): Uri? {
-        val videoId = song.youtubeVideoId ?: return null
+        if (song.youtubeVideoId == null) return null
         if (song.localFilePath != null) return null
+        // A music video plays as its song version (the album's audio, which lyrics are timed to).
+        val videoId = playbackVideoId(song)
         // All of it already on the phone: nothing to look up.
         withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(videoId) }?.let { return it }
         val outcome = ytDlpRepository.resolveStreamUrl(videoId, DownloadQuality.BEST.formatSelector)
@@ -767,6 +776,21 @@ class MusicRepository(
             }
         }
         return stream.streamUrl.toUri()
+    }
+
+    /**
+     * The YouTube id that plays for [song]: its own, or - for a music video - its song version
+     * (see SongVersions). A video is looked up once (a few seconds at most), then remembered.
+     */
+    suspend fun playbackVideoId(song: SongEntity): String {
+        val videoId = song.youtubeVideoId ?: return ""
+        if (!com.abn3li.telemusic.data.youtube.SongVersions.known(appContext, videoId)) {
+            val app = appContext as com.abn3li.telemusic.TgMusicApp
+            kotlinx.coroutines.withTimeoutOrNull(VERSION_LOOKUP_MS) {
+                app.discoveryRepository.songVersion(videoId, song.title, song.artist, song.durationSeconds)
+            }?.let { com.abn3li.telemusic.data.youtube.SongVersions.savePair(appContext, videoId, it.pair) }
+        }
+        return com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, videoId)
     }
 
     /** [song]'s FLAC kept by the automatic upgrade, while the upgrade is on. */
@@ -850,7 +874,8 @@ class MusicRepository(
 
     private suspend fun resolveYouTubePlayback(song: SongEntity): PlaybackResolution {
         // Heard before and all on the phone: plays at once, with or without internet.
-        withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(song.youtubeVideoId!!) }
+        withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(
+            com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, song.youtubeVideoId!!)) }
             ?.let { return PlaybackResolution.Playable(it) }
         // A network that can't reach the internet: say so now. With none at all (airplane mode)
         // yt-dlp is still asked, as that's also a hand-over moment; offline it fails at once.
@@ -1727,7 +1752,8 @@ class MusicRepository(
 
         // The song's own video finds its YouTube Music lyrics directly - not for a custom search,
         // which asks about another title.
-        val videoId = song.youtubeVideoId.takeIf { query === song }
+        // A video plays as its song version: its lyrics are that recording's.
+        val videoId = song.youtubeVideoId?.takeIf { query === song }?.let { com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, it) }
 
         if (!force) {
             val cached = lyricsCache.get(songKey)
@@ -1758,7 +1784,9 @@ class MusicRepository(
     /** The Lyrics source picker: asks only [provider]. A find replaces the song's lyrics (and its
      * cache entry); nothing found leaves what's there. */
     suspend fun fetchLyricsFrom(song: SongEntity, provider: LyricsProvider): LyricsSearch {
-        val search = lyricsRepository.fetchFrom(provider, song.title, song.artist, song.durationSeconds.takeIf { it > 0 }, song.youtubeVideoId)
+        val search = lyricsRepository.fetchFrom(provider, song.title, song.artist, song.durationSeconds.takeIf { it > 0 },
+            song.youtubeVideoId?.let { com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, it) },
+            identify = LyricsProvider.LRC_RED.name !in settingsStore.lyricsSourcesOff)
         search.result?.let { saveLyrics(song, listOf(lyricsRepository.cacheKey(song.title, song.artist)), it) }
         return search
     }
@@ -1868,7 +1896,7 @@ class MusicRepository(
         if (song.isLocalImport) return song.localFilePath ?: error("Local import ${song.telegramMessageId} has no file path")
         if (song.youtubeVideoId != null && song.localFilePath == null) {
             val destDir = File(appContext.filesDir, "youtube_downloads")
-            val outcome = ytDlpRepository.download(song.youtubeVideoId, destDir, song.telegramMessageId.toString(), DownloadQuality.BEST.formatSelector)
+            val outcome = ytDlpRepository.download(playbackVideoId(song), destDir, song.telegramMessageId.toString(), DownloadQuality.BEST.formatSelector)
             val downloaded = outcome.getOrThrow()
             importDownloadedSong(downloaded, song.telegramMessageId, song.youtubeVideoId,
                 com.abn3li.telemusic.data.browse.BrowseTrack(song.youtubeVideoId, song.title, song.artist, song.albumArtUrl, song.durationSeconds))

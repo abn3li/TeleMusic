@@ -405,6 +405,30 @@ class DiscoveryRepository(
     private val artistOfVideoCache = java.util.concurrent.ConcurrentHashMap<String, BrowseCollection>()
 
     /**
+     * Whether [videoId] is a music video and, if so, its song version (see SongVersions): YouTube
+     * Music's own pairing when the account is signed in (with the time map between the two), else
+     * a song of the same name and artist, no longer than the video, from a Songs search. Null when
+     * the answer couldn't be read (try again later); a [SongVersions.Lookup] otherwise.
+     */
+    suspend fun songVersion(videoId: String, title: String, artist: String, seconds: Int): com.abn3li.telemusic.data.youtube.SongVersions.Lookup? =
+        withContext(Dispatchers.IO) {
+            val next = runCatching { client.next(videoId) }.getOrNull() ?: return@withContext null
+            // An answer without the video's own row (a refusal, an empty page) says nothing:
+            // asked again next time rather than remembered as "no song version".
+            val lookup = com.abn3li.telemusic.data.youtube.SongVersions.parseNext(next, videoId) ?: return@withContext null
+            if (!lookup.isVideo || lookup.pair != null) return@withContext lookup
+            val songs = runCatching { BrowseParser.parseSearchSongs(client.search("$title $artist".trim(), SearchFilter.SONGS)) }
+                .getOrNull() ?: return@withContext null
+            val match = songs.take(6).firstOrNull { song ->
+                song.videoId != videoId &&
+                    RecordingMatch.sameSong(title, artist, song.title, song.artist) &&
+                    (seconds <= 0 || song.durationSeconds <= 0 || song.durationSeconds <= seconds + 5)
+            } ?: return@withContext lookup
+            com.abn3li.telemusic.data.youtube.SongVersions.Lookup(true,
+                com.abn3li.telemusic.data.youtube.SongVersions.Pair(match.videoId, emptyList()))
+        }
+
+    /**
      * Who made [videoId], as a page to open: the artist in the song's own byline on YouTube Music
      * (or a podcast episode's show). Failing that, the closest artist found by [name]. Remembered
      * per song for the run.

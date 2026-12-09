@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.nowplaying
 
+import com.abn3li.telemusic.data.youtube.SongVersions
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -508,7 +509,7 @@ class NowPlayingViewModel(
                 ?: return@launch).let { repository.withLyrics(it) }
             val rawLrc = song.lyricsSynced.takeIf { !it.isNullOrBlank() }
                 ?: song.lyricsPlain.takeIf { !it.isNullOrBlank() && it.contains("[00:") }
-            val lines = withContext(Dispatchers.Default) { rawLrc?.let(::parseLrc).orEmpty() }
+            val lines = withContext(Dispatchers.Default) { rawLrc?.let { timedLines(song, it) }.orEmpty() }
             // resetPosition=false is the reconnect-to-an-already-playing-song path (see init{}'s
             // own doc) - that song is somewhere in the middle of playing, not starting over, so
             // pull its REAL current position/playing state from the controller instead of
@@ -552,6 +553,74 @@ class NowPlayingViewModel(
     }
 
     /** Opening Lyrics: saved lyrics (or a recent "none found") answer without searching. */
+    /**
+     * Lyrics as they play: on a kept music video, moved from the song version's times onto the
+     * video's (YouTube's own map between the two); then the song's own nudge, set by hand.
+     */
+    private fun timedLines(song: SongEntity, raw: String): List<LyricLine> {
+        val parsed = parseLrc(raw)
+        // Lyrics with every line at the same moment aren't timed at all: shown as plain text.
+        if (parsed.size > 2 && parsed.all { it.timeMs == parsed[0].timeMs }) return emptyList()
+        val video = song.youtubeVideoId
+        val segments = if (video != null && SongVersions.keepsVideo(context, video)) SongVersions.pairOf(context, video)?.segments.orEmpty() else emptyList()
+        val offset = SongVersions.lyricsOffset(context, song.telegramMessageId)
+        if (segments.isEmpty() && offset == 0L) return parsed
+        fun at(ms: Long) = (if (segments.isEmpty()) ms else SongVersions.songToVideo(segments, ms)) + offset
+        return parsed.map { line -> line.copy(timeMs = at(line.timeMs), words = line.words.map { it.copy(timeMs = at(it.timeMs)) }) }
+    }
+
+    /** Re-times the lyrics on screen (after a nudge, or a switch between song and video). */
+    private fun retimeLyrics() {
+        val song = _uiState.value.song ?: return
+        val raw = song.lyricsSynced.takeIf { !it.isNullOrBlank() }
+            ?: song.lyricsPlain.takeIf { !it.isNullOrBlank() && it.contains("[00:") } ?: return
+        viewModelScope.launch {
+            val lines = withContext(Dispatchers.Default) { timedLines(song, raw) }
+            if (_uiState.value.song?.telegramMessageId == song.telegramMessageId) _uiState.value = _uiState.value.copy(lyricLines = lines)
+        }
+    }
+
+    /** The current song's lyrics nudge, in ms (positive: later). */
+    fun lyricsOffsetMs(): Long = _uiState.value.song?.let { SongVersions.lyricsOffset(context, it.telegramMessageId) } ?: 0L
+
+    fun nudgeLyrics(deltaMs: Long): Long {
+        val song = _uiState.value.song ?: return 0L
+        val next = (SongVersions.lyricsOffset(context, song.telegramMessageId) + deltaMs).coerceIn(-10_000L, 10_000L)
+        SongVersions.setLyricsOffset(context, song.telegramMessageId, next)
+        retimeLyrics()
+        return next
+    }
+
+    /** For a YouTube music video that has a song version: whether the video itself is kept.
+     * Null when there's no choice to make. */
+    fun keepsVideo(): Boolean? {
+        val video = _uiState.value.song?.youtubeVideoId ?: return null
+        SongVersions.pairOf(context, video) ?: return null
+        return SongVersions.keepsVideo(context, video)
+    }
+
+    /** Plays the music video itself ([keep]) or its song version, from the same moment. */
+    fun keepVideo(keep: Boolean) {
+        val song = _uiState.value.song ?: return
+        val video = song.youtubeVideoId ?: return
+        val segments = SongVersions.pairOf(context, video)?.segments ?: return
+        if (SongVersions.keepsVideo(context, video) == keep) return
+        // Held while the other version loads, so the moment it starts from is where this one stopped.
+        playbackController.pause()
+        val position = playbackController.currentPositionMs()
+        val target = when {
+            segments.isEmpty() -> position
+            keep -> SongVersions.songToVideo(segments, position)
+            else -> SongVersions.videoToSong(segments, position)
+        }
+        SongVersions.keepVideo(context, video, keep)
+        viewModelScope.launch {
+            startPlayback(song)
+            playbackController.seekTo(target.coerceAtLeast(0L))
+            retimeLyrics()
+        }
+    }
+
     fun fetchLyricsOnDemand() {
         val song = _uiState.value.song ?: return
         fetchLyrics(song) { repository.fetchLyricsForSong(song) }
@@ -654,7 +723,7 @@ class NowPlayingViewModel(
             val synced = if (result != null) result.synced else freshDbSong?.lyricsSynced ?: song.lyricsSynced
             val rawLrc = synced.takeIf { !it.isNullOrBlank() }
                 ?: plain.takeIf { !it.isNullOrBlank() && it.contains("[00:") }
-            val lines = withContext(Dispatchers.Default) { rawLrc?.let(::parseLrc).orEmpty() }
+            val lines = withContext(Dispatchers.Default) { rawLrc?.let { timedLines(song, it) }.orEmpty() }
 
             if (_uiState.value.song?.telegramMessageId != song.telegramMessageId) return@launch
             // state.song carries the lyrics too: the plain-lyrics view reads song.lyricsPlain,
@@ -788,7 +857,7 @@ class NowPlayingViewModel(
 
             val rawLrc = song.lyricsSynced.takeIf { !it.isNullOrBlank() }
                 ?: song.lyricsPlain.takeIf { !it.isNullOrBlank() && it.contains("[00:") }
-            val lines = withContext(Dispatchers.Default) { rawLrc?.let(::parseLrc).orEmpty() }
+            val lines = withContext(Dispatchers.Default) { rawLrc?.let { timedLines(song, it) }.orEmpty() }
 
             val initialPos = if (songIdOverride != null) 0L else playbackController.currentPositionMs()
 
