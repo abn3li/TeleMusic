@@ -458,19 +458,31 @@ internal fun CoverTile(urls: List<String>, modifier: Modifier, corner: Int, plac
 
 /** Four images as a 2x2 grid, otherwise the first one filling [modifier]'s space. */
 @Composable
-internal fun CoverImages(urls: List<String>, modifier: Modifier, onShown: () -> Unit = {}, onFailed: () -> Unit = {}) {
+internal fun CoverImages(urls: List<String>, modifier: Modifier, onShown: () -> Unit = {}, onFailed: () -> Unit = {}, fade: Boolean = false) {
     if (urls.size >= 4) {
         Column(modifier) {
             for (row in 0..1) Row(Modifier.weight(1f).fillMaxWidth()) {
                 for (column in 0..1) AsyncImage(
-                    model = urls[row * 2 + column], contentDescription = null, contentScale = ContentScale.Crop,
+                    model = if (fade) fadingPicture(urls[row * 2 + column]) else urls[row * 2 + column], contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.weight(1f).fillMaxHeight(), onSuccess = { onShown() }
                 )
             }
         }
     } else if (urls.isNotEmpty()) {
-        AsyncImage(model = urls[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier,
+        AsyncImage(model = if (fade) fadingPicture(urls[0]) else urls[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier,
             onSuccess = { onShown() }, onError = { onFailed() })
+    }
+}
+
+/** A page's picture that fades in when it first arrives; one already in memory shows at once. */
+@Composable
+internal fun fadingPicture(url: Any, standIn: String? = null): coil.request.ImageRequest {
+    val context = LocalContext.current
+    return remember(url, standIn) {
+        coil.request.ImageRequest.Builder(context).data(url).crossfade(320)
+            // The tile it was opened from, already in memory: shown at once while the big one loads.
+            .apply { if (standIn != null && standIn != url) placeholderMemoryCacheKey(standIn) }
+            .build()
     }
 }
 

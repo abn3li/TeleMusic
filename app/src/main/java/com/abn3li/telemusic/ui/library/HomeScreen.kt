@@ -446,8 +446,12 @@ private fun HomeHeroCard(hero: HomeHero, current: Boolean, playing: Boolean, onC
         hero.item != null -> Modifier.youtubeCollectionActions(hero.item, onClick)
         else -> Modifier
     }
+    // Until its cover arrives the card shimmers like the rest of a loading page, then the cover fades in.
+    var loaded by remember(art) { mutableStateOf(false) }
     Box(modifier.clip(HeroShape).background(LibraryFieldColor).then(actions)) {
-        coil.compose.AsyncImage(model = art, contentDescription = null, error = coil.compose.rememberAsyncImagePainter(small),
+        if (!loaded) SkeletonBlock(Modifier.matchParentSize(), HeroShape)
+        coil.compose.AsyncImage(model = art?.let { fadingPicture(it) }, contentDescription = null, error = coil.compose.rememberAsyncImagePainter(small),
+            onSuccess = { loaded = true }, onError = { loaded = true },
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize())
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.55f).align(Alignment.BottomCenter).background(HeroShade))
         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {

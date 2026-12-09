@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.Icons
@@ -104,7 +106,9 @@ internal fun TrackResultRow(
     onDownloadClick: () -> Unit,
     onPlayClick: () -> Unit,
     onPlayNext: () -> Unit,
-    ownMark: Pair<androidx.compose.ui.graphics.vector.ImageVector, Color>? = null
+    ownMark: Pair<androidx.compose.ui.graphics.vector.ImageVector, Color>? = null,
+    // An album's song: its number in place of the cover every row would repeat.
+    number: Int? = null
 ) {
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(null, track.videoId)
@@ -118,12 +122,17 @@ internal fun TrackResultRow(
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box {
+        if (number != null) Box(Modifier.width(28.dp).height(44.dp), contentAlignment = Alignment.Center) {
+            if (current) Box(Modifier.size(24.dp)) { PlayingMark(playback.isPlaying, AppAccent, scrim = null) }
+            else Text("$number", color = ink.copy(alpha = 0.42f), fontSize = 15.sp, maxLines = 1,
+                style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+        } else Box {
             Thumbnail(thumbnailUrl, Modifier.size(52.dp), corner = 8, requestPx = 150)
             if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(8.dp))
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Text(title, color = if (current) AppAccent else ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = if (current) AppAccent else ink, fontSize = 17.sp,
+                fontWeight = if (number != null) FontWeight.Medium else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Also yours (Telegram or the phone): its mark first, and it plays from there.
                 if (ownMark != null) {

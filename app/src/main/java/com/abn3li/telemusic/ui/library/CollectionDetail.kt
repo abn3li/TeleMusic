@@ -285,7 +285,7 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
         }
         val ids = shown.map { it.telegramMessageId }
         itemsIndexed(shown, key = { _, s -> s.telegramMessageId }, contentType = { _, _ -> "track" }) { index, song ->
-            Column(librarySongPlacement(song.telegramMessageId)) {
+            Column(librarySongPlacement(song.telegramMessageId).rowEntrance(index)) {
             LibrarySongRow(
                 song = song,
                 actions = actions,
@@ -848,10 +848,20 @@ private fun PlaylistLikePage(
     menuEnd: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null
 ) {
     val source = songs.orEmpty()
-    val heroCovers = covers ?: remember(source) { autoPlaylistCovers(source) }
+    val context = LocalContext.current
+    // Until the songs are read, the cover they made last time: the page opens in its own colour
+    // and picture instead of grey with a placeholder for its first frames.
+    val coverPrefs = remember { context.getSharedPreferences("page_covers", android.content.Context.MODE_PRIVATE) }
+    val heroCovers = covers ?: remember(source, songs == null) {
+        if (songs == null) coverPrefs.getString(collectionKey, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        else autoPlaylistCovers(source)
+    }
+    LaunchedEffect(heroCovers, songs == null) {
+        if (covers == null && songs != null && coverPrefs.getString(collectionKey, null) != heroCovers.joinToString("\n"))
+            coverPrefs.edit().putString(collectionKey, heroCovers.joinToString("\n")).apply()
+    }
     // The chosen sort is kept on the phone for each list, so it's still there next time the page
     // opens. Telegram Songs starts newest first.
-    val context = LocalContext.current
     val sortPrefs = remember { context.getSharedPreferences("library_sort", android.content.Context.MODE_PRIVATE) }
     var byTitle by rememberSaveable(collectionKey) {
         mutableStateOf(sortPrefs.getBoolean("$collectionKey:title", titleOrderByDefault && collectionKey != "smart:TELEGRAM"))
@@ -885,8 +895,9 @@ private fun PlaylistLikePage(
         sortToken = "$byTitle:$reversed",
         subtitle = null,
         onSubtitleClick = null,
-        detailLine = detailLine ?: songCountLine(list),
-        hero = { HeroImage(heroCovers, placeholder) },
+        // Nothing said about the songs before they're read (it said "0 songs").
+        detailLine = detailLine ?: if (songs == null) "" else songCountLine(list),
+        hero = { HeroImage(heroCovers, placeholder, showPlaceholder = songs != null) },
         coverHero = true,
         tintUrls = heroCovers,
         heroFooter = heroFooter,
@@ -925,7 +936,7 @@ private fun PlaylistLikePage(
         val ids = shown.map { it.telegramMessageId }
         if (!searching) listHeader?.invoke(this)
         itemsIndexed(shown, key = { _, s -> s.telegramMessageId }, contentType = { _, _ -> "song" }) { index, song ->
-            Column(librarySongPlacement(song.telegramMessageId)) {
+            Column(librarySongPlacement(song.telegramMessageId).rowEntrance(index)) {
             LibrarySongRow(song = song, actions = actions, onClick = { if (onPickSong != null) onPickSong(song) else callbacks.onPlay(ids, index) },
                 subtitle = songSubtitle?.invoke(song) ?: song.artist)
             if (index < shown.lastIndex) LibraryDivider(start = 88.dp)
@@ -1010,12 +1021,12 @@ internal fun BoxScope.HeroImage(url: String?, placeholder: ImageVector) = HeroIm
 
 /** [HeroImage] for a playlist's [urls]: four make a 2x2 cover. */
 @Composable
-internal fun BoxScope.HeroImage(urls: List<String>, placeholder: ImageVector) {
+internal fun BoxScope.HeroImage(urls: List<String>, placeholder: ImageVector, showPlaceholder: Boolean = true) {
     Box(Modifier.matchParentSize().background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
         // A share of the width: the same size as before on a full-width page, smaller in a cover.
-        Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth(0.3f).aspectRatio(1f))
+        if (showPlaceholder) Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth(0.3f).aspectRatio(1f))
     }
-    CoverImages(urls, Modifier.matchParentSize())
+    CoverImages(urls, Modifier.matchParentSize(), fade = true)
 }
 
 @Composable
@@ -1279,7 +1290,8 @@ internal fun <T> DetailPageScaffold(
             .then(if (coverHero && tinted) Modifier.background(Brush.verticalGradient(listOf(pagePaper, fadeBottom))) else Modifier.background(paper))
     ) {
         val barsLayer = remember { PlayingBarsLayer() }
-        CompositionLocalProvider(LocalPlayingBarsLayer provides barsLayer) {
+        val entrance = rememberRowEntrance()
+        CompositionLocalProvider(LocalPlayingBarsLayer provides barsLayer, LocalRowEntrance provides entrance) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().playingBarsLayer(barsLayer).libraryReorderGestures(editing, listState).then(
             if ((captureForDock || showFrostedHeader) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper) else Modifier
         )) {
@@ -1494,15 +1506,17 @@ internal fun HeroButton(
         tween(200),
         label = "heroButtonFill"
     )
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
+            .pressScale(interaction)
             .alpha(if (enabled) 1f else 0.42f)
             .then(if (primary) Modifier.width(168.dp).height(56.dp) else Modifier.size(54.dp))
             .clip(CircleShape)
             .background(fill)
             .clickable(
                 enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)

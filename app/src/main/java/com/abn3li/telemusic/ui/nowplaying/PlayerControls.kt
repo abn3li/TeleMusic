@@ -1,5 +1,7 @@
 package com.abn3li.telemusic.ui.nowplaying
 
+import androidx.compose.runtime.State
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.tween
 
 import com.abn3li.telemusic.ui.library.CalmSpinner
@@ -190,6 +192,10 @@ internal fun PlayerScrubber(
         // controls change height in one step rather than over many frames.
         val timesAlpha = animateFloatAsState(if (compact) 0f else 1f, tween(if (compact) 120 else 220), label = "scrubberTimes")
         val timesShown by remember { derivedStateOf { timesAlpha.value > 0.01f } }
+        // Held, the times grow a little and turn white, each from its own outer edge. Layer
+        // changes only, for the moment of the press.
+        val held = animateFloatAsState(if (dragging) 1f else 0f,
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow), label = "scrubberHeld")
         if (!compact || timesShown) {
         Row(
             Modifier
@@ -203,25 +209,38 @@ internal fun PlayerScrubber(
         ) {
             Text(
                 formatMs(shownPositionMs),
-                color = Color.White.copy(alpha = 0.45f),
+                color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.3.sp,
-                modifier = Modifier.weight(1f)
+                // Every digit the same width, so the times don't shift sideways as they count.
+                style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(1f).heldTime(held, TransformOrigin(0f, 0f))
             )
             qualityStatus()
             Text(
                 "-${formatMs((durationMs - shownPositionMs).coerceAtLeast(0))}",
-                color = Color.White.copy(alpha = 0.45f),
+                color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.3.sp,
                 textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f)
+                style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(1f).heldTime(held, TransformOrigin(1f, 0f))
             )
         }
         }
     }
+}
+
+/** A scrubber time at rest (45% white, 12sp) or held ([held] 1: white, about 14sp). */
+private fun Modifier.heldTime(held: State<Float>, origin: TransformOrigin): Modifier = graphicsLayer {
+    val h = held.value
+    alpha = 0.45f + 0.55f * h
+    val scale = 1f + 0.17f * h
+    scaleX = scale
+    scaleY = scale
+    transformOrigin = origin
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.download
 
+import com.abn3li.telemusic.ui.library.pressScale
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -360,7 +361,8 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
             .then(if (coverHero && tinted) Modifier.background(Brush.verticalGradient(listOf(tint, fadeBottom))) else Modifier.background(tint))
     ) {
         val barsLayer = remember { PlayingBarsLayer() }
-        CompositionLocalProvider(LocalPlayingBarsLayer provides barsLayer) {
+        val entrance = com.abn3li.telemusic.ui.library.rememberRowEntrance()
+        CompositionLocalProvider(LocalPlayingBarsLayer provides barsLayer, com.abn3li.telemusic.ui.library.LocalRowEntrance provides entrance) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().playingBarsLayer(barsLayer).then(
             if ((captureForDock || showFrostedHeader) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, tint) else Modifier
         )) {
@@ -398,7 +400,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                         if (heroPhoto == null) {
                             if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(140.dp).align(Alignment.Center))
                         } else {
-                            AsyncImage(model = heroPhoto, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                            AsyncImage(model = com.abn3li.telemusic.ui.library.fadingPicture(heroPhoto, tileStandIn(tintHint)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                                 onError = { if (heroPhoto == profilePhoto) profileFailed = true })
                         }
                     }
@@ -436,7 +438,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                                 if (coverUrl == null) {
                                     if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
                                 } else {
-                                    AsyncImage(model = coverUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                                    AsyncImage(model = com.abn3li.telemusic.ui.library.fadingPicture(coverUrl, tileStandIn(tintHint)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                                         onError = { if (coverUrl == firstCover) firstFailed = true })
                                 }
                             }
@@ -485,13 +487,15 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                         Row(Modifier.fadeBeforeBar(barBottom), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (pillPlay) 16.dp else 24.dp)) {
                             RoundGlassButton(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, onClick = onShuffle)
                             val haptics = LocalHapticFeedback.current
+                            val playPress = remember { MutableInteractionSource() }
                             Box(
                                 Modifier
+                                    .pressScale(playPress)
                                     .alpha(if (canPlay) 1f else 0.5f)
                                     .then(if (pillPlay) Modifier.width(168.dp).height(56.dp) else Modifier.size(76.dp))
                                     .clip(CircleShape)
                                     .background(pageInk)
-                                    .clickable(enabled = canPlay) {
+                                    .clickable(interactionSource = playPress, indication = androidx.compose.foundation.LocalIndication.current, enabled = canPlay) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onPlay()
                                     },
@@ -545,13 +549,15 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                                 }
                                 Spacer(Modifier.width(16.dp))
                                 val haptics = LocalHapticFeedback.current
+                                val playPress = remember { MutableInteractionSource() }
                                 Box(
                                     Modifier
+                                        .pressScale(playPress)
                                         .alpha(if (canPlay) 1f else 0.5f)
                                         .size(56.dp)
                                         .clip(CircleShape)
                                         .background(pageInk)
-                                        .clickable(enabled = canPlay) {
+                                        .clickable(interactionSource = playPress, indication = androidx.compose.foundation.LocalIndication.current, enabled = canPlay) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onPlay()
                                         },
@@ -658,14 +664,16 @@ private fun LatestReleaseCard(item: BrowseCollection, onClick: () -> Unit) {
 @Composable
 internal fun GlassPill(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val pillInk = ink
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
+            .pressScale(interaction)
             .alpha(if (enabled) 1f else 0.5f)
             .height(46.dp)
             .clip(CircleShape)
             .background(pillInk.copy(alpha = 0.14f))
             .then(Modifier.border(0.5.dp, pillInk.copy(alpha = 0.2f), CircleShape))
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -687,13 +695,15 @@ internal fun RoundGlassButton(
     onClick: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
+            .pressScale(interaction)
             .alpha(if (enabled || loading || done) 1f else 0.4f)
             .size(54.dp)
             .clip(CircleShape)
             .background(ink.copy(alpha = 0.1f))
-            .clickable(enabled = enabled && !loading && !done, interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .clickable(enabled = enabled && !loading && !done, interactionSource = interaction, indication = null) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },
@@ -744,6 +754,9 @@ internal fun NoResults() {
 
 /** The picture of the tile a page was opened from, asked for at full size, when the page shows it
  * ([uses]: a cover page, or an artist's photo) - the one its picture and its colour both come from. */
+/** The tile's own picture link, as the tile loaded it (in memory while its page opens). */
+private fun tileStandIn(tintHint: List<String>?): String? = tintHint?.firstOrNull { it.isNotEmpty() }
+
 private fun tilePicture(tintHint: List<String>?, uses: Boolean): String? =
     if (!uses) null
     else tintHint?.firstOrNull { it.contains("googleusercontent.com") }

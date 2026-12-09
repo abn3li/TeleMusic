@@ -77,7 +77,7 @@ internal fun LyricsSourceContent(viewModel: NowPlayingViewModel, song: SongEntit
                         .fillMaxWidth()
                         .clickable(enabled = !busy) { viewModel.changeLyricsSource(provider) }
                         .alpha(if (busy && source.loading != provider) 0.5f else 1f)
-                        .then(if (inSheet) Modifier.height(56.dp).padding(horizontal = 16.dp) else Modifier.padding(vertical = 12.dp)),
+                        .then(if (inSheet) Modifier.height(52.dp).padding(horizontal = 16.dp) else Modifier.padding(vertical = 12.dp)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {

@@ -1018,12 +1018,16 @@ private fun PlayerPageArea(
     // The big cover is fetched at 1200 px where the host allows it (YouTube Music, iTunes, Deezer,
     // YouTube video frames - see fullSizeArtwork); everywhere else keeps the saved link.
     val fullArtwork = remember(song?.displayArtwork) { fullSizeArtwork(song?.displayArtwork) }
+    // The last cover shown stays up while the next one loads, then fades into it: a skip used to
+    // show the grey note until the new picture arrived.
+    val lastCover = remember { arrayOfNulls<String>(1) }
     val artworkRequest = remember(fullArtwork, context) {
         ImageRequest.Builder(context)
             .data(fullArtwork)
-            .crossfade(200)
+            .crossfade(300)
             .memoryCacheKey(fullArtwork)
             .diskCacheKey(fullArtwork)
+            .apply { lastCover[0]?.takeIf { it != fullArtwork }?.let { placeholderMemoryCacheKey(it) } }
             .build()
     }
 
@@ -1269,6 +1273,7 @@ private fun PlayerPageArea(
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize(),
+                    onSuccess = { if (coverModel === artworkRequest) lastCover[0] = fullArtwork },
                     onError = { coverFailures++ }
                 )
             }

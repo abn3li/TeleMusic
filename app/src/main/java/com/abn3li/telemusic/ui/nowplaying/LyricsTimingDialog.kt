@@ -80,7 +80,8 @@ internal fun LyricsTimingContent(viewModel: NowPlayingViewModel, song: SongEntit
             NudgeButton("−", "Earlier") { offset = viewModel.nudgeLyrics(-100L) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (offset == 0L) "0.0 s" else "%+.1f s".format(java.util.Locale.US, offset / 1000f),
-                    color = Color.White, fontSize = if (inSheet) 26.sp else 22.sp, lineHeight = if (inSheet) 30.sp else 26.sp, fontWeight = FontWeight.SemiBold)
+                    color = Color.White, fontSize = if (inSheet) 26.sp else 22.sp, lineHeight = if (inSheet) 30.sp else 26.sp, fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                 Text(when { offset > 0 -> "later"; offset < 0 -> "earlier"; else -> "as found" },
                     color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             }
