@@ -91,6 +91,13 @@ class YouTubeAccount(context: Context, private val onSessionChanged: () -> Unit 
         )
     }
 
+    /** The session cookies, account index and session id, for looking songs up as you. Null when signed out. */
+    @Synchronized fun playbackAccount(): Triple<String, String, String>? {
+        val cookies = cookie ?: return null
+        val session = sessionId ?: return null
+        return Triple(cookies, authUser, session)
+    }
+
     /** A play can only be reported using the account that was signed in when it started. */
     @Synchronized fun authHeadersForSession(expectedSession: String): Map<String, String>? =
         if (sessionId == expectedSession) authHeaders() else null

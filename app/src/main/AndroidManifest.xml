@@ -137,6 +137,12 @@
 
         <!-- Keeps channel sync + metadata enrichment alive when the app is backgrounded,
              the same way MusicService protects playback. -->
+        <!-- Mints the song-link token in a WebView, in its own process. -->
+        <service
+            android:name=".data.youtube.stream.PoTokenService"
+            android:exported="false"
+            android:process=":potoken" />
+
         <service
             android:name=".sync.SyncService"
             android:exported="false"

@@ -40,8 +40,7 @@ class YouTubeAudioCache(private val context: Context) {
     }
 
     // Through the DNS picked in Settings, like the rest of the app.
-    private val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(streamClient)
-        .setUserAgent(STREAM_USER_AGENT)
+    private val httpFactory = streamDataSourceFactory()
 
     /** Reads what's here and fetches the rest, keeping it as it comes. */
     val dataSourceFactory: DataSource.Factory by lazy {
@@ -97,6 +96,43 @@ class YouTubeAudioCache(private val context: Context) {
             cancelHandle.dispose()
         }
     }
+
+    /**
+     * Keeps a SABR song fetched whole (see SabrSessions.release), filed like a plain link's audio
+     * (video, format, size), so it plays from here next time, offline too.
+     */
+    internal suspend fun storeComplete(videoId: String, itag: Int, capture: SabrInputStream.CompleteCapture) =
+        withContext(Dispatchers.IO) {
+            val key = "$KEY_PREFIX$videoId:$itag:${capture.size}"
+            if (runCatching { cache.isCached(key, 0, capture.size) }.getOrDefault(false)) return@withContext
+            val temp = File.createTempFile("sabr-keep-", ".bin", context.cacheDir)
+            try {
+                if (!capture.copyTo(temp) || temp.length() != capture.size) return@withContext
+                val sink = androidx.media3.datasource.cache.CacheDataSink(cache, C.LENGTH_UNSET.toLong())
+                val spec = DataSpec.Builder().setUri(Uri.EMPTY).setPosition(0).setLength(capture.size).setKey(key).build()
+                try {
+                    sink.open(spec)
+                    temp.inputStream().buffered().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            sink.write(buffer, 0, count)
+                        }
+                    }
+                } finally {
+                    sink.close()
+                }
+                val mutations = androidx.media3.datasource.cache.ContentMetadataMutations()
+                androidx.media3.datasource.cache.ContentMetadataMutations.setContentLength(mutations, capture.size)
+                cache.applyContentMetadataMutations(key, mutations)
+            } catch (e: java.io.IOException) {
+                android.util.Log.w(TAG, "Couldn't keep $videoId: ${e.message}")
+                runCatching { cache.removeResource(key) }
+            } finally {
+                temp.delete()
+            }
+        }
 
     internal class Entry(val key: String, val videoId: String, val size: Long, val lastPlayed: Long)
 
@@ -175,6 +211,13 @@ class YouTubeAudioCache(private val context: Context) {
         // as a browser), and the CDN can refuse or slow an unknown player's User-Agent.
         const val STREAM_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         /** Song streams: through the DNS picked in Settings, 15 s to connect and between reads. */
+        /**
+         * The User-Agent goes in as a default header, not setUserAgent: a link that has to be
+         * fetched with its own headers (see StreamRequests) can then replace it.
+         */
+        fun streamDataSourceFactory() = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(streamClient)
+            .setDefaultRequestProperties(mapOf("User-Agent" to STREAM_USER_AGENT))
+
         val streamClient: okhttp3.OkHttpClient by lazy {
             com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
                 .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
@@ -196,6 +239,30 @@ object StreamVideoIds {
 }
 
 /**
+ * Headers a looked-up link has to be fetched with (the client it was signed for) and the largest
+ * range it may be asked for in one go, when there's a limit.
+ */
+object StreamRequests {
+    class Request(val headers: Map<String, String>, val chunkBytes: Long?)
+
+    private val requests = ConcurrentHashMap<String, Request>()
+
+    fun remember(url: String, headers: Map<String, String>, chunkBytes: Long?) {
+        if (requests.size >= 128) requests.clear()
+        requests[url] = Request(headers, chunkBytes?.takeIf { it > 0 })
+    }
+
+    fun of(url: String): Request? = requests[url]
+
+    /** [spec] with its link's headers on. */
+    @OptIn(UnstableApi::class)
+    fun apply(spec: DataSpec): DataSpec {
+        val headers = of(spec.uri.toString())?.headers
+        return if (headers.isNullOrEmpty()) spec else spec.withAdditionalHeaders(headers)
+    }
+}
+
+/**
  * Fetches a stream in ranges of [CHUNK_BYTES] instead of one long read: YouTube's servers slow a
  * long read down to about playing speed after the first megabyte or so, while each range comes at
  * full speed - so the cache fills ahead quickly and a seek further on finds it there.
@@ -206,11 +273,13 @@ internal class ChunkedHttpDataSource(private val upstream: DataSource) : DataSou
     private var position = 0L
     private var end = C.LENGTH_UNSET.toLong()
     private var chunkEnd = 0L
+    private var chunkBytes = CHUNK_BYTES
 
     override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
 
     override fun open(dataSpec: DataSpec): Long {
-        spec = dataSpec
+        spec = StreamRequests.apply(dataSpec)
+        chunkBytes = StreamRequests.of(dataSpec.uri.toString())?.chunkBytes?.coerceAtMost(CHUNK_BYTES) ?: CHUNK_BYTES
         position = dataSpec.position
         val known = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
         end = when {
@@ -225,7 +294,7 @@ internal class ChunkedHttpDataSource(private val upstream: DataSource) : DataSou
 
     private fun openChunk() {
         val base = spec!!
-        val length = if (end == C.LENGTH_UNSET.toLong()) CHUNK_BYTES else minOf(CHUNK_BYTES, end - position)
+        val length = if (end == C.LENGTH_UNSET.toLong()) chunkBytes else minOf(chunkBytes, end - position)
         upstream.open(base.subrange(position - base.position, length))
         chunkEnd = position + length
     }

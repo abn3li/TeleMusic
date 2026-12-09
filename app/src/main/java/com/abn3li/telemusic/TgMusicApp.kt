@@ -53,6 +53,8 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             // Invalidate before the new account state reaches any screen.
             youtubeWebSession.forget()
             if (::discoveryRepository.isInitialized) discoveryRepository.forgetAccountContent()
+            // Songs are looked up as you too: age-restricted songs, and Premium's audio when you have it.
+            com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.setAccount(youtubeAccount.playbackAccount())
         }
     }
 
@@ -74,6 +76,19 @@ class TgMusicApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         if (com.abn3li.telemusic.crash.CrashReporter.isCrashProcess()) return
+        // The song-link token's WebView runs on its own; nothing else of the app starts there.
+        if (isTokenProcess()) {
+            android.webkit.WebView.setDataDirectorySuffix("potoken")
+            // Its requests go through the DNS picked in Settings too.
+            val settings = AppSettingsStore(this)
+            com.abn3li.telemusic.data.network.AppDns.settings = { settings.dnsResolver to settings.customDnsIps }
+            return
+        }
+        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.init(this)
+        com.abn3li.telemusic.playback.SabrSessions.tempDirectory = cacheDir
+        com.abn3li.telemusic.playback.SabrSessions.store = { videoId, itag, capture ->
+            youtubeAudioCache.storeComplete(videoId, itag, capture)
+        }
         com.abn3li.telemusic.crash.CrashReporter.install(this)
         val db = AppDatabase.get(this)
         credentialsStore = TelegramCredentialsStore(this)
@@ -219,4 +234,8 @@ class TgMusicApp : Application(), ImageLoaderFactory {
         // Through the DNS picked in Settings, like the rest of the app.
         .okHttpClient { com.abn3li.telemusic.data.network.AppHttp.client }
         .build()
+
+    private fun isTokenProcess(): Boolean = runCatching {
+        java.io.File("/proc/self/cmdline").readText().trimEnd('\u0000').endsWith(":potoken")
+    }.getOrDefault(false)
 }

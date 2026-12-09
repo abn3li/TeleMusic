@@ -15,15 +15,13 @@ class YtDlpRepository(context: Context) {
     private val service = YtDlpService(context.applicationContext)
     private val streamCache = StreamUrlCache(SystemClock::elapsedRealtime)
 
-    /** Readies yt-dlp off the main thread, once, a little after launch, so the first song
-     * played doesn't wait for Python to start. */
+    /** Readies the song lookup off the main thread, once, a little after launch, so the first
+     * song played doesn't wait for it. yt-dlp is only the fallback now: Python starts when a song
+     * first needs it, not at launch. */
     suspend fun warmUp() = withContext(Dispatchers.IO) {
         if (!warmUpStarted.compareAndSet(false, true)) return@withContext
         kotlinx.coroutines.delay(WARM_UP_DELAY_MS)
-        val startedAt = SystemClock.elapsedRealtime()
-        runCatching { service.warmUp() }
-            .onSuccess { Log.d("YtDlpRepository", "warmed up in ${SystemClock.elapsedRealtime() - startedAt}ms") }
-            .onFailure { Log.w("YtDlpRepository", "warm-up failed", it) }
+        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.prewarm()
     }
 
     private val warmUpStarted = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -82,7 +80,11 @@ class YtDlpRepository(context: Context) {
         val lookup = lookups.computeIfAbsent(key) {
             lookupScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
-                    runCatching { service.resolveStreamUrl(videoId, formatSelector) }.onSuccess { stream ->
+                    // Straight from YouTube first; yt-dlp when no client there gave a link.
+                    val native = if (formatSelector == DownloadQuality.BEST.formatSelector) {
+                        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.resolve(videoId)
+                    } else null
+                    (native?.let { Result.success(it) } ?: runCatching { service.resolveStreamUrl(videoId, formatSelector) }).onSuccess { stream ->
                         if (stream.streamUrl.isNotBlank()) {
                             com.abn3li.telemusic.playback.StreamVideoIds.remember(stream.streamUrl, videoId)
                             streamCache.put(videoId, formatSelector, stream)

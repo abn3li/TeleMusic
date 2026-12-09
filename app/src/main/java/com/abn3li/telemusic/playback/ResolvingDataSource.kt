@@ -31,16 +31,19 @@ class ResolvingDataSource(
     private val httpDataSource: DataSource by lazy { httpDataSourceFactory.createDataSource() }
     // YouTube streams go through the audio cache (see YouTubeAudioCache).
     private val youtubeDataSource: DataSource by lazy { youtubeAudioCache.dataSourceFactory.createDataSource() }
+    // Songs YouTube serves only over SABR (see SabrSessions).
+    private val sabrDataSource: DataSource by lazy { SabrDataSource() }
     private var active: DataSource = tdlibDataSource
 
     override fun open(dataSpec: DataSpec): Long {
         val scheme = dataSpec.uri.scheme
         active = when {
+            SabrSessions.handles(dataSpec.uri) -> sabrDataSource
             youtubeAudioCache.handles(dataSpec.uri) -> youtubeDataSource
             scheme == "http" || scheme == "https" -> httpDataSource
             else -> tdlibDataSource
         }
-        return active.open(dataSpec)
+        return active.open(if (active === httpDataSource) StreamRequests.apply(dataSpec) else dataSpec)
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int = active.read(buffer, offset, length)
@@ -53,6 +56,7 @@ class ResolvingDataSource(
         tdlibDataSource.addTransferListener(transferListener)
         httpDataSource.addTransferListener(transferListener)
         youtubeDataSource.addTransferListener(transferListener)
+        sabrDataSource.addTransferListener(transferListener)
     }
 
     override fun close() = active.close()
@@ -62,8 +66,7 @@ class ResolvingDataSource(
         // googlevideo.com URL is signed for the client that generated it (yt-dlp, impersonating
         // a browser), and YouTube's CDN can reject or throttle requests from an unrecognized
         // player User-Agent even though the URL's signature itself is still valid.
-        private val httpDataSourceFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(YouTubeAudioCache.streamClient)
-            .setUserAgent(YouTubeAudioCache.STREAM_USER_AGENT)
+        private val httpDataSourceFactory = YouTubeAudioCache.streamDataSourceFactory()
 
         override fun createDataSource(): DataSource =
             ResolvingDataSource(TdlibDataSource(tdlibManager), httpDataSourceFactory, youtubeAudioCache)

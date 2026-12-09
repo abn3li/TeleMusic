@@ -202,11 +202,38 @@ class MusicService : MediaLibraryService() {
             // with the app closed (it used to live only in Now Playing's listener, which goes
             // away with the app's screen). The app follows along via its transition listener.
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) flacUpgrade?.onReady()
-                if (playbackState == Player.STATE_ENDED) advanceAfterSongEnded()
+                if (playbackState == Player.STATE_READY) {
+                    flacUpgrade?.onReady()
+                    // The client that gave this link works here (see NativeStreamResolver).
+                    player.currentMediaItem?.localConfiguration?.uri?.let {
+                        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.reportPlaybackSuccess(it.toString())
+                    }
+                }
+                if (playbackState == Player.STATE_ENDED) {
+                    SabrSessions.release(player.currentMediaItem?.localConfiguration?.uri)
+                    advanceAfterSongEnded()
+                }
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
+                // A SABR song fetches as playback goes: tell it where playback is, and stop it
+                // fetching while paused (see SabrSessions). Only on events - nothing polls.
+                val uri = player.currentMediaItem?.localConfiguration?.uri
+                // The song played before is kept in the cache if it came whole (see SabrSessions.release).
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && lastSabrUri != uri) {
+                    SabrSessions.release(lastSabrUri)
+                }
+                lastSabrUri = uri?.takeIf { SabrSessions.handles(it) }
+                if (SabrSessions.handles(uri)) {
+                    if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_POSITION_DISCONTINUITY,
+                            Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
+                        SabrSessions.onPosition(uri, player.currentPosition, player.isPlaying, player.playbackParameters.speed)
+                    }
+                    if (events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
+                        if (player.playWhenReady) SabrSessions.onResume(uri, player.currentPosition)
+                        else SabrSessions.onPause(uri)
+                    }
+                }
                 if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_TIMELINE_CHANGED)) {
                     flacUpgrade?.onPlayerEvent()
@@ -424,6 +451,9 @@ class MusicService : MediaLibraryService() {
         if (shouldTickWidgets()) widgetHandler.postDelayed(widgetProgressTick, WIDGET_TICK_MS)
     }
 
+    // The SABR song last playing, to keep it in the cache once playback leaves it.
+    private var lastSabrUri: Uri? = null
+
     // The last expired-link recovery (see refreshExpiredStreamLink): its job, song and time.
     private var linkRefreshJob: Job? = null
     private var lastLinkRefreshSongId: Long? = null
@@ -447,7 +477,11 @@ class MusicService : MediaLibraryService() {
         lastLinkRefreshAtMs = now
         val positionMs = player.currentPosition
         val repository = (application as TgMusicApp).musicRepository
+        val failedLink = item.localConfiguration?.uri?.toString()
+        val responseCode = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
         linkRefreshJob = serviceScope.launch {
+            // The next lookup skips the client whose link was refused, and refreshes what may have caused it.
+            failedLink?.let { com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.reportPlaybackFailure(it, responseCode) }
             val song = withContext(Dispatchers.IO) { repository.getSongById(songId) }
             val uri = if (song != null) {
                 val videoId = song.youtubeVideoId ?: return@launch
@@ -488,7 +522,7 @@ class MusicService : MediaLibraryService() {
         val item = player.currentMediaItem ?: return
         val songId = item.mediaId.toLongOrNull() ?: return
         // Already on its YouTube copy.
-        if (item.localConfiguration?.uri?.scheme.let { it == "http" || it == "https" || it == YouTubeAudioCache.CACHED_SCHEME }) return
+        if (item.localConfiguration?.uri?.scheme.let { it == "http" || it == "https" || it == YouTubeAudioCache.CACHED_SCHEME || it == SabrSessions.SCHEME }) return
         if (twinJob?.isActive == true) return
         val now = SystemClock.elapsedRealtime()
         if (songId == lastTwinSongId && now - lastTwinAtMs < LINK_REFRESH_COOLDOWN_MS) return
