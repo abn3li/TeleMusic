@@ -34,10 +34,11 @@ data class LyricsResult(val plain: String?, val synced: String?, val provider: L
 
 /** Where lyrics come from - the Lyrics source picker in Now Playing lists these. */
 enum class LyricsProvider(val label: String, val detail: String) {
+    LRC_RED("lrc.red", "Word by word"),
     BETTER_LYRICS("BetterLyrics", "Word by word when available"),
     LYRICS_PLUS("LyricsPlus", "Word by word when available"),
-    LRCLIB("LRCLIB", "Synced when available"),
     KUGOU("KuGou", "Synced"),
+    LRCLIB("LRCLIB", "Synced when available"),
     YOUTUBE_MUSIC("YouTube Music", "Plain text"),
     LYRICS_OVH("lyrics.ovh", "Plain text");
 
@@ -149,6 +150,12 @@ internal fun youTubeLyricsText(browse: JSONObject): String? {
 }
 
 private const val BETTER_LYRICS_URL = "https://lyrics-api.boidu.dev/getLyrics"
+// Names the recording (its ISRC) from a title, artist and length; lrc.red files Apple Music's
+// lyrics under that code.
+private const val RECORDING_SEARCH_URL = "https://lyrics-api.binimum.org/"
+private const val LRC_RED_URL = "https://lrc.red/"
+// The recording is looked up before any lyrics are asked for; past this it's searched without.
+private const val IDENTIFY_BUDGET_MS = 2_500L
 private val LYRICS_PLUS_HOSTS = listOf(
     "https://lyricsplus.prjktla.my.id",
     "https://lyricsplus.atomix.one",
@@ -161,6 +168,8 @@ private val LYRICS_PLUS_HOSTS = listOf(
 private const val REFERENCE_WAIT_MS = 4_000L
 // A word-timed source that hangs holds the others' answer back; past this it's given up on.
 private const val WORD_SOURCE_BUDGET_MS = 6_000L
+// How long LyricsPlus waits for Apple Music's lyrics once another source has answered.
+private const val APPLE_LYRICS_GRACE_MS = 1_500L
 
 /** One request's outcome: the HTTP code (-1 when it never got an answer) and the body when 200. */
 private class HttpAnswer(val code: Int, val body: String?) {
@@ -217,9 +226,31 @@ internal fun lyricsPlusResult(json: JSONObject, match: SongMatch): LyricsResult?
         val text = line.optString("text").trim()
         if (words.isEmpty() && text.isEmpty()) null else TtmlLyrics.TimedLine(minOf(begin, words.firstOrNull()?.beginMs ?: begin), end, text, words)
     }.sortedBy { it.beginMs }
+        // Some sources open with the writers' names ("Adele Adkins/Greg Kurstin") as if sung.
+        .let { all -> all.drop(all.take(3).takeWhile { isCreditLine(it.text) }.size) }
+    // Lyrics with no timing come with every line at 0:00: kept as plain text only.
+    if (timed.size > 2 && timed.all { it.words.isEmpty() && it.beginMs == timed[0].beginMs }) {
+        val plain = timed.joinToString("\n") { it.text }.takeIf { it.isNotBlank() } ?: return null
+        return LyricsResult(plain = plain, synced = null)
+    }
     val converted = TtmlLyrics.fromTimedLines(timed) ?: return null
     return LyricsResult(plain = converted.plain.takeIf { it.isNotBlank() }, synced = converted.synced)
 }
+
+/** The source a LyricsPlus answer's lyrics came from ("Apple", "QQ Music"...). */
+internal fun lyricsPlusSource(json: JSONObject): String =
+    json.optJSONObject("metadata")?.optString("source").orEmpty()
+
+private val CREDIT_LINE = Regex(
+    """^\s*(作词|作曲|词|曲|编曲|制作人|lyrics( by)?|written( by)?|composed( by)?|composer|producer|produced( by)?)\s*[:：]""",
+    RegexOption.IGNORE_CASE
+)
+
+/** A line naming who wrote or made the song: "A/B/C", or "作词：..." / "Lyrics by: ...". */
+private fun isCreditLine(text: String): Boolean = CREDIT_LINE.containsMatchIn(text) || NAME_SLASH_NAME.containsMatchIn(text)
+
+// Names run together with slashes ("Adkins/Greg"), not "24/7".
+private val NAME_SLASH_NAME = Regex("""\p{L}/\p{L}""")
 
 /** Written mostly in Arabic letters - one Arabic word ("Bismillah") doesn't make a song Arabic. */
 private fun mostlyArabic(text: String): Boolean {
@@ -259,12 +290,13 @@ class LyricsRepository(
     ): LyricsSearch {
         val reached = Reached()
         val result = searchAll(title, artist, durationSeconds, videoId, enabled, reached)
-        return LyricsSearch(result, enabled.size == LyricsProvider.entries.size && reached.better.get() &&
+        return LyricsSearch(result, enabled.size == LyricsProvider.entries.size && reached.lrcRed.get() && reached.better.get() &&
             reached.plus.get() && reached.lrcLib.get() && reached.kuGou.get() && reached.youtube.get() && reached.ovh.get())
     }
 
     /** Which sources actually answered during one search (see LyricsSearch.allAnswered). */
     private class Reached {
+        val lrcRed = AtomicBoolean(false)
         val better = AtomicBoolean(false)
         val plus = AtomicBoolean(false)
         val lrcLib = AtomicBoolean(false)
@@ -285,8 +317,12 @@ class LyricsRepository(
         Log.d("LyricsRepository", "Searching lyrics for '$cleanTitle' by '$cleanArtist'")
 
         fun <T> ifOn(provider: LyricsProvider, fetch: suspend () -> T?) = async { if (provider in enabled) fetch() else null }
+        // Which recording this is, found first so the sources that take one are asked for it.
+        // Only the two sources that take a recording wait for it; the rest start at once.
+        val isrc = async { if (LyricsProvider.LRC_RED in enabled) identifyRecording(cleanTitle, cleanArtist, durationSeconds, videoId) else null }
+        val lrcRedDeferred = ifOn(LyricsProvider.LRC_RED) { fetchLrcRed(cleanTitle, cleanArtist, durationSeconds, isrc.await(), reached.lrcRed) }
         val betterDeferred = ifOn(LyricsProvider.BETTER_LYRICS) { fetchBetterLyrics(cleanTitle, cleanArtist, durationSeconds, reached.better) }
-        val plusDeferred = ifOn(LyricsProvider.LYRICS_PLUS) { fetchLyricsPlus(cleanTitle, cleanArtist, durationSeconds, reached.plus) }
+        val plusDeferred = ifOn(LyricsProvider.LYRICS_PLUS) { fetchLyricsPlus(cleanTitle, cleanArtist, durationSeconds, reached.plus, isrc.await()) }
         val lrcLibDeferred = ifOn(LyricsProvider.LRCLIB) { fetchLrcLibLyrics(cleanTitle, cleanArtist, durationSeconds, reached.lrcLib) }
         val kuGouDeferred = ifOn(LyricsProvider.KUGOU) { fetchKuGouLyrics(cleanTitle, cleanArtist, durationSeconds, reached.kuGou) }
         val youtubeDeferred = ifOn(LyricsProvider.YOUTUBE_MUSIC) {
@@ -318,9 +354,16 @@ class LyricsRepository(
         }
 
         try {
+            // lrc.red's lyrics are of the recording itself (matched by name, artist and length
+            // first), so they need no check against other sources' words.
+            val lrcRed = lrcRedDeferred.await()?.copy(provider = LyricsProvider.LRC_RED)
+            if (lrcRed?.synced != null && hasWordTiming(lrcRed.synced)) {
+                Log.d("LyricsRepository", "[lrc.red] Word-synced match")
+                return@coroutineScope lrcRed
+            }
             val better = checked(betterDeferred.await(), LyricsProvider.BETTER_LYRICS)
             val plus = checked(plusDeferred.await(), LyricsProvider.LYRICS_PLUS)
-            val unnamed = listOfNotNull(better, plus)
+            val unnamed = listOfNotNull(lrcRed, better, plus)
             unnamed.firstOrNull { it.synced != null && hasWordTiming(it.synced) }?.let {
                 Log.d("LyricsRepository", "[${it.provider?.label}] Word-synced match")
                 return@coroutineScope it
@@ -330,16 +373,16 @@ class LyricsRepository(
                 return@coroutineScope it
             }
 
-            val lrcLibResult = lrcLibDeferred.await()
-            if (lrcLibResult?.synced != null) {
-                Log.d("LyricsRepository", "[LRCLIB] Synced match")
-                return@coroutineScope lrcLibResult.copy(provider = LyricsProvider.LRCLIB)
-            }
-
             val kuGouResult = kuGouDeferred.await()
             if (kuGouResult != null) {
                 Log.d("LyricsRepository", "[KuGou] Synced match")
                 return@coroutineScope kuGouResult.copy(provider = LyricsProvider.KUGOU)
+            }
+
+            val lrcLibResult = lrcLibDeferred.await()
+            if (lrcLibResult?.synced != null) {
+                Log.d("LyricsRepository", "[LRCLIB] Synced match")
+                return@coroutineScope lrcLibResult.copy(provider = LyricsProvider.LRCLIB)
             }
 
             if (lrcLibResult != null) {
@@ -368,6 +411,8 @@ class LyricsRepository(
         } finally {
             // Whichever of these lost the race is no longer worth waiting on, and
             // coroutineScope will not return while they're still running.
+            isrc.cancel()
+            lrcRedDeferred.cancel()
             betterDeferred.cancel()
             plusDeferred.cancel()
             lrcLibDeferred.cancel()
@@ -379,13 +424,20 @@ class LyricsRepository(
 
     /** Asks only [provider] - the Lyrics source picker. [LyricsSearch.allAnswered] tells a real
      * "it has none" apart from "couldn't reach it" when nothing is found. */
-    suspend fun fetchFrom(provider: LyricsProvider, title: String, artist: String, durationSeconds: Int?, videoId: String? = null): LyricsSearch {
+    suspend fun fetchFrom(
+        provider: LyricsProvider, title: String, artist: String, durationSeconds: Int?, videoId: String? = null,
+        // Whether the recording may be looked up: only while lrc.red, whose lookup it is, is on.
+        identify: Boolean = true
+    ): LyricsSearch {
         val (cleanTitle, cleanArtist) = sanitizeTitleAndArtist(title, artist)
         val reached = AtomicBoolean(false)
         val result = try {
             when (provider) {
+                LyricsProvider.LRC_RED -> fetchLrcRed(cleanTitle, cleanArtist, durationSeconds,
+                    identifyRecording(cleanTitle, cleanArtist, durationSeconds, videoId), reached)
                 LyricsProvider.BETTER_LYRICS -> fetchBetterLyrics(cleanTitle, cleanArtist, durationSeconds, reached)
-                LyricsProvider.LYRICS_PLUS -> fetchLyricsPlus(cleanTitle, cleanArtist, durationSeconds, reached)
+                LyricsProvider.LYRICS_PLUS -> fetchLyricsPlus(cleanTitle, cleanArtist, durationSeconds, reached,
+                    if (identify) identifyRecording(cleanTitle, cleanArtist, durationSeconds, videoId) else null)
                 LyricsProvider.LRCLIB -> fetchLrcLibLyrics(cleanTitle, cleanArtist, durationSeconds, reached)
                 LyricsProvider.KUGOU -> fetchKuGouLyrics(cleanTitle, cleanArtist, durationSeconds, reached)
                 LyricsProvider.YOUTUBE_MUSIC -> fetchYouTubeMusicLyrics(cleanTitle, cleanArtist, durationSeconds, videoId, reached)
@@ -449,45 +501,128 @@ class LyricsRepository(
     // The LyricsPlus server that last answered, asked first next time.
     private val lyricsPlusHost = AtomicReference<String?>(null)
 
-    /** LyricsPlus: every server asked at once; the first with lyrics wins. When it names the song
-     * it answered with, that name must be this song's. */
+    /** LyricsPlus: every server asked at once. Its servers draw on different sources: Apple
+     * Music's lyrics (the song's own line breaks and timing) win as soon as one arrives; another
+     * source's (never QQ Music's) are kept and used only if no Apple answer comes within a short
+     * wait. When an answer names the song, that name must be this song's. */
     private suspend fun fetchLyricsPlus(
         title: String,
         artist: String,
         durationSeconds: Int?,
-        reached: AtomicBoolean? = null
+        reached: AtomicBoolean? = null,
+        isrc: String? = null
     ): LyricsResult? = withTimeoutOrNull(WORD_SOURCE_BUDGET_MS) {
         coroutineScope {
             val hosts = lyricsPlusHost.get()?.let { first -> listOf(first) + LYRICS_PLUS_HOSTS.filterNot { it == first } }
                 ?: LYRICS_PLUS_HOSTS
-            val pending = hosts.map { host -> host to async(Dispatchers.IO) { lyricsPlusFrom(host, title, artist, durationSeconds) } }
+            val pending = hosts.map { host -> host to async(Dispatchers.IO) { lyricsPlusFrom(host, title, artist, durationSeconds, isrc) } }
                 .toMutableList()
+            val startedAt = System.currentTimeMillis()
+            var fallback: LyricsResult? = null
+            var graceEnd = Long.MAX_VALUE
             try {
                 while (pending.isNotEmpty()) {
-                    val (host, answer) = select { pending.forEach { (host, job) -> job.onAwait { host to it } } }
+                    val wait = if (graceEnd == Long.MAX_VALUE) null else graceEnd - System.currentTimeMillis()
+                    if (wait != null && wait <= 0) break
+                    val next = suspend { select { pending.forEach { (host, job) -> job.onAwait { host to it } } } }
+                    val (host, answer) = (if (wait == null) next() else withTimeoutOrNull(wait) { next() }) ?: break
                     pending.removeAll { it.first == host }
                     if (answer.answered) reached?.set(true)
                     val body = answer.body ?: continue
-                    val result = runCatching { lyricsPlusResult(JSONObject(body), SongMatch(title, artist, durationSeconds)) }.getOrNull()
-                    if (result != null) {
+                    val json = runCatching { JSONObject(body) }.getOrNull() ?: continue
+                    // QQ Music's lyrics are never used: late, split differently, unnamed.
+                    if (lyricsPlusSource(json).contains("QQ", true)) continue
+                    val result = runCatching { lyricsPlusResult(json, SongMatch(title, artist, durationSeconds)) }.getOrNull() ?: continue
+                    if (lyricsPlusSource(json).equals("Apple", true)) {
                         lyricsPlusHost.set(host)
                         return@coroutineScope result
                     }
+                    // Timed lyrics beat untimed ones; only timed ones start the short wait for Apple's.
+                    if (fallback == null || (fallback.synced == null && result.synced != null)) fallback = result
+                    // Within the whole budget, so the kept answer is never lost to the timeout.
+                    val budgetEnd = startedAt + WORD_SOURCE_BUDGET_MS - 250
+                    graceEnd = if (fallback.synced != null) minOf(graceEnd, System.currentTimeMillis() + APPLE_LYRICS_GRACE_MS, budgetEnd)
+                    else minOf(graceEnd, budgetEnd)
                 }
-                null
+                fallback
             } finally {
                 pending.forEach { it.second.cancel() }
             }
         }
     }
 
-    private suspend fun lyricsPlusFrom(host: String, title: String, artist: String, durationSeconds: Int?): HttpAnswer {
+    private suspend fun lyricsPlusFrom(host: String, title: String, artist: String, durationSeconds: Int?, isrc: String?): HttpAnswer {
         val url = "$host/v2/lyrics/get".toHttpUrl().newBuilder()
             .addQueryParameter("title", title)
             .addQueryParameter("artist", artist)
             .apply { if (durationSeconds != null && durationSeconds > 0) addQueryParameter("duration", durationSeconds.toString()) }
+            // With the name, not instead of it: not every catalogue behind it is indexed by code.
+            .apply { if (isrc != null) addQueryParameter("isrc", isrc) }
             .build()
         return httpCall(url.toString())
+    }
+
+    // Recordings already found, by video id (or name): a song asked about twice is looked up once.
+    // In memory only, and only the last hundred.
+    private val recordings = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, String>(100, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > 100
+    })
+
+    /** The ISRC of the recording playing: one small search by name, artist and length, whose
+     * answers must pass [RecordingMatch]. Null when none is sure, or past [IDENTIFY_BUDGET_MS]. */
+    private suspend fun identifyRecording(title: String, artist: String, durationSeconds: Int?, videoId: String?): String? {
+        val key = videoId?.takeIf { it.isNotBlank() } ?: "$title|$artist|${durationSeconds ?: 0}"
+        recordings[key]?.let { return it }
+        val found = withTimeoutOrNull(IDENTIFY_BUDGET_MS) {
+            val url = RECORDING_SEARCH_URL.toHttpUrl().newBuilder()
+                .addQueryParameter("track", title)
+                .addQueryParameter("artist", artist)
+                .apply { if (durationSeconds != null && durationSeconds > 0) addQueryParameter("duration", durationSeconds.toString()) }
+                .build()
+            val results = httpCall(url.toString()).body
+                ?.let { runCatching { JSONObject(it).optJSONArray("results") }.getOrNull() } ?: return@withTimeoutOrNull null
+            val hits = (0 until results.length()).mapNotNull { i ->
+                val hit = results.optJSONObject(i) ?: return@mapNotNull null
+                RecordingMatch.Hit(hit.optString("isrc"), hit.optString("track_name"), hit.optString("artist_name"),
+                    hit.optDouble("duration").takeIf { !it.isNaN() && it > 0 })
+            }
+            RecordingMatch.best(hits, title, artist, durationSeconds)?.isrc
+        } ?: return null
+        return RecordingMatch.validIsrc(found)?.also { recordings[key] = it }
+    }
+
+    /** lrc.red: Apple Music's lyrics filed by ISRC, word by word. With no code (or none it has),
+     * its own search is asked, and its hits must pass [RecordingMatch] too. */
+    private suspend fun fetchLrcRed(
+        title: String,
+        artist: String,
+        durationSeconds: Int?,
+        isrc: String?,
+        reached: AtomicBoolean? = null
+    ): LyricsResult? = withTimeoutOrNull(WORD_SOURCE_BUDGET_MS) {
+        suspend fun document(code: String): LyricsResult? {
+            val answer = httpCall("${LRC_RED_URL}s/$code.ttml")
+            if (answer.answered) reached?.set(true)
+            val converted = answer.body?.let { TtmlLyrics.convert(it) } ?: return null
+            return LyricsResult(plain = converted.plain.takeIf { it.isNotBlank() }, synced = converted.synced)
+                .takeIf { it.plain != null || it.synced != null }
+        }
+        val known = RecordingMatch.validIsrc(isrc)
+        known?.let { document(it) }?.let { return@withTimeoutOrNull it }
+        val url = "${LRC_RED_URL}search.json".toHttpUrl().newBuilder()
+            .addQueryParameter("q", "$title $artist".trim())
+            .build()
+        val answer = httpCall(url.toString())
+        if (answer.answered) reached?.set(true)
+        val results = answer.body?.let { runCatching { JSONObject(it).optJSONArray("hits") }.getOrNull() } ?: return@withTimeoutOrNull null
+        val hits = (0 until results.length()).mapNotNull { i ->
+            val hit = results.optJSONObject(i) ?: return@mapNotNull null
+            RecordingMatch.Hit(hit.optString("isrc"), hit.optString("title"), hit.optString("artist"),
+                hit.optDouble("duration").takeIf { !it.isNaN() && it > 0 })
+        }
+        val code = RecordingMatch.best(hits, title, artist, durationSeconds)?.isrc?.let(RecordingMatch::validIsrc)
+            ?.takeIf { it != known } ?: return@withTimeoutOrNull null
+        document(code)
     }
 
     private fun hasWordTiming(synced: String): Boolean = synced.contains("]<")
@@ -783,6 +918,11 @@ class LyricsRepository(
         val regexUnwanted = Regex("""(?i)\s*[(\[](official|lyric|lyrics|video|audio|remastered|hd|4k|feat\.|ft\.).*?[)\]]""")
         cleanTitle = cleanTitle.replace(regexUnwanted, "").trim()
         cleanArtist = cleanArtist.replace(regexUnwanted, "").trim()
+
+        // 5b. Guests aren't part of the name a catalogue files it under: "(with X)" and a
+        // "feat. X" running to the end. Version words (Remix, Live, Acoustic) stay.
+        cleanTitle = cleanTitle.replace(Regex("""(?i)\s*[(\[]\s*with\b[^)\]]*[)\]]"""), "")
+            .replace(Regex("""(?i)\s+(feat|ft|featuring)\.?\s+.*$"""), "").trim()
 
         // 6. Remove quotes & brackets
         cleanTitle = cleanTitle.replace("'", "").replace("\"", "").replace("[", "").replace("]", "").trim()
