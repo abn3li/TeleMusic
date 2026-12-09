@@ -526,6 +526,7 @@ fun SettingsScreen(
                     NowPlayingOutput()
                     AudioOutputSettingsGroup(onOpenBitPerfect = { openPage(SettingsPage.BIT_PERFECT) })
                     FlacQualitySettingsGroup(showHeader = false)
+                    YouTubeQualitySettingsGroup()
                 }
             }
             SettingsPage.BIT_PERFECT -> LargeTitleList(title = "Bit-Perfect", onBack = ::closePage, grouped = true) {
