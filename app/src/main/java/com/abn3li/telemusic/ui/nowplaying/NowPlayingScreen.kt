@@ -642,7 +642,6 @@ private fun NowPlayingContent(
     SideEffect { onCoverPage(page == PlayerPage.ARTWORK) }
     var showControls by remember { mutableStateOf(true) }
     var lastInteractionMs by remember { mutableLongStateOf(0L) }
-    var showSongInfoDialog by remember { mutableStateOf(false) }
     var showManualLyricsDialog by remember { mutableStateOf(false) }
     var showLyricsSourceDialog by remember { mutableStateOf(false) }
     var showQuality by remember { mutableStateOf(false) }
@@ -775,7 +774,7 @@ private fun NowPlayingContent(
                     visualsActive = visualsActive,
                     dismissDrag = dismissDrag,
                     overflowOpen = overflowSong != null,
-                    coveredBySheet = overflowSong != null || showSongInfoDialog || showQuality ||
+                    coveredBySheet = overflowSong != null || showQuality ||
                         showLyricsSourceDialog || showManualLyricsDialog,
                     onPageChange = { page = it },
                     onInteraction = onInteraction,
@@ -904,12 +903,10 @@ private fun NowPlayingContent(
         overflowSong?.let { song ->
             NowPlayingOverflowSheet(
                 song = song,
+                viewModel = viewModel,
                 isDownloading = state.isDownloading,
                 onDismiss = { overflowSong = null },
                 onDownload = { (context.applicationContext as TgMusicApp).downloadGate.run { viewModel.downloadCurrentSong() } },
-                onSongInfo = { showSongInfoDialog = true },
-                onSearchLyrics = { showManualLyricsDialog = true },
-                onLyricsSource = { showLyricsSourceDialog = true },
                 onOpenArtist = onOpenArtist,
                 onOpenAlbum = onOpenAlbum
             )
@@ -940,10 +937,6 @@ private fun NowPlayingContent(
 
         if (showLyricsSourceDialog && state.song != null) {
             LyricsSourceDialog(viewModel = viewModel, song = state.song, onDismiss = { showLyricsSourceDialog = false })
-        }
-
-        state.song?.takeIf { showSongInfoDialog }?.let { song ->
-            SongInfoSheet(song = song, onDismiss = { showSongInfoDialog = false })
         }
     }
 }

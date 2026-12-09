@@ -12,15 +12,15 @@ import kotlinx.coroutines.flow.StateFlow
 class SleepTimer {
     sealed interface State {
         data object Off : State
-        /** Stops at [endsAt] (elapsedRealtime). */
-        data class At(val endsAt: Long) : State
+        /** Stops at [endsAt] (elapsedRealtime), [lengthMs] after it was set. */
+        data class At(val endsAt: Long, val lengthMs: Long = 0L) : State
         data object EndOfSong : State
     }
 
     private val _state = MutableStateFlow<State>(State.Off)
     val state: StateFlow<State> = _state
 
-    fun start(minutes: Int) { _state.value = State.At(SystemClock.elapsedRealtime() + minutes * 60_000L) }
+    fun start(minutes: Int) { _state.value = State.At(SystemClock.elapsedRealtime() + minutes * 60_000L, minutes * 60_000L) }
     fun stopAtEndOfSong() { _state.value = State.EndOfSong }
     fun cancel() { _state.value = State.Off }
 
