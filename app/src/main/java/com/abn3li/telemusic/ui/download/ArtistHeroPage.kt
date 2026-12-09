@@ -158,6 +158,7 @@ internal fun ArtistHeroPage(
     ArtistHeroLayout(
         name = artist.name,
         photoUrl = artist.thumbnailUrl,
+        listeners = artist.subtitle?.replace("monthly audience", "monthly listeners"),
         tintHint = tintHint,
         canPlay = songs.isNotEmpty(),
         onShuffle = { onPlay(songs, songs.indices.random(), true) },
@@ -226,7 +227,7 @@ internal fun ArtistHeroPage(
         }
         trackRows(songs.take(5), state, onPlay, onPlayNext, onDownload)
         artist.shelves.forEachIndexed { index, shelf ->
-            item("shelf_title_$index") { SectionHeader(shelf.title, null) }
+            item("shelf_title_$index") { SectionHeader(if (shelf.title.equals("Featured on", true)) "Appears On" else shelf.title, null) }
             item("shelf_$index") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
                     items(shelf.items, key = { it.browseId }) { card -> CollectionCard(card) { onOpenCollection(card) } }
@@ -258,6 +259,8 @@ internal fun ArtistHeroLayout(
     // [onSubtitleClick]) and a [detail] line, a wide Play, and [trailing] in place of All songs.
     placeholder: ImageVector = Icons.Rounded.Person,
     subtitle: String? = null,
+    // An artist's monthly listeners, under the name.
+    listeners: String? = null,
     onSubtitleClick: (() -> Unit)? = null,
     detail: String? = null,
     pillPlay: Boolean = false,
@@ -523,17 +526,23 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                                 else -> 28
                             }
                             Row(Modifier.fillMaxWidth().fadeBeforeBar(barBottom), verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    name,
-                                    color = pageInk,
-                                    fontSize = nameSize.sp,
-                                    lineHeight = (nameSize * 1.04f).sp,
-                                    letterSpacing = (-1.2).sp,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        name,
+                                        color = pageInk,
+                                        fontSize = nameSize.sp,
+                                        lineHeight = (nameSize * 1.04f).sp,
+                                        letterSpacing = (-1.2).sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (!listeners.isNullOrBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(listeners, color = pageInk.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 16.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
                                 Spacer(Modifier.width(16.dp))
                                 val haptics = LocalHapticFeedback.current
                                 Box(

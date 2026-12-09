@@ -203,6 +203,14 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
     val list = songs.orEmpty()
     val actions = rememberLibrarySongActions(viewModel, callbacks.onPlayNext, callbacks.onOpenArtist, callbacks.onOpenAlbum)
     val albumArtist = list.firstOrNull()?.artist
+    // The artist's other albums in the library, under the songs: matched on the main artist (the
+    // one most of this album's songs have, without "feat." guests), never the untagged pile.
+    val albums by viewModel.albums.collectAsState()
+    val mainArtist = remember(list) { list.groupingBy { leadArtist(it.artist) }.eachCount().maxByOrNull { it.value }?.key }
+    val moreBy = remember(albums, mainArtist, album) {
+        if (mainArtist.isNullOrBlank()) emptyList()
+        else albums.filter { it.album != album && it.album != "Unknown Album" && leadArtist(it.artist).equals(mainArtist, true) }
+    }
     val allFavorite = list.isNotEmpty() && list.all { it.isFavorite }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -287,6 +295,20 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
                 horizontalPadding = 22.dp
             )
             if (index < shown.lastIndex) LibraryDivider(start = 62.dp, end = 22.dp)
+            }
+        }
+        if (!searching && moreBy.isNotEmpty()) {
+            item("more_by_header") { if (LocalLibraryEditing.current?.active != true) SectionHeader("More by $mainArtist", null) }
+            item("more_by") {
+                if (LocalLibraryEditing.current?.active != true) LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                    items(moreBy, key = { it.album }) { other ->
+                        Column(Modifier.width(142.dp).clickable { callbacks.onOpenAlbum(other.album) }) {
+                            CoverTile(other.albumArtUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 8)
+                            Text(other.album, color = ink.copy(alpha = 0.94f), fontSize = 15.sp, lineHeight = 18.sp, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                }
             }
         }
     }
@@ -972,6 +994,10 @@ internal fun songSourceMark(song: SongEntity): Pair<androidx.compose.ui.graphics
     song.isLocalImport -> PhoneMark
     else -> Icons.Rounded.PlayCircle to androidx.compose.ui.graphics.Color(0xFFFF3B5C)
 }
+
+/** "Drake feat. Future" / "Drake, Future" -> "Drake". */
+private fun leadArtist(artist: String): String =
+    artist.split(Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+|,\s*""", RegexOption.IGNORE_CASE)).first().trim()
 
 private fun songCountLine(songs: List<SongEntity>): String {
     val minutes = songs.sumOf { it.durationSeconds.toLong() } / 60

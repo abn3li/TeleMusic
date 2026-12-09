@@ -249,7 +249,8 @@ fun BrowseCollectionScreen(
         onSubtitleClick = if (artistName != null && artistId != null) {
             { onOpenCollection(BrowseCollection(artistId, null, artistName, null, null, BrowseKind.ARTIST)) }
         } else null,
-        detail = listOfNotNull(header?.subtitle, header?.detail).joinToString(" · ")
+        // An album's song count and length are in its footer, under the songs.
+        detail = listOfNotNull(header?.subtitle, header?.detail?.takeIf { !albumPage || tracks.isEmpty() }).joinToString(" · ")
             .ifBlank { if (state.isLoading) "" else "${tracks.size} ${if (tracks.size == 1) "Song" else "Songs"}" },
         canPlay = tracks.isNotEmpty(),
         onShuffle = { onPlayTracks(tracks, tracks.indices.random(), true) },
@@ -395,6 +396,28 @@ fun BrowseCollectionScreen(
             }
         }
         trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload)
+        // An album ends with its year, song count and length, then the artist's other releases.
+        if (albumPage && !state.isLoading && tracks.isNotEmpty()) {
+            val year = header?.subtitle?.let { Regex("""\b(19|20)\d{2}\b""").find(it)?.value }
+            val length = header?.detail?.replace(" • ", ", ")
+            val lines = listOfNotNull(year, length)
+            item("album_footer") {
+                // More by is fetched only once someone reaches the end of the album.
+                LaunchedEffect(Unit) { viewModel.loadMoreBy() }
+                if (lines.isNotEmpty()) Text(lines.joinToString("\n"), color = ink.copy(alpha = 0.55f), fontSize = 13.sp, lineHeight = 18.sp,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+            }
+            if (state.moreBy.isNotEmpty()) {
+                item("more_by_header") {
+                    com.abn3li.telemusic.ui.library.SectionHeader(artistName?.let { "More by $it" } ?: "More Albums", null)
+                }
+                item("more_by") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        items(state.moreBy, key = { it.browseId }) { card -> CollectionCard(card) { onOpenCollection(card) } }
+                    }
+                }
+            }
+        }
     }
     }
     renaming?.let { name ->

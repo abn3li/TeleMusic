@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abn3li.telemusic.data.browse.BrowseCollection
+import com.abn3li.telemusic.data.browse.BrowseKind
 import com.abn3li.telemusic.data.browse.BrowseTrack
 import com.abn3li.telemusic.data.browse.ArtistPage
 import com.abn3li.telemusic.data.browse.CollectionHeader
@@ -35,6 +36,8 @@ data class BrowseCollectionUiState(
     // A playlist's place in the signed-in account (its own, or saved) - see PlaylistAccount.
     val account: com.abn3li.telemusic.data.browse.PlaylistAccount? = null,
     val albumPlaylistId: String? = null,
+    // An album's: the artist's other albums and singles, from their page.
+    val moreBy: List<BrowseCollection> = emptyList(),
     // How the songs are listed here; YouTube keeps its own order.
     val sort: PlaylistSort = PlaylistSort.PLAYLIST,
     val errorMessage: String? = null,
@@ -110,6 +113,26 @@ class BrowseCollectionViewModel(
                 musicRepository.findTelegramCopies((content.tracks + content.artist?.topSongs.orEmpty()).distinctBy { it.videoId })
             }.getOrDefault(emptyMap())
             if (copies.isNotEmpty()) _uiState.update { it.copy(ownCopies = it.ownCopies + copies.mapValues { (_, s) -> s.isLocalImport }) }
+        }
+    }
+
+    private var moreByAsked = false
+
+    /** An album's More by: the artist's albums and singles from their page, asked for once, when
+     * the album's footer first comes on screen. */
+    fun loadMoreBy() {
+        if (moreByAsked || !browseId.startsWith("MPRE")) return
+        val header = _uiState.value.header ?: return
+        val artistId = header.artistBrowseId ?: return
+        moreByAsked = true
+        viewModelScope.launch {
+            val more = runCatching { discoveryRepository.browse(artistId, null).artist?.shelves.orEmpty() }.getOrDefault(emptyList())
+                .filter { shelf -> shelf.items.isNotEmpty() && shelf.items.all { it.kind == BrowseKind.ALBUM } }
+                .flatMap { it.items }
+                .filter { it.browseId != browseId && !it.title.equals(header.title, true) }
+                .distinctBy { it.browseId }
+                .take(12)
+            if (more.isNotEmpty()) _uiState.update { it.copy(moreBy = more) }
         }
     }
 
