@@ -307,7 +307,22 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                             toast(if (ids.isEmpty()) "No songs available" else "Playing next")
                         } } }
                         CardDivider()
-                        CardItem(if (collection.browseId in imports) "Importing…" else "Import to Library", Icons.Rounded.LibraryAdd,
+                        // An album is kept the way its page's Add to Library keeps it: in the Library's
+                        // albums (and the account's), not as loose songs.
+                        if (collection.kind == BrowseKind.ALBUM) {
+                            val albumSaved = com.abn3li.telemusic.ui.library.AccountLibrary.albums(app).collectAsState().value
+                                .any { it.browseId == collection.browseId || it.title.equals(title, true) } ||
+                                com.abn3li.telemusic.ui.library.LibraryFollows.albums(app).collectAsState().value.any { it.title.equals(title, true) }
+                            CardItem(if (albumSaved) "Remove from Library" else "Add to Library",
+                                if (albumSaved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) { onAction {
+                                val artist = collection.subtitle?.split(" • ")?.map { it.trim() }
+                                    ?.firstOrNull { it.isNotBlank() && it !in setOf("Album", "Single", "EP") && !Regex("""\d{4}""").matches(it) }
+                                com.abn3li.telemusic.ui.library.LibraryFollows.setSaved(app, title, !albumSaved,
+                                    artist = artist, youtubeId = collection.browseId, coverUrl = collection.thumbnailUrl)
+                                com.abn3li.telemusic.ui.library.AccountLibrary.sendAlbum(app, title, artist, collection.browseId, null, !albumSaved)
+                                toast(if (albumSaved) "Removed from Library" else "Added to Library")
+                            } }
+                        } else CardItem(if (collection.browseId in imports) "Importing…" else "Import to Library", Icons.Rounded.LibraryAdd,
                             enabled = collection.browseId !in imports) { onAction {
                             if (collection.browseId !in imports) {
                                 imports.add(collection.browseId)
