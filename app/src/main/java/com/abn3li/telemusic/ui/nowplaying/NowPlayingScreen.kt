@@ -114,7 +114,7 @@ import kotlin.math.roundToInt
  * finger's release speed carries into it. */
 private val SHEET_SPRING: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 240f)
 /** Opening is a touch slower than closing, as Apple Music's is. */
-private val SHEET_OPEN_SPEC: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 190f)
+private val SHEET_OPEN_SPEC: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 110f)
 private val SHEET_CLOSE_SPEC: AnimationSpec<Float> = SHEET_SPRING
 private val SHEET_RELEASE_SPEC: AnimationSpec<Float> = SHEET_SPRING
 /** The artwork's move between the big cover and the small header on the Lyrics/Queue pages. */
