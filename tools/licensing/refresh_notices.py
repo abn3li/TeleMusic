@@ -20,6 +20,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path.home() / '.gradle/caches/modules-2/files-2.1'
+# Libraries licensed GPL-3.0, the same as this app; published on JitPack.
+GPL_GROUPS = {'com.github.MetrolistGroup.innertubex', 'com.github.MetrolistGroup.quackjs'}
 
 
 def sha(data):
@@ -85,7 +87,7 @@ def review(artifact):
     pom = ET.parse(poms[0]).getroot()
     declared = pom_licenses(pom)
     repositories = ['https://dl.google.com/dl/android/maven2'] if group.startswith('androidx.') else ['https://repo.maven.apache.org/maven2']
-    if group == 'com.github.tdlibx':
+    if group == 'com.github.tdlibx' or group in GPL_GROUPS:
         repositories = ['https://jitpack.io']
     filename = f'{name}-{version}-sources.jar'
     relative = group.replace('.', '/') + f'/{name}/{version}/{filename}'
@@ -105,7 +107,12 @@ def review(artifact):
     # the full Apache license, which is evidence even when the child POM is empty.
     apache = declared and all('apache' in item.lower() and '2' in item for item in declared)
     apache = apache or (not declared and 'Apache License' in joined and 'Version 2.0' in joined)
-    assert apache, f'License needs manual review: {coordinate}: {declared}'
+    # Reviewed by hand: GPL-3.0 like this app (its repository's LICENSE, checked per release),
+    # and MIT, whose notice is the jar's own license file.
+    gpl = group in GPL_GROUPS
+    mit = not apache and bool(declared) and all(item.strip().upper() == 'MIT' for item in declared) and 'Permission is hereby granted' in joined
+    assert apache or gpl or mit, f'License needs manual review: {coordinate}: {declared}'
+    license_id = 'GPL-3.0' if gpl else 'MIT' if mit else 'Apache-2.0'
     destination = ROOT / 'build/licensing/sources' / f'{group}-{filename}'
     destination.parent.mkdir(parents=True, exist_ok=True)
     if source is not None:
@@ -113,10 +120,16 @@ def review(artifact):
     notice_name = f'{group}-{name}-{version}.txt'
     notice_path = ROOT / 'licenses/maven' / notice_name
     notice_path.parent.mkdir(parents=True, exist_ok=True)
-    notice_text = coordinate + '\nApache License 2.0\n\n' + '\n'.join(sorted(copyrights)) + '\n\n'
-    notice_text += '\n\n'.join(sorted(notices)) if notices else (ROOT / 'licenses/Apache-2.0.txt').read_text(encoding='utf-8')
+    license_name = {'GPL-3.0': 'GNU General Public License 3.0', 'MIT': 'MIT License'}.get(license_id, 'Apache License 2.0')
+    notice_text = coordinate + '\n' + license_name + '\n\n' + '\n'.join(sorted(copyrights)) + '\n\n'
+    if gpl:
+        # Source: the published sources jar plus the repository at this tag (native parts).
+        notice_text += f'Source: https://github.com/MetrolistGroup/{group.rsplit(".", 1)[1]}/tree/{version}\n\n'
+        notice_text += '\n\n'.join(sorted(notices)) if notices else (ROOT / 'LICENSE').read_text(encoding='utf-8')
+    else:
+        notice_text += '\n\n'.join(sorted(notices)) if notices else (ROOT / 'licenses/Apache-2.0.txt').read_text(encoding='utf-8')
     notice_path.write_text(notice_text.rstrip() + '\n', encoding='utf-8', newline='\n')
-    return {'coordinate': coordinate, 'artifact_sha256': sha(path.read_bytes()), 'license': 'Apache-2.0', 'declared_licenses': declared, 'notice': notice_path.relative_to(ROOT).as_posix(), 'notice_sha256': sha(notice_path.read_bytes()), 'source_url': source_url if source is not None else None, 'source_sha256': sha(source) if source is not None else None, 'source_file': destination.relative_to(ROOT).as_posix() if source is not None else None, 'empty_artifact': empty_artifact}
+    return {'coordinate': coordinate, 'artifact_sha256': sha(path.read_bytes()), 'license': license_id, 'declared_licenses': declared, 'notice': notice_path.relative_to(ROOT).as_posix(), 'notice_sha256': sha(notice_path.read_bytes()), 'source_url': source_url if source is not None else None, 'source_sha256': sha(source) if source is not None else None, 'source_file': destination.relative_to(ROOT).as_posix() if source is not None else None, 'empty_artifact': empty_artifact}
 
 
 def main():

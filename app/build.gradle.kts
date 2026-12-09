@@ -30,7 +30,7 @@ kotlin {
 
 android {
     namespace = "com.abn3li.telemusic"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "26.1.10909125"
     defaultConfig {
         applicationId = "com.abn3li.telemusic"
@@ -92,7 +92,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+
     packaging {
         // Preserve upstream license/NOTICE files even when several jars supply them.
         resources.merges.addAll(listOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt"))
@@ -144,13 +144,20 @@ dependencies {
     // The decoder's Java/JNI source is vendored; native binaries have a verified build recipe.
     compileOnly("org.checkerframework:checker-qual:3.13.0")
 
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
 
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // YouTube song links straight from YouTube's player API, with yt-dlp as the fallback. Pinned
+    // to a commit: the release tags lag behind the client fixes YouTube keeps forcing.
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:35e9d159b3f1fb969d9a4470d9547414b7259707")
+    implementation("io.ktor:ktor-client-okhttp:3.6.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.2")
+    implementation("io.ktor:ktor-client-encoding:3.6.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

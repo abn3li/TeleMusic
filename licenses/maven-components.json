@@ -42,31 +42,31 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.annotation:annotation-experimental:1.4.1",
-    "artifact_sha256": "6bd4c7c7476f8260cd3bdbb81183583e93fc9f790c27dea7dc314181cbf87aa0",
+    "coordinate": "androidx.annotation:annotation-experimental:1.5.0",
+    "artifact_sha256": "02b0a4256618f85386c92e5cec166dc7f300820888a290227a3c0c65b82cbb36",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.annotation-annotation-experimental-1.4.1.txt",
-    "notice_sha256": "b37b46117bc0824a028915b7acd579c88e8605e7a3e138fdb733b361bdec4e27",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-experimental/1.4.1/annotation-experimental-1.4.1-sources.jar",
-    "source_sha256": "783a221a7c1093ff8932053998a69a24489f7930806a32b55366108146d29c1d",
-    "source_file": "build/licensing/sources/androidx.annotation-annotation-experimental-1.4.1-sources.jar",
+    "notice": "licenses/maven/androidx.annotation-annotation-experimental-1.5.0.txt",
+    "notice_sha256": "87d1c5b6fd0851e53dc3fc630120bef0b655dfb0dcd22e9ecfb8c2410b7bddf5",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-experimental/1.5.0/annotation-experimental-1.5.0-sources.jar",
+    "source_sha256": "14ceae6e5b3c418bb7c295fbff215d20fd177e980a43fd56e86df9efe1a754d6",
+    "source_file": "build/licensing/sources/androidx.annotation-annotation-experimental-1.5.0-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.annotation:annotation-jvm:1.8.1",
-    "artifact_sha256": "9aab326d9492800991854360ac248f493ce7f7c3183519309b78ace9e240f6f6",
+    "coordinate": "androidx.annotation:annotation-jvm:1.10.0",
+    "artifact_sha256": "ddd072ddbb553178e205517ce777b2f05aa9e412982d9ecb4eedc74f1212f697",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.annotation-annotation-jvm-1.8.1.txt",
-    "notice_sha256": "266ecb37d6c7c17b21e7de63ccc41378fb1a97db345817589b4031b29c20510d",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.8.1/annotation-jvm-1.8.1-sources.jar",
-    "source_sha256": "5add69d7bb907ade52823bf4b15730a1a32cfce6657bfbe7eb865b00107a6369",
-    "source_file": "build/licensing/sources/androidx.annotation-annotation-jvm-1.8.1-sources.jar",
+    "notice": "licenses/maven/androidx.annotation-annotation-jvm-1.10.0.txt",
+    "notice_sha256": "7c59d16e25fd604900ef24289c78e84002162baa51837207f598fb5ec8ba49d3",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.10.0/annotation-jvm-1.10.0-sources.jar",
+    "source_sha256": "4f093265c2f99d314a5e161d748100588c49663b098a8a031aa173315c530ef7",
+    "source_file": "build/licensing/sources/androidx.annotation-annotation-jvm-1.10.0-sources.jar",
     "empty_artifact": false
   },
   {
@@ -126,28 +126,28 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.collection:collection-jvm:1.4.4",
-    "artifact_sha256": "539a43428df8a337622fb781401f5f0cdcd52d8b3615f0085af51c90002ff333",
+    "coordinate": "androidx.collection:collection-jvm:1.5.0",
+    "artifact_sha256": "70b35924e4babcdffa37d0e575ee039c56a2d97123342624c48b603233704341",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.collection-collection-jvm-1.4.4.txt",
-    "notice_sha256": "3d274013e5ed8ade8006b8464a03e8af5e08fcdafba67518bcbc057747fe348f",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/collection/collection-jvm/1.4.4/collection-jvm-1.4.4-sources.jar",
-    "source_sha256": "9a7356be2b3c978c2cfd5b7779745c808b28964b1975b4d746f1bf648b021e15",
-    "source_file": "build/licensing/sources/androidx.collection-collection-jvm-1.4.4-sources.jar",
+    "notice": "licenses/maven/androidx.collection-collection-jvm-1.5.0.txt",
+    "notice_sha256": "a29d7e07dd4e8ce2fb1bdb0e7afd5e6fc5ef5be835e3e7d979ce43b0a68d40ba",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/collection/collection-jvm/1.5.0/collection-jvm-1.5.0-sources.jar",
+    "source_sha256": "bcc6197ec5fb349e86ae3ba6c94b164d3a9ac5a03d9f9c235d7c4eb24e5878b3",
+    "source_file": "build/licensing/sources/androidx.collection-collection-jvm-1.5.0-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.collection:collection-ktx:1.4.4",
-    "artifact_sha256": "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
+    "coordinate": "androidx.collection:collection-ktx:1.5.0",
+    "artifact_sha256": "939b4a8697640e77d83e4e8b4c4a9d18f8130198c5961194af8dd9db9dc7c353",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.collection-collection-ktx-1.4.4.txt",
-    "notice_sha256": "e1351d5ae97dafed5cb54cb58ff004a3257399bf297cde3cd5c0b63a5f76d5f4",
+    "notice": "licenses/maven/androidx.collection-collection-ktx-1.5.0.txt",
+    "notice_sha256": "a905b89a4a82c0b6fd220b4a08ff39bc53590f008779648cdb771a6339fe6e6f",
     "source_url": null,
     "source_sha256": null,
     "source_file": null,
@@ -910,45 +910,45 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.room:room-common:2.6.1",
-    "artifact_sha256": "99326d3eeca4a64671bc8802f1e45f4e6b348e8c7faba230c3854d316809ffcf",
+    "coordinate": "androidx.room:room-common-jvm:2.8.5",
+    "artifact_sha256": "dc7b4e1a75a790f29c97afd5516b8bf8002d9b6e83e295bc569b33566f3b1ec0",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.room-room-common-2.6.1.txt",
-    "notice_sha256": "c5aeb3e3ccbf638defa643a141554d8dfef1241c2b5aa894d31bc3df16e54414",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/room/room-common/2.6.1/room-common-2.6.1-sources.jar",
-    "source_sha256": "c25a322bcf9f5740e85d8179796c78b2a85dd5f826b9824fbea6adaa47229dea",
-    "source_file": "build/licensing/sources/androidx.room-room-common-2.6.1-sources.jar",
+    "notice": "licenses/maven/androidx.room-room-common-jvm-2.8.5.txt",
+    "notice_sha256": "be5fbe44bdf22c43e0ac7382f5b7a5a2840fb62c9ea1721a9fd055844bd3860e",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/room/room-common-jvm/2.8.5/room-common-jvm-2.8.5-sources.jar",
+    "source_sha256": "0fb9ee608cd868370402f0a055e593f5710509fb2cb5ee6a47bd9faf314c244b",
+    "source_file": "build/licensing/sources/androidx.room-room-common-jvm-2.8.5-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.room:room-ktx:2.6.1",
-    "artifact_sha256": "da4c0cba7efcafa29fbeab1db41984238f25c1a33612c1d60d63b995968d70ca",
+    "coordinate": "androidx.room:room-ktx:2.8.5",
+    "artifact_sha256": "9eddc00f8a23a169b7fbbcec72600f3580e15c92fc4fcdbf48fae6ee69247033",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.room-room-ktx-2.6.1.txt",
-    "notice_sha256": "fb42670bdcb6b885519cd47978132d74f0e5323cfacc48a67957ca08304056f8",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/room/room-ktx/2.6.1/room-ktx-2.6.1-sources.jar",
-    "source_sha256": "3118f596d5c3e70a2f8934db3d9655a71753f8d313dff794ab6b3ee1bf967547",
-    "source_file": "build/licensing/sources/androidx.room-room-ktx-2.6.1-sources.jar",
+    "notice": "licenses/maven/androidx.room-room-ktx-2.8.5.txt",
+    "notice_sha256": "08b8acd0f670a0280187d16e9aa63c392f5b70c1917a5e241f56b5da593e1eab",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/room/room-ktx/2.8.5/room-ktx-2.8.5-sources.jar",
+    "source_sha256": "8899d9cfe91cf4ba3bfb82dd7510447bc47f01cde9b63cee66429e85ff97ce8f",
+    "source_file": "build/licensing/sources/androidx.room-room-ktx-2.8.5-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.room:room-runtime:2.6.1",
-    "artifact_sha256": "69624fd7add6ce5bfcc12362cd427341d2910e277ed5a6fcc46132a4899114d0",
+    "coordinate": "androidx.room:room-runtime-android:2.8.5",
+    "artifact_sha256": "ab6f951f6e7b63ed419eaf740b34dbe51560532f78289fd9c5dadabf46401dba",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.room-room-runtime-2.6.1.txt",
-    "notice_sha256": "640f87f45fc14c221712e82cc989779f44dbe0d80eaa11f62f85773ade88fd93",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/room/room-runtime/2.6.1/room-runtime-2.6.1-sources.jar",
-    "source_sha256": "22e6a36236755e5603a7488db357b8cb87d6d1e13f67766a38a0326859628444",
-    "source_file": "build/licensing/sources/androidx.room-room-runtime-2.6.1-sources.jar",
+    "notice": "licenses/maven/androidx.room-room-runtime-android-2.8.5.txt",
+    "notice_sha256": "8be715515e5f921e1a45c9364307ce8b08bc23a18c6aecac7b6ba0e637dc5f7c",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/room/room-runtime-android/2.8.5/room-runtime-android-2.8.5-sources.jar",
+    "source_sha256": "bab25e3479739fbb6fa855a165ed4e71211fc259b859a05ff90ce52e080f57f2",
+    "source_file": "build/licensing/sources/androidx.room-room-runtime-android-2.8.5-sources.jar",
     "empty_artifact": false
   },
   {
@@ -994,45 +994,45 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.sqlite:sqlite-framework:2.4.0",
-    "artifact_sha256": "ca6e503322b2e60374c2b36c95c50b16709d9388fe36e80fb23de1fbf7a6eb95",
+    "coordinate": "androidx.sqlite:sqlite-android:2.6.2",
+    "artifact_sha256": "514f8de4f7bdba2fa8d748d2b22fdcdfb623bd3770a667bf0adc0ad259f03ed2",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.sqlite-sqlite-framework-2.4.0.txt",
-    "notice_sha256": "3296a4addf77a86fa22809131859dfb7f2a750e461d748b04705412716c2974b",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-framework/2.4.0/sqlite-framework-2.4.0-sources.jar",
-    "source_sha256": "3614148d2064b62debd45ef7b14297f5d75bd397c4747cb6d63ebab70903117e",
-    "source_file": "build/licensing/sources/androidx.sqlite-sqlite-framework-2.4.0-sources.jar",
+    "notice": "licenses/maven/androidx.sqlite-sqlite-android-2.6.2.txt",
+    "notice_sha256": "5929f2870adc2cc706aa75ea562bc929e8b1166c47c4d9eb3f48b20e8e5a454c",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-android/2.6.2/sqlite-android-2.6.2-sources.jar",
+    "source_sha256": "b030b10f695d8f3d89aa5058ca8d3207e23502b39bb2a174e4a14fb66282c033",
+    "source_file": "build/licensing/sources/androidx.sqlite-sqlite-android-2.6.2-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.sqlite:sqlite:2.4.0",
-    "artifact_sha256": "bb7fa113112f7e4857496e222e3051d73a910add74bf40761e1bdae55b0216af",
+    "coordinate": "androidx.sqlite:sqlite-framework-android:2.6.2",
+    "artifact_sha256": "b19125c7fff34222e0f380361fc179ab214e4d82e1a50b0c068ca26c851a6231",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.sqlite-sqlite-2.4.0.txt",
-    "notice_sha256": "f2517e138f97da4c4746f2db39cac4d2cd24ad74076ff794c325fd42b172adda",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite/2.4.0/sqlite-2.4.0-sources.jar",
-    "source_sha256": "a6777c99f104a2d01afcb95137c9de494220cd968f91f3dd04ece79c3e8d8b13",
-    "source_file": "build/licensing/sources/androidx.sqlite-sqlite-2.4.0-sources.jar",
+    "notice": "licenses/maven/androidx.sqlite-sqlite-framework-android-2.6.2.txt",
+    "notice_sha256": "3aa95a6e6c07d965dbd7e5220228687fe9ca88b510bbdbe33deb957d953f1ebe",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-framework-android/2.6.2/sqlite-framework-android-2.6.2-sources.jar",
+    "source_sha256": "f7df5bd77b3b327986e7c12033d169ecaf7ebdf5a0eeec267496d3672fa2b524",
+    "source_file": "build/licensing/sources/androidx.sqlite-sqlite-framework-android-2.6.2-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "androidx.startup:startup-runtime:1.1.1",
-    "artifact_sha256": "e0a6329a371262fe4c450372b70fdaf33b769ef6917094723787cfce896b1dd3",
+    "coordinate": "androidx.startup:startup-runtime:1.2.0",
+    "artifact_sha256": "f51d361d17b30b09cfb9e2aebf301d113f99437cbf462a066092795fb60eddd2",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/androidx.startup-startup-runtime-1.1.1.txt",
-    "notice_sha256": "a3df9955aed1beeebd283d329671043d5385a114577d5039a0569982004846e4",
-    "source_url": "https://dl.google.com/dl/android/maven2/androidx/startup/startup-runtime/1.1.1/startup-runtime-1.1.1-sources.jar",
-    "source_sha256": "53e03bc065b26b2227b5fdca6776cbfa0d1a69afb8f3c1e96c1743fa54320196",
-    "source_file": "build/licensing/sources/androidx.startup-startup-runtime-1.1.1-sources.jar",
+    "notice": "licenses/maven/androidx.startup-startup-runtime-1.2.0.txt",
+    "notice_sha256": "f79113d5a837eed25ae263ca0d40853cb668e0361ccbfd2928da0be7c0e5691b",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/startup/startup-runtime/1.2.0/startup-runtime-1.2.0-sources.jar",
+    "source_sha256": "4b0fbeeb2255823f16a70315c64159d41ed6a752d823ff68e0132fd749c36f82",
+    "source_file": "build/licensing/sources/androidx.startup-startup-runtime-1.2.0-sources.jar",
     "empty_artifact": false
   },
   {
@@ -1089,6 +1089,48 @@
     "source_url": "https://dl.google.com/dl/android/maven2/androidx/versionedparcelable/versionedparcelable/1.1.1/versionedparcelable-1.1.1-sources.jar",
     "source_sha256": "135016af471acf4cd9583d36ceb779710c6b46812ccaaef7c526d5d60eae6b0b",
     "source_file": "build/licensing/sources/androidx.versionedparcelable-versionedparcelable-1.1.1-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "com.charleskorn.kaml:kaml-jvm:0.79.0",
+    "artifact_sha256": "2617129ac934b8c5152e6fc616222428809ede444fe7fa83231917bea141ea7f",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache License, Version 2.0"
+    ],
+    "notice": "licenses/maven/com.charleskorn.kaml-kaml-jvm-0.79.0.txt",
+    "notice_sha256": "0f6809eb990a81fbe695aa98e8c6f6202875c28822608a5a11bbc16994d27f50",
+    "source_url": "https://repo.maven.apache.org/maven2/com/charleskorn/kaml/kaml-jvm/0.79.0/kaml-jvm-0.79.0-sources.jar",
+    "source_sha256": "d35838101b9629209c4d754e735fe1b548861c362f13737210d88b4b2af0587c",
+    "source_file": "build/licensing/sources/com.charleskorn.kaml-kaml-jvm-0.79.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "com.github.MetrolistGroup.innertubex:innertubex-android:35e9d159b3f1fb969d9a4470d9547414b7259707",
+    "artifact_sha256": "5aa9509e325453069c24f01410092bfce878dbfa883163f1b0356b32f404a419",
+    "license": "GPL-3.0",
+    "declared_licenses": [
+      "GNU General Public License, version 3"
+    ],
+    "notice": "licenses/maven/com.github.MetrolistGroup.innertubex-innertubex-android-35e9d159b3f1fb969d9a4470d9547414b7259707.txt",
+    "notice_sha256": "b745a5300d47d42466df82a4a52e76e48b4e12c9302baaf4fabfa6654c02fc6f",
+    "source_url": "https://jitpack.io/com/github/MetrolistGroup/innertubex/innertubex-android/35e9d159b3f1fb969d9a4470d9547414b7259707/innertubex-android-35e9d159b3f1fb969d9a4470d9547414b7259707-sources.jar",
+    "source_sha256": "74a50ee1704f58eaf41fda62558be370306bc7feeb22ff871d85ae39c2a1c439",
+    "source_file": "build/licensing/sources/com.github.MetrolistGroup.innertubex-innertubex-android-35e9d159b3f1fb969d9a4470d9547414b7259707-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "com.github.MetrolistGroup.quackjs:quackjs-android:0.1.4",
+    "artifact_sha256": "844bcc72f11c7e2b16af827561f35622231bbca06b5f7101fbcb900eb6dab836",
+    "license": "GPL-3.0",
+    "declared_licenses": [
+      "GNU General Public License, version 3 only"
+    ],
+    "notice": "licenses/maven/com.github.MetrolistGroup.quackjs-quackjs-android-0.1.4.txt",
+    "notice_sha256": "dac3e50e5adcfea557fd7fdc0c99ac15776602d0d080c6612fc2aeddf4873279",
+    "source_url": "https://jitpack.io/com/github/MetrolistGroup/quackjs/quackjs-android/0.1.4/quackjs-android-0.1.4-sources.jar",
+    "source_sha256": "2df026a4a1b07f30ed05ea1c5dd190d1e22bc383f7a0924cef54b7e1ab0705b1",
+    "source_file": "build/licensing/sources/com.github.MetrolistGroup.quackjs-quackjs-android-0.1.4-sources.jar",
     "empty_artifact": false
   },
   {
@@ -1204,31 +1246,31 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "com.squareup.okhttp3:okhttp:4.12.0",
-    "artifact_sha256": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0",
+    "coordinate": "com.squareup.okhttp3:okhttp-android:5.5.1",
+    "artifact_sha256": "ce00fd7751cf7e4f28ba73a0287b3cc0c62b8b83f038e428592eeef189513ee1",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/com.squareup.okhttp3-okhttp-4.12.0.txt",
-    "notice_sha256": "65708be7d0f143c31a7d0c2750a9188547f62ad8eba571514dc5e8b922563241",
-    "source_url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0-sources.jar",
-    "source_sha256": "d91a769a4140e542cddbac4e67fcf279299614e8bfd53bd23b85e60c2861341c",
-    "source_file": "build/licensing/sources/com.squareup.okhttp3-okhttp-4.12.0-sources.jar",
+    "notice": "licenses/maven/com.squareup.okhttp3-okhttp-android-5.5.1.txt",
+    "notice_sha256": "d0c3195c8451efa9ca112a848bc69b7d94bac18cffe018d8e8e84431b649cf6f",
+    "source_url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-android/5.5.1/okhttp-android-5.5.1-sources.jar",
+    "source_sha256": "8d811457934e2f1aeeecae77d124abdd3aed9ca31829fc5d15cc70b1abd13c10",
+    "source_file": "build/licensing/sources/com.squareup.okhttp3-okhttp-android-5.5.1-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "com.squareup.okio:okio-jvm:3.8.0",
-    "artifact_sha256": "88fb79f6fe1a462acf0a3bd2576ba1525c29f29825efeceec70a747ac1c6fc90",
+    "coordinate": "com.squareup.okio:okio-jvm:3.18.2",
+    "artifact_sha256": "681fed549d1d2c63710f42c9eab433d642c71af778babd67035c50f8c425aaff",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache Software License, Version 2.0"
     ],
-    "notice": "licenses/maven/com.squareup.okio-okio-jvm-3.8.0.txt",
-    "notice_sha256": "109d7997df57ff8f7b202c91463433dbe526902c12af1fed80f57aa074353418",
-    "source_url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.8.0/okio-jvm-3.8.0-sources.jar",
-    "source_sha256": "ab17ff1d04d605bb43dea825c63ccbf17bcb6ca6ced4a1d2df7e5b0087c00eac",
-    "source_file": "build/licensing/sources/com.squareup.okio-okio-jvm-3.8.0-sources.jar",
+    "notice": "licenses/maven/com.squareup.okio-okio-jvm-3.18.2.txt",
+    "notice_sha256": "4ea28830928dda939d13916c4fbaf025939aa357c7f24eb5f59568998371a9ae",
+    "source_url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.18.2/okio-jvm-3.18.2-sources.jar",
+    "source_sha256": "967a2e30e8504e48c2de60acfc96d091d2fd44671def26875896a37a1624a0f4",
+    "source_file": "build/licensing/sources/com.squareup.okio-okio-jvm-3.18.2-sources.jar",
     "empty_artifact": false
   },
   {
@@ -1316,6 +1358,272 @@
     "empty_artifact": false
   },
   {
+    "coordinate": "io.ktor:ktor-client-content-negotiation-jvm:3.6.2",
+    "artifact_sha256": "e68f5c6359c2dae040674cac1ef8af1c40b7bcf0a6f54eae06ebbdf637213bfd",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-client-content-negotiation-jvm-3.6.2.txt",
+    "notice_sha256": "dfdd189731077f6ed9c4a4c89eebb3e8e960b4a98484aa5939f81c9fb01d92ba",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-content-negotiation-jvm/3.6.2/ktor-client-content-negotiation-jvm-3.6.2-sources.jar",
+    "source_sha256": "251c39e83d282f5286ef182955ba959f82e2559d06a6f5530776425b8b69ce83",
+    "source_file": "build/licensing/sources/io.ktor-ktor-client-content-negotiation-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-client-core-jvm:3.6.2",
+    "artifact_sha256": "fb9e7b611c88f6d2e7ebcf0bc43b970747f6356d1cfff57eb91f2dbb27e14dd8",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-client-core-jvm-3.6.2.txt",
+    "notice_sha256": "304c7824dc41139a3d6ebec686a97c6dc379179cb4adb81e72c3144a04797eaf",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core-jvm/3.6.2/ktor-client-core-jvm-3.6.2-sources.jar",
+    "source_sha256": "848a82d3da4e44f91bf987d4b74be3bb40cc44fcea873dc1df2cacdc6f0633c6",
+    "source_file": "build/licensing/sources/io.ktor-ktor-client-core-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-client-encoding-jvm:3.6.2",
+    "artifact_sha256": "285762abf9e4be6fbcba74974e2ff1d7c4108f4c61e0d113fd4177d7ba27e829",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-client-encoding-jvm-3.6.2.txt",
+    "notice_sha256": "0df258b0126322bfaa18196c3f6d5612584832bd739aecd687a072cb0400322d",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-encoding-jvm/3.6.2/ktor-client-encoding-jvm-3.6.2-sources.jar",
+    "source_sha256": "4ddab4d37ca9ad7ef073031ee993d91b3bc186cc4e934f73604331d7e0ce0f4c",
+    "source_file": "build/licensing/sources/io.ktor-ktor-client-encoding-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-client-okhttp-jvm:3.6.2",
+    "artifact_sha256": "7c44629912d3b2aab0096b6192fc766a6c4920c3b87daa43fc76fb61a36ded13",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-client-okhttp-jvm-3.6.2.txt",
+    "notice_sha256": "dc41e55d07f737ab74593a374998e9145a93f694b4d011818b0bfad83de582ec",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-okhttp-jvm/3.6.2/ktor-client-okhttp-jvm-3.6.2-sources.jar",
+    "source_sha256": "8129845566ceb2c42f01491e1937dbb24364429021e837395eb557b6f3801877",
+    "source_file": "build/licensing/sources/io.ktor-ktor-client-okhttp-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-events-jvm:3.6.2",
+    "artifact_sha256": "ab538dc1d775579098bba4616e9d13d131af582dd50d3fbcaa011ab4bc4d6815",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-events-jvm-3.6.2.txt",
+    "notice_sha256": "ee4773e73b27352caffd7ad006e6131fcac84159bb766af7df87d40f1294e2f2",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events-jvm/3.6.2/ktor-events-jvm-3.6.2-sources.jar",
+    "source_sha256": "8a554c4345b158c71b845e459891118b6bc099a2a3c918771528dfb7c9dc2648",
+    "source_file": "build/licensing/sources/io.ktor-ktor-events-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-http-cio-jvm:3.6.2",
+    "artifact_sha256": "ae0e277aabdd8457339b174228b8a2ee6600fce0331929ee490da21a3a81cd5a",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-http-cio-jvm-3.6.2.txt",
+    "notice_sha256": "e07fd49db702e349e2aaf0ee6f04f7a47319f8b769bc0439f2b2e1dd181a99f3",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio-jvm/3.6.2/ktor-http-cio-jvm-3.6.2-sources.jar",
+    "source_sha256": "f3721671a4ec7b2a40c4c4a7f1766008f07ce465efc3142948d5f630456e944e",
+    "source_file": "build/licensing/sources/io.ktor-ktor-http-cio-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-http-jvm:3.6.2",
+    "artifact_sha256": "aa2b6bc999db1621e6ecd1eb3a3c6c0318e7c3e559df7e97d64ac80f9a29f9b0",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-http-jvm-3.6.2.txt",
+    "notice_sha256": "4dba16bdae87baa4ba548417109b960e572e2e9d71181503ce64a492702fb068",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-jvm/3.6.2/ktor-http-jvm-3.6.2-sources.jar",
+    "source_sha256": "1203e7a1cc77cd6808b9eb4f77f286f7a902496a13829843d596fe9f12c58abc",
+    "source_file": "build/licensing/sources/io.ktor-ktor-http-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-io-jvm:3.6.2",
+    "artifact_sha256": "041be33ed29abe6fda729a79c1de580d78263df4d5b8d0f8b8695191679f289e",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-io-jvm-3.6.2.txt",
+    "notice_sha256": "bae8b32e440b76b23134e80e8cee97c31ac81f0da1505e0db3be88ac11d0d4e8",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io-jvm/3.6.2/ktor-io-jvm-3.6.2-sources.jar",
+    "source_sha256": "11d78590620e512fbafcc09a6f155982348d20b5e92f538b6a86d13156029e40",
+    "source_file": "build/licensing/sources/io.ktor-ktor-io-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-network-jvm:3.6.2",
+    "artifact_sha256": "9a76e41ed3d1c239cb75d3f7e3fb8e7820c022e5123aedea6a53a67c7b843b7e",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-network-jvm-3.6.2.txt",
+    "notice_sha256": "81a57f08d941942791a30f699c3bbe36ad05126a0243d506fefde6179fa647f2",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-network-jvm/3.6.2/ktor-network-jvm-3.6.2-sources.jar",
+    "source_sha256": "bd254bf8905fec4f4cda71e6d9f45b45a981e199eaff4abecb509526e12abf85",
+    "source_file": "build/licensing/sources/io.ktor-ktor-network-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-openapi-schema-jvm:3.6.2",
+    "artifact_sha256": "8c56a52578acca05c4660fab3664c761299c696dd65a1c29e1331a28a5232491",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-openapi-schema-jvm-3.6.2.txt",
+    "notice_sha256": "0074d0416757113cd02576fd59eb299d9c984fd1a2d6763f90477ccea1bfb5ec",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-openapi-schema-jvm/3.6.2/ktor-openapi-schema-jvm-3.6.2-sources.jar",
+    "source_sha256": "bdedeaed7719b3b988a9f6e2c4de6855b7e2b8902ae2c5117cb3eee4b73ac73e",
+    "source_file": "build/licensing/sources/io.ktor-ktor-openapi-schema-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-serialization-jvm:3.6.2",
+    "artifact_sha256": "bb165cda3fd66a4fca26efbe81806f2cff75b20f83a645f785b29afc828efd05",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-serialization-jvm-3.6.2.txt",
+    "notice_sha256": "87c46654192baf1d7773cedc08b0555a21fc4b01c12c57ab5e3a9c550c265b11",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-jvm/3.6.2/ktor-serialization-jvm-3.6.2-sources.jar",
+    "source_sha256": "59c8654bff6c1dd039ce1cb57b5b33d01ffe1af6603fac19b3fb74a8dad3d058",
+    "source_file": "build/licensing/sources/io.ktor-ktor-serialization-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.2",
+    "artifact_sha256": "58d00d67698e6f079dd212967f04d2d0d992ef4884ded4b568ace1cdd095538d",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-serialization-kotlinx-json-jvm-3.6.2.txt",
+    "notice_sha256": "3d77f745e33bb93a5f05682bb296a192bb1760dcd66cb295817ed667dfd276cd",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-kotlinx-json-jvm/3.6.2/ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar",
+    "source_sha256": "008fd753708e3a41cf47c9db09530236b06b8a753f75e050cc34fdaae38c2716",
+    "source_file": "build/licensing/sources/io.ktor-ktor-serialization-kotlinx-json-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-serialization-kotlinx-jvm:3.6.2",
+    "artifact_sha256": "d23984c8a5efb3571ed2b783f73f60f3afcccfea0274d5325ee681887d1bdd8a",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-serialization-kotlinx-jvm-3.6.2.txt",
+    "notice_sha256": "788f1e194a549cf398f26d09e057eb212d131f86f577feafef62b871df4e3e56",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization-kotlinx-jvm/3.6.2/ktor-serialization-kotlinx-jvm-3.6.2-sources.jar",
+    "source_sha256": "6b05e51a8fd75094167dbb73eec8462cffb1da215592828e40ca131e4d251221",
+    "source_file": "build/licensing/sources/io.ktor-ktor-serialization-kotlinx-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-sse-jvm:3.6.2",
+    "artifact_sha256": "ced1e08eaaaaca1aa6fc09f575c81025044604f038448d1105de478023f2ede6",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-sse-jvm-3.6.2.txt",
+    "notice_sha256": "29ff5abb53d54f8a5bbf74b1fcffcdbdb8431850f17de4075073f71f0ba6910c",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse-jvm/3.6.2/ktor-sse-jvm-3.6.2-sources.jar",
+    "source_sha256": "18244ff2fe2bf8217f00328aa76164ef03932d37e19b221f2c30ad877d5bd13e",
+    "source_file": "build/licensing/sources/io.ktor-ktor-sse-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-utils-jvm:3.6.2",
+    "artifact_sha256": "3958f64c15fbb42fe89b9d1cc4497bc6d84c1c00ab6e4eed75c78f308c4f4d64",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-utils-jvm-3.6.2.txt",
+    "notice_sha256": "906d3a7fe69d9266ac1d4f6525914b5f96de121967da9ff1fea2a3c34af29d69",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils-jvm/3.6.2/ktor-utils-jvm-3.6.2-sources.jar",
+    "source_sha256": "8148a93a9992f1b362d85751f79409897e0ef5e0aa79c0e79cd997b4d64ab3d4",
+    "source_file": "build/licensing/sources/io.ktor-ktor-utils-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-websocket-serialization-jvm:3.6.2",
+    "artifact_sha256": "92a526b7e9b9a7e1acbc8539f84a3b6d69505365465991373fcb5212596b6d36",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-websocket-serialization-jvm-3.6.2.txt",
+    "notice_sha256": "5d38b999edfc6eb8105befac613da62ec9232e4990ab0f71e9202a3e29521887",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization-jvm/3.6.2/ktor-websocket-serialization-jvm-3.6.2-sources.jar",
+    "source_sha256": "028ea4fb0b1bf9e3bfadc977ee7e1fa71faffe93f4df70edb2e040394249f538",
+    "source_file": "build/licensing/sources/io.ktor-ktor-websocket-serialization-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "io.ktor:ktor-websockets-jvm:3.6.2",
+    "artifact_sha256": "39fbbc87b49595b2dbf061ebfe2c42657dffa0958d243a81f87e7a7f0c21087f",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/io.ktor-ktor-websockets-jvm-3.6.2.txt",
+    "notice_sha256": "7f4a0551448cedd6d7cd7a3ef4e82eeed7c83cc8ac9305f95207178e47b35e26",
+    "source_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets-jvm/3.6.2/ktor-websockets-jvm-3.6.2-sources.jar",
+    "source_sha256": "43d9daeb4986b09606bdbada32f0332b1e8f2e2d26c3c57cf427fce9f262f1c3",
+    "source_file": "build/licensing/sources/io.ktor-ktor-websockets-jvm-3.6.2-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "it.krzeminski:snakeyaml-engine-kmp-jvm:3.1.1",
+    "artifact_sha256": "733e1347e3ec909e8a7ee199e48a64d0180569461b3bc08c8a6bb1335f5ce1bd",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/it.krzeminski-snakeyaml-engine-kmp-jvm-3.1.1.txt",
+    "notice_sha256": "da7d4a087b01cd0940cb563243a4cccfd29a578272867b0f6b7fcb02e34a4d2e",
+    "source_url": "https://repo.maven.apache.org/maven2/it/krzeminski/snakeyaml-engine-kmp-jvm/3.1.1/snakeyaml-engine-kmp-jvm-3.1.1-sources.jar",
+    "source_sha256": "8b256b041ae886c593e978db2367139bc47e612de4cf4346292cc8a8d32019c3",
+    "source_file": "build/licensing/sources/it.krzeminski-snakeyaml-engine-kmp-jvm-3.1.1-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "net.thauvin.erik.urlencoder:urlencoder-lib-jvm:1.6.0",
+    "artifact_sha256": "8d0fd2aeb48d19dc49c563ebc00f274947e45f716c107535c12ead63decd688d",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache License, Version 2.0"
+    ],
+    "notice": "licenses/maven/net.thauvin.erik.urlencoder-urlencoder-lib-jvm-1.6.0.txt",
+    "notice_sha256": "ec9596017bac4e8dfae09b25f953e417f6922cd95351bfd1eb42f362266e2886",
+    "source_url": "https://repo.maven.apache.org/maven2/net/thauvin/erik/urlencoder/urlencoder-lib-jvm/1.6.0/urlencoder-lib-jvm-1.6.0-sources.jar",
+    "source_sha256": "ec107ce47aa4db7ffb9b892cee846dc88ee1cac745b6ecabd7d89de12253edd0",
+    "source_file": "build/licensing/sources/net.thauvin.erik.urlencoder-urlencoder-lib-jvm-1.6.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
     "coordinate": "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0",
     "artifact_sha256": "b7979a7aac94055f0d9f1fd3b47ce5ffe1cb6032a842ba9fbe7186f085289178",
     "license": "Apache-2.0",
@@ -1344,59 +1652,143 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.0.21",
-    "artifact_sha256": "f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09",
+    "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
+    "artifact_sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/org.jetbrains.kotlin-kotlin-stdlib-2.5.0.txt",
+    "notice_sha256": "902829fd59e534e8a7b3e8c28014bcc5bbf59d312d95fd984e43226d95a2199e",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.5.0/kotlin-stdlib-2.5.0-sources.jar",
+    "source_sha256": "8e6c2a82c7f257186b72a5272d8ecd288008cdb97e86e51592b7b2bc0648464a",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlin-kotlin-stdlib-2.5.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
+    "artifact_sha256": "c2cb206d27017c7d1bf5ff179787397543d13748dbabb0d7237e1585e0b29044",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-coroutines-android-1.11.0.txt",
+    "notice_sha256": "4be5dff5b75091728772883e964a0168a0aeaeceb2baaa3d469e3c5195e8a080",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.11.0/kotlinx-coroutines-android-1.11.0-sources.jar",
+    "source_sha256": "d2760d65fc99c28d140b345163560926975cfe6ca36386c8964041f86eb2f4b6",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-coroutines-android-1.11.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+    "artifact_sha256": "d1d75aa01dffbb4d1c520e67e4c4e7f5f6174718e7cb4632412503f2f0e604fa",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-coroutines-core-jvm-1.11.0.txt",
+    "notice_sha256": "705b2ab58c28b44e7334c99f84b7a422dd213b4e2959ccc46c2df24493950d55",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0/kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+    "source_sha256": "3e0847c0b463965404d5b6fe5d6868000a220b050180dec68501801e9439976a",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-coroutines-core-jvm-1.11.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.11.0",
+    "artifact_sha256": "1043471e7d5f99680df3a056cf766276e0fe339e48030dea503fc1c94c33743e",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-coroutines-slf4j-1.11.0.txt",
+    "notice_sha256": "3dd1620f1b247656e059ac04b0e26de42218369c83b3a1e8c4187a1b77c35655",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-slf4j/1.11.0/kotlinx-coroutines-slf4j-1.11.0-sources.jar",
+    "source_sha256": "f83b5f1a9a7aa25b733804a753339e48748edaf9deb76ddc2b2e46543947e485",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-coroutines-slf4j-1.11.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.6.2",
+    "artifact_sha256": "102764921129e1e44a74f408b7a0b8dac6d1892c6042e0e48f8bdbbbf78c6d2e",
     "license": "Apache-2.0",
     "declared_licenses": [
       "The Apache License, Version 2.0"
     ],
-    "notice": "licenses/maven/org.jetbrains.kotlin-kotlin-stdlib-2.0.21.txt",
-    "notice_sha256": "c56ba1eecd365d8477ef797e6d2dfa58bceb496de0016e3c75b1e4ace01ad35f",
-    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21-sources.jar",
-    "source_sha256": "5995c780c3ac742fb277ced561ebd7b0739227ea7c93a6bd9c7cee6593493fce",
-    "source_file": "build/licensing/sources/org.jetbrains.kotlin-kotlin-stdlib-2.0.21-sources.jar",
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-datetime-jvm-0.6.2.txt",
+    "notice_sha256": "f7d2c6bc1dbb8790edcb92677ea11762e75451d8f172cbbfade2827752d94389",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime-jvm/0.6.2/kotlinx-datetime-jvm-0.6.2-sources.jar",
+    "source_sha256": "9bbe1ca4e6e421f64f98f4468e775fe39ae47bd0ea09f69aab506fc70839dafa",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-datetime-jvm-0.6.2-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1",
-    "artifact_sha256": "a134dacf4e6578b29b32e97aa50548d09cb45e3cb3551ce77ac27e55e265d8f5",
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-io-bytestring-jvm:0.9.3",
+    "artifact_sha256": "1fbdd7ff70ea386a55846ce1fe3d8f6a80b315a9d75ab1098b5ee87e942b1a0c",
     "license": "Apache-2.0",
     "declared_licenses": [
-      "The Apache Software License, Version 2.0"
+      "Apache-2.0"
     ],
-    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-coroutines-android-1.8.1.txt",
-    "notice_sha256": "be82a07e647ea2d923ec9ce358b004af99a52b73dd11266a6bcaee88d05fc132",
-    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.8.1/kotlinx-coroutines-android-1.8.1-sources.jar",
-    "source_sha256": "eed408f5f6a1ed53cfd718e6a0233a02163771533a6bc733be60e524525d4aff",
-    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-coroutines-android-1.8.1-sources.jar",
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-io-bytestring-jvm-0.9.3.txt",
+    "notice_sha256": "f429b0c5994a0681d330b1fba5c943ba8da9603673a4b6807c95130053ff071f",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/0.9.3/kotlinx-io-bytestring-jvm-0.9.3-sources.jar",
+    "source_sha256": "bcbda5d93a97c393277eee389040a65b2678c382278342ba1c7186cd037e8954",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-io-bytestring-jvm-0.9.3-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.1",
-    "artifact_sha256": "f3d4f5de1c391bbcc20f3b3435ccbac013521e76b6902d7d59635ec15c1f797e",
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-io-core-jvm:0.9.3",
+    "artifact_sha256": "a10e0a56aa4f0b3a1381d6747f493cd0fe0f1089a66175790f268c468327816e",
     "license": "Apache-2.0",
     "declared_licenses": [
-      "The Apache Software License, Version 2.0"
+      "Apache-2.0"
     ],
-    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-coroutines-core-jvm-1.8.1.txt",
-    "notice_sha256": "eeb7dac3f4b0613c8322f2c8e3d105d5a8ea65e39cdf3d47965df8b51f0f00eb",
-    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.8.1/kotlinx-coroutines-core-jvm-1.8.1-sources.jar",
-    "source_sha256": "737e71610738eb308ae4caa9d352c963df7c25efed7ca176de3a35a2141bed92",
-    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-coroutines-core-jvm-1.8.1-sources.jar",
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-io-core-jvm-0.9.3.txt",
+    "notice_sha256": "88c2eba1a5c878bf4b34ae0aa04542c71f07bf9680362dcd99933e7d343a742d",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-io-core-jvm/0.9.3/kotlinx-io-core-jvm-0.9.3-sources.jar",
+    "source_sha256": "e39f93e66b2d1e108f77b55d95a3c452452a8bdd7c2ac39c6bfa72637af0b841",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-io-core-jvm-0.9.3-sources.jar",
     "empty_artifact": false
   },
   {
-    "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.6.3",
-    "artifact_sha256": "29c821a8d4e25cbfe4f2ce96cdd4526f61f8f4e69a135f9612a34a81d93b65f1",
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.13.0",
+    "artifact_sha256": "db2eb98f585a408970ce726af9dfbaccbdfe5df498ccd9dba9918d208974302d",
     "license": "Apache-2.0",
     "declared_licenses": [
-      "The Apache Software License, Version 2.0"
+      "Apache-2.0"
     ],
-    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-serialization-core-jvm-1.6.3.txt",
-    "notice_sha256": "b07838beb1db692d84b831a1ee8882a6300a3495b652b81a59278a8c85b51d82",
-    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.6.3/kotlinx-serialization-core-jvm-1.6.3-sources.jar",
-    "source_sha256": "5d873e2532ed1bb413a7698ddce0b85bc82a4018ad2b8a327fadf51c704cee8e",
-    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-serialization-core-jvm-1.6.3-sources.jar",
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-serialization-core-jvm-1.13.0.txt",
+    "notice_sha256": "188985ee0a27d01a1f0983b03c56d0af8b146742c155fe47bf99d7ad24c401d2",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.13.0/kotlinx-serialization-core-jvm-1.13.0-sources.jar",
+    "source_sha256": "c7f8a9fe4202860b252e470cbb2065e1aa0eb448dff3d6a276646a829ff9ea08",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-serialization-core-jvm-1.13.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm:1.13.0",
+    "artifact_sha256": "830a5ebc8837d10c26a757ba4478b47668645f2a9509f08752c5ca80485bce83",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-serialization-json-io-jvm-1.13.0.txt",
+    "notice_sha256": "7060ee0f37828d710bd36bcf297692365da32e8889b95eab84a723bc3232e8a7",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json-io-jvm/1.13.0/kotlinx-serialization-json-io-jvm-1.13.0-sources.jar",
+    "source_sha256": "9009b69e7c0011e406f611ddc0f6d7b6420b304073585dfb5a87331312cab51b",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-serialization-json-io-jvm-1.13.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0",
+    "artifact_sha256": "389b0dd9b4b952db889c160a2478b1cbe54680804f5315756108389dbe9df251",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "Apache-2.0"
+    ],
+    "notice": "licenses/maven/org.jetbrains.kotlinx-kotlinx-serialization-json-jvm-1.13.0.txt",
+    "notice_sha256": "30653c338da83e2a098feec5ee6ee492993deb361a52be82740b889635ed2518",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.13.0/kotlinx-serialization-json-jvm-1.13.0-sources.jar",
+    "source_sha256": "0f35342f70cb338a3048ced833a1b9390abe9867d8feb2d299309f60a3cd5cd9",
+    "source_file": "build/licensing/sources/org.jetbrains.kotlinx-kotlinx-serialization-json-jvm-1.13.0-sources.jar",
     "empty_artifact": false
   },
   {
@@ -1411,6 +1803,34 @@
     "source_url": "https://repo.maven.apache.org/maven2/org/jetbrains/annotations/23.0.0/annotations-23.0.0-sources.jar",
     "source_sha256": "ff2309b42f7584520497bb48bc609aca04c9886cf48708f14be83f00423ec144",
     "source_file": "build/licensing/sources/org.jetbrains-annotations-23.0.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.jspecify:jspecify:1.0.0",
+    "artifact_sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache License, Version 2.0"
+    ],
+    "notice": "licenses/maven/org.jspecify-jspecify-1.0.0.txt",
+    "notice_sha256": "b07464cc4659adaccbcc278d0f370637635d137139895aea9bf623fd8a0267d7",
+    "source_url": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0-sources.jar",
+    "source_sha256": "adf0898191d55937fb3192ba971826f4f294292c4a960740f3c27310e7b70296",
+    "source_file": "build/licensing/sources/org.jspecify-jspecify-1.0.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
+    "coordinate": "org.slf4j:slf4j-api:2.0.20",
+    "artifact_sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
+    "license": "MIT",
+    "declared_licenses": [
+      "MIT"
+    ],
+    "notice": "licenses/maven/org.slf4j-slf4j-api-2.0.20.txt",
+    "notice_sha256": "2f07af5ad2135f3f48f2e428b8b552eec45b0cfa9be312789c63ff46a7bd0c14",
+    "source_url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20-sources.jar",
+    "source_sha256": "565e509928d095e20c5d93ca5e3a528e98fc7410c3ca4e84b05ccfadf21b40ba",
+    "source_file": "build/licensing/sources/org.slf4j-slf4j-api-2.0.20-sources.jar",
     "empty_artifact": false
   }
 ]
