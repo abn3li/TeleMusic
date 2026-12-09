@@ -164,8 +164,13 @@ private data class LibraryMatches(
     val songs: List<SongEntity> = emptyList(),
     val albums: List<AlbumSummary> = emptyList(),
     val artists: List<ArtistSummary> = emptyList(),
-    val playlists: List<PlaylistSummary> = emptyList()
-) { val isEmpty get() = songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() }
+    val playlists: List<PlaylistSummary> = emptyList(),
+    // Albums, artists and playlists kept in the Library from YouTube Music.
+    val saved: List<BrowseCollection> = emptyList()
+) {
+    val isEmpty get() = songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && saved.isEmpty()
+    fun saved(kind: BrowseKind) = saved.filter { it.kind == kind }
+}
 
 /** The empty Search page: recent searches and the categories offered under them. */
 private class SearchStart(
@@ -199,15 +204,37 @@ fun SearchScreen(
     val playlists by libraryViewModel.playlistSummaries.collectAsState()
     val actions = rememberLibrarySongActions(libraryViewModel, callbacks.onPlayNext, callbacks.onOpenArtist, callbacks.onOpenAlbum)
     val query = state.query.trim()
-    val library by produceState(LibraryMatches(), query, songs, albums, artists, playlists) {
+    val context = LocalContext.current
+    val followedArtists by com.abn3li.telemusic.ui.library.LibraryFollows.artists(context).collectAsState()
+    val savedAlbums by com.abn3li.telemusic.ui.library.LibraryFollows.albums(context).collectAsState()
+    val accountAlbums by com.abn3li.telemusic.ui.library.AccountLibrary.albums(context).collectAsState()
+    val accountArtists by com.abn3li.telemusic.ui.library.AccountLibrary.artists(context).collectAsState()
+    val showAccountPlaylists = app.settingsStore.sync.collectAsState().value.showPlaylists
+    // Everything the Library lists from YouTube Music, once each, so Your Library finds it too.
+    val savedAll = remember(followedArtists, savedAlbums, accountAlbums, accountArtists, showAccountPlaylists, query) {
+        val list = buildList {
+            savedAlbums.forEach { add(BrowseCollection(it.youtubeId.orEmpty(), null, it.title, listOfNotNull("Album", it.artist).joinToString(" • "), it.coverUrl, BrowseKind.ALBUM)) }
+            addAll(accountAlbums.map { it.copy(kind = BrowseKind.ALBUM) })
+            followedArtists.forEach { add(BrowseCollection(it.youtubeId.orEmpty(), null, it.name, "Artist", it.photoUrl, BrowseKind.ARTIST)) }
+            addAll(accountArtists.map { it.copy(kind = BrowseKind.ARTIST) })
+            if (showAccountPlaylists) addAll(app.discoveryRepository.accountPlaylistsIfLoaded().orEmpty().filter { it.browseId != "VLLM" }
+                .map { it.copy(kind = BrowseKind.PLAYLIST) })
+        }
+        list.distinctBy { it.kind to it.title.lowercase() }
+    }
+    val library by produceState(LibraryMatches(), query, songs, albums, artists, playlists, savedAll) {
         if (query.isEmpty()) { value = LibraryMatches(); return@produceState }
         delay(120)
         value = withContext(Dispatchers.Default) {
+            val saved = savedAll.filter { it.title.contains(query, true) || it.subtitle?.contains(query, true) == true }
+            val savedAlbumNames = saved.filter { it.kind == BrowseKind.ALBUM }.mapTo(HashSet()) { it.title.lowercase() }
+            val savedArtistNames = saved.filter { it.kind == BrowseKind.ARTIST }.mapTo(HashSet()) { it.title.lowercase() }
             LibraryMatches(
                 songs.filter { it.title.contains(query, true) || it.artist.contains(query, true) || it.album?.contains(query, true) == true },
-                albums.filter { it.album.contains(query, true) || it.artist.contains(query, true) },
-                artists.filter { it.artist.contains(query, true) },
-                playlists.filter { it.name.contains(query, true) }
+                albums.filter { (it.album.contains(query, true) || it.artist.contains(query, true)) && it.album.lowercase() !in savedAlbumNames },
+                artists.filter { it.artist.contains(query, true) && it.artist.lowercase() !in savedArtistNames },
+                playlists.filter { it.name.contains(query, true) },
+                saved
             )
         }
     }
@@ -333,6 +360,7 @@ private fun ResultsScreen(
     play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit,
     requestFocus: Boolean, onFocusHandled: () -> Unit, start: SearchStart, cancelAlways: Boolean
 ) {
+    val context = LocalContext.current
     val loading = state.isSearching || state.searchedQuery != state.query.trim()
     val pagerState = rememberPagerState(
         initialPage = if (source == SearchSource.YOUTUBE) 0 else 1,
@@ -378,7 +406,17 @@ private fun ResultsScreen(
                 bottom = maxOf(LocalMiniPlayerInset.current, with(density) { keyboardPx.toDp() }) + 24.dp)) {
                 if (state.query.isBlank()) searchStart(page, start, openCollection)
                 else if (page == 0) youtubeResults(section, state, loading, onSection, openCollection, play, playNext, download)
-                else libraryResults(section, library, actions, callbacks, onSection, openPlaylist)
+                else libraryResults(section, library, actions, callbacks, onSection, openPlaylist) { saved ->
+                    // Offline, a saved album or artist opens the Library's own page instead.
+                    val online = com.abn3li.telemusic.ui.library.LibraryFollows.isOnline(context)
+                    when {
+                        !online && saved.kind == BrowseKind.ALBUM -> callbacks.onOpenAlbum(saved.title)
+                        !online && saved.kind == BrowseKind.ARTIST -> callbacks.onOpenArtist(saved.title)
+                        saved.browseId.isEmpty() && saved.kind == BrowseKind.ALBUM -> callbacks.onOpenAlbum(saved.title)
+                        saved.browseId.isEmpty() && saved.kind == BrowseKind.ARTIST -> callbacks.onOpenArtist(saved.title)
+                        else -> openCollection(saved)
+                    }
+                }
             }
         }
         }
@@ -561,19 +599,23 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
 }
 
 private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMatches, actions: LibrarySongActions,
-    callbacks: LibraryCallbacks, show: (ResultSection) -> Unit, openPlaylist: (Long, String) -> Unit) {
+    callbacks: LibraryCallbacks, show: (ResultSection) -> Unit, openPlaylist: (Long, String) -> Unit, openSaved: (BrowseCollection) -> Unit) {
     if (data.isEmpty) { item("empty") { CenteredMessage("Nothing in your library matches") }; return }
     if (section != ResultSection.OVERVIEW) {
         item("section_title") { Header(section.title(), compact = true) }
         when (section) {
             ResultSection.SONGS -> librarySongs(data.songs, actions, callbacks)
-            ResultSection.ALBUMS -> itemsIndexed(data.albums) { i, a -> CollectionRow(a.album, "Album · ${a.artist}", false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) }; if (i < data.albums.lastIndex) LibraryDivider(80.dp) }
-            ResultSection.ARTISTS -> itemsIndexed(data.artists) { i, a -> CollectionRow(a.artist, "Artist · ${a.songCount} songs", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) }; if (i < data.artists.lastIndex) LibraryDivider(80.dp) }
-            ResultSection.PLAYLISTS -> itemsIndexed(data.playlists) { i, p -> CollectionRow(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) }; if (i < data.playlists.lastIndex) LibraryDivider(80.dp) }
+            ResultSection.ALBUMS -> { savedRows(data.saved(BrowseKind.ALBUM), data.albums.isNotEmpty(), openSaved); itemsIndexed(data.albums) { i, a -> CollectionRow(a.album, "Album · ${a.artist}", false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) }; if (i < data.albums.lastIndex) LibraryDivider(80.dp) } }
+            ResultSection.ARTISTS -> { savedRows(data.saved(BrowseKind.ARTIST), data.artists.isNotEmpty(), openSaved); itemsIndexed(data.artists) { i, a -> CollectionRow(a.artist, "Artist · ${a.songCount} songs", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) }; if (i < data.artists.lastIndex) LibraryDivider(80.dp) } }
+            ResultSection.PLAYLISTS -> { savedRows(data.saved(BrowseKind.PLAYLIST), data.playlists.isNotEmpty(), openSaved); itemsIndexed(data.playlists) { i, p -> CollectionRow(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) }; if (i < data.playlists.lastIndex) LibraryDivider(80.dp) } }
             else -> Unit
         }; return
     }
-    val top = buildList<Any> { data.artists.firstOrNull()?.let(::add); data.songs.firstOrNull()?.let(::add); data.albums.firstOrNull()?.let(::add); data.playlists.firstOrNull()?.let(::add) }.take(3)
+    val top = buildList<Any> {
+        (data.saved(BrowseKind.ARTIST).firstOrNull() ?: data.artists.firstOrNull())?.let(::add); data.songs.firstOrNull()?.let(::add)
+        (data.saved(BrowseKind.ALBUM).firstOrNull() ?: data.albums.firstOrNull())?.let(::add)
+        (data.playlists.firstOrNull() ?: data.saved(BrowseKind.PLAYLIST).firstOrNull())?.let(::add)
+    }.take(3)
     item("top_header") { Header("Top Results", compact = true) }
     itemsIndexed(top) { index, value ->
         when (value) {
@@ -582,6 +624,7 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
             is AlbumSummary -> CollectionRow(value.album, "Album · ${value.artist}", false, value.albumArtUrl) { callbacks.onOpenAlbum(value.album) }
             is ArtistSummary -> CollectionRow(value.artist, "Artist · ${value.songCount} songs", true, value.albumArtUrl) { callbacks.onOpenArtist(value.artist) }
             is PlaylistSummary -> CollectionRow(value.name, "Playlist", false, null, covers = value.covers) { openPlaylist(value.id, value.name) }
+            is BrowseCollection -> CollectionRow(value, openSaved)
         }; if (index < top.lastIndex) LibraryDivider(80.dp)
     }
     if (data.songs.isNotEmpty()) {
@@ -592,9 +635,10 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
             if (i < data.songs.take(4).lastIndex) LibraryDivider(80.dp)
         }
     }
-    libraryShelf("Albums", ResultSection.ALBUMS, data.albums, show) { a -> MediaCard(a.album, a.artist, false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) } }
-    libraryShelf("Artists", ResultSection.ARTISTS, data.artists, show) { a -> MediaCard(a.artist, "Artist", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) } }
-    libraryShelf("Playlists", ResultSection.PLAYLISTS, data.playlists, show) { p -> MediaCard(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) } }
+    val savedCard: @Composable (Any) -> Unit = { c -> if (c is BrowseCollection) MediaCard(c.title, c.subtitle?.substringAfter(" • ", c.kind.label()) ?: c.kind.label(), c.kind == BrowseKind.ARTIST, c.thumbnailUrl) { openSaved(c) } }
+    libraryShelf("Albums", ResultSection.ALBUMS, data.saved(BrowseKind.ALBUM) + data.albums, show) { a -> if (a is AlbumSummary) MediaCard(a.album, a.artist, false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) } else savedCard(a) }
+    libraryShelf("Artists", ResultSection.ARTISTS, data.saved(BrowseKind.ARTIST) + data.artists, show) { a -> if (a is ArtistSummary) MediaCard(a.artist, "Artist", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) } else savedCard(a) }
+    libraryShelf("Playlists", ResultSection.PLAYLISTS, data.playlists + data.saved(BrowseKind.PLAYLIST), show) { p -> if (p is PlaylistSummary) MediaCard(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) } else savedCard(p) }
 }
 
 private fun LazyListScope.songRows(songs: List<YtDlpSearchResult>, state: YouTubeDownloadUiState,
@@ -608,6 +652,12 @@ private fun LazyListScope.librarySongs(songs: List<SongEntity>, actions: Library
     val ids = songs.map { it.telegramMessageId }
     itemsIndexed(songs, key = { _, it -> it.telegramMessageId }) { i, song ->
         LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 18.dp); if (i < songs.lastIndex) LibraryDivider(80.dp)
+    }
+}
+
+private fun LazyListScope.savedRows(values: List<BrowseCollection>, more: Boolean, open: (BrowseCollection) -> Unit) {
+    itemsIndexed(values, key = { index, it -> "saved_${index}_${it.title}" }) { i, value ->
+        CollectionRow(value, open); if (i < values.lastIndex || more) LibraryDivider(80.dp)
     }
 }
 
