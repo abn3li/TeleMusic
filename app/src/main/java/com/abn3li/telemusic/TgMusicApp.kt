@@ -85,6 +85,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             return
         }
         com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.init(this)
+        com.abn3li.telemusic.ui.library.ArtworkTints.init(this)
         com.abn3li.telemusic.playback.SabrSessions.tempDirectory = cacheDir
         com.abn3li.telemusic.playback.SabrSessions.store = { videoId, itag, capture ->
             youtubeAudioCache.storeComplete(videoId, itag, capture)

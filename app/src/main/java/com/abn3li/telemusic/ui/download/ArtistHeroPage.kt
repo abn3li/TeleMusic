@@ -117,6 +117,7 @@ import com.abn3li.telemusic.ui.navigation.rememberFrostedBackdrop
 import com.abn3li.telemusic.ui.navigation.LocalFrostedDockVisible
 import com.abn3li.telemusic.ui.theme.SystemBarsState
 import com.abn3li.telemusic.ui.theme.ink
+import com.abn3li.telemusic.ui.library.holdPlace
 import com.abn3li.telemusic.ui.theme.paper
 
 /**
@@ -175,8 +176,12 @@ internal fun ArtistHeroPage(
                 .any { it.name.equals(artist.name, true) }
             com.abn3li.telemusic.ui.library.LibraryMenuItem(if (followed) "Unfollow" else "Follow",
                 if (followed) Icons.Rounded.PersonRemove else Icons.Rounded.PersonAdd) {
-                com.abn3li.telemusic.ui.library.LibraryFollows.setFollowed(context, artist.name, !followed, channel, artist.thumbnailUrl)
+                // The profile photo when it's known (the one this page shows), else the page's own until it's found.
+                val photo = tintHint?.firstOrNull { it.contains("googleusercontent.com") } ?: artist.thumbnailUrl
+                com.abn3li.telemusic.ui.library.LibraryFollows.setFollowed(context, artist.name, !followed, channel, photo)
                 com.abn3li.telemusic.ui.library.AccountLibrary.sendArtist(context.applicationContext as com.abn3li.telemusic.TgMusicApp, artist.name, channel, !followed)
+                // The page's own photo is a wide banner; the Library shows the profile photo.
+                if (!followed) com.abn3li.telemusic.ui.library.AccountLibrary.findPhoto(context.applicationContext as com.abn3li.telemusic.TgMusicApp, artist.name, channel)
                 close()
             }
             // In the menu, not the bar: beside the title it ran into the name.
@@ -273,6 +278,8 @@ internal fun ArtistHeroLayout(
     // The artwork to colour the page from when it was opened from a Library tile (see
     // ArtworkTints.hint): known at once, so the page never starts black.
     tintHint: List<String>? = null,
+    // The artwork to colour the page from until [photoUrl] is known; never shown as the picture.
+    tintFallback: List<String> = emptyList(),
     // A playlist: the photo as a square cover in the middle of the coloured page, the title under it.
     coverHero: Boolean = false,
     body: LazyListScope.(searching: Boolean, query: String) -> Unit
@@ -285,7 +292,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
     // is coloured from its first frame instead of flashing dark while the big one downloads.
     listOfNotNull(tilePicture(tintHint, coverHero || !(pillPlay || subtitle != null))?.takeIf { !tileFailedState.value }
         ?.let { tintHint?.firstOrNull { url -> url.contains("googleusercontent.com") } } ?: photoUrl?.takeIf { it.isNotEmpty() }),
-    fallback = tintHint.orEmpty()
+    fallback = tintHint.orEmpty().ifEmpty { tintFallback }
 ) { tinted ->
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -320,6 +327,8 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
     val fadeTop = remember(tint, coverHero, tinted) { if (coverHero && tinted) tint.atLightness { (it + 0.14f).coerceAtMost(0.44f) } else tint }
     val fadeBottom = remember(tint, coverHero, tinted) { if (coverHero && tinted) tint.atLightness { it * 0.55f } else tint }
     val listState = rememberLazyListState()
+    // Where the list was when the page was left, if it's being come back to.
+    val place = remember { listState.firstVisibleItemIndex }
     val collapse by remember(searching) {
         derivedStateOf {
             when {
@@ -399,7 +408,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                         val heroPhoto = profilePhoto?.takeIf { !profileFailed } ?: photoUrl?.takeIf { it.isNotEmpty() }
                         if (heroPhoto == null) {
                             if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(140.dp).align(Alignment.Center))
-                        } else {
+                        } else if (com.abn3li.telemusic.ui.library.LocalPictureReady.current) {
                             AsyncImage(model = com.abn3li.telemusic.ui.library.fadingPicture(heroPhoto, tileStandIn(tintHint)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                                 onError = { if (heroPhoto == profilePhoto) profileFailed = true })
                         }
@@ -437,7 +446,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                                 val coverUrl = firstCover?.takeIf { !firstFailed } ?: photoUrl?.takeIf { it.isNotEmpty() }
                                 if (coverUrl == null) {
                                     if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
-                                } else {
+                                } else if (com.abn3li.telemusic.ui.library.LocalPictureReady.current) {
                                     AsyncImage(model = com.abn3li.telemusic.ui.library.fadingPicture(coverUrl, tileStandIn(tintHint)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                                         onError = { if (coverUrl == firstCover) firstFailed = true })
                                 }
@@ -577,6 +586,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                     }
                 }
             }
+            if (!loaded) holdPlace(place)
             body(searching, query)
             item("bottom_inset") { Spacer(Modifier.height(LocalMiniPlayerInset.current + 24.dp)) }
         }

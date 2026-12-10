@@ -193,16 +193,20 @@ val LocalCollectionPlayback = compositionLocalOf { CollectionPlayback(emptyList(
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
-    val repository = (LocalContext.current.applicationContext as TgMusicApp).musicRepository
+    val albumApp = LocalContext.current.applicationContext as TgMusicApp
     // Albums always open in their own track order; a sort picked here lasts only while the page is open.
     var sortField by rememberSaveable { mutableStateOf(SortField.TITLE) }
     var trackOrder by rememberSaveable(album) { mutableStateOf(true) }
     var ascending by rememberSaveable { mutableStateOf(true) }
-    val songs by remember(album, sortField, ascending, trackOrder) { repository.observeSongsByAlbum(album, sortField, ascending, trackOrder) }
-        .collectAsState(initial = null)
+    val albumOrder = trackOrder && ascending
+    val songs by keptState(PageCache.albumKey(album), remember(album, sortField, ascending, trackOrder) {
+        if (albumOrder) PageCache.albumSongs(albumApp, album)
+        else albumApp.musicRepository.observeSongsByAlbum(album, sortField, ascending, trackOrder)
+    }, keep = albumOrder)
     val list = songs.orEmpty()
     val actions = rememberLibrarySongActions(viewModel, callbacks.onPlayNext, callbacks.onOpenArtist, callbacks.onOpenAlbum)
     val albumArtist = list.firstOrNull()?.artist
+    val cover = remember(list) { albumCover(list) }
     // The artist's other albums in the library, under the songs: matched on the main artist (the
     // one most of this album's songs have, without "feat." guests), never the untagged pile.
     val albums by viewModel.albums.collectAsState()
@@ -220,12 +224,13 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
         collectionKey = "album:$album",
         customSortIncluded = true,
         sortToken = "$trackOrder:$sortField:$ascending",
-        subtitle = albumArtist,
+        // The artist's line keeps its place until the songs are read, so the buttons don't move down.
+        subtitle = albumArtist ?: if (songs == null) "" else null,
         onSubtitleClick = albumArtist?.let { artist -> { callbacks.onOpenArtist(artist) } },
-        detailLine = songCountLine(list),
-        hero = { HeroImage(list.firstNotNullOfOrNull { it.displayArtwork }, Icons.Rounded.Album) },
+        detailLine = if (songs == null) "" else songCountLine(list),
+        hero = { HeroImage(listOfNotNull(cover), Icons.Rounded.Album, showPlaceholder = songs != null) },
         coverHero = true,
-        tintUrls = listOfNotNull(list.firstNotNullOfOrNull { it.displayArtwork }),
+        tintUrls = listOfNotNull(cover),
         songs = list,
         loaded = songs != null,
         callbacks = callbacks,
@@ -241,7 +246,7 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
             val saved = onAccount || LibraryFollows.albums(context).collectAsState().value.any { it.title.equals(album, true) }
             LibraryMenuItem(if (saved) "Remove from Library" else "Add to Library", if (saved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) {
                 LibraryFollows.setSaved(context, album, !saved, artist = albumArtist,
-                    coverUrl = list.firstNotNullOfOrNull { it.displayArtwork })
+                    coverUrl = cover)
                 AccountLibrary.sendAlbum(app, album, albumArtist, null, null, !saved)
                 close()
             }
@@ -332,23 +337,31 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
 
 @Composable
 fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
-    val repository = (LocalContext.current.applicationContext as TgMusicApp).musicRepository
-    val songs by remember(artist) { repository.observeSongsByArtist(artist, SortField.TITLE, true) }.collectAsState(initial = null)
+    val app = LocalContext.current.applicationContext as TgMusicApp
+    val songs by keptState(PageCache.artistKey(artist), remember(artist) { PageCache.artistSongs(app, artist) })
     val list = songs.orEmpty()
     val albums by viewModel.albums.collectAsState()
     val artistAlbums = remember(albums, artist) { albums.filter { it.artist == artist } }
     val actions = rememberLibrarySongActions(viewModel, callbacks.onPlayNext, callbacks.onOpenArtist, callbacks.onOpenAlbum)
 
     val ids = remember(list) { list.map { it.telegramMessageId } }
+    // The artist's own profile photo, looked up the first time. A song's cover stands in only when
+    // there's none to be had; it isn't shown first, to turn into the photo a moment later.
+    val profilePhoto by produceState(remember(artist) { AccountLibrary.knownPhoto(app, artist) }, artist) {
+        if (value == null) value = AccountLibrary.lookUpPhoto(app, artist)
+    }
+    val songCover = list.firstNotNullOfOrNull { it.displayArtwork }
+    val photo = profilePhoto?.ifEmpty { songCover }
     ArtistHeroLayout(
         name = artist,
-        photoUrl = list.firstNotNullOfOrNull { it.displayArtwork },
+        photoUrl = photo,
+        tintFallback = listOfNotNull(songCover),
         canPlay = list.isNotEmpty(),
         onShuffle = { callbacks.onPlayCollection(ids, true) },
         onPlay = { callbacks.onPlayCollection(ids, false) },
         onAllSongs = { callbacks.onOpenArtistSongs(artist) },
         onBack = callbacks.onBack,
-        loaded = songs != null,
+        loaded = songs != null && profilePhoto != null,
         searchHint = "Search in $artist",
         menu = { close ->
             val context = LocalContext.current
@@ -356,8 +369,10 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
             val onAccount = AccountLibrary.artists(context).collectAsState().value.any { it.title.equals(artist, true) }
             val followed = onAccount || LibraryFollows.artists(context).collectAsState().value.any { it.name.equals(artist, true) }
             LibraryMenuItem(if (followed) "Unfollow" else "Follow", if (followed) Icons.Rounded.PersonRemove else Icons.Rounded.PersonAdd) {
-                LibraryFollows.setFollowed(context, artist, !followed, photoUrl = list.firstNotNullOfOrNull { it.displayArtwork })
+                // No song's cover kept as their photo: it turned into the real one later.
+                LibraryFollows.setFollowed(context, artist, !followed, photoUrl = profilePhoto?.ifEmpty { null })
                 AccountLibrary.sendArtist(app, artist, LibraryFollows.artists(context).value.firstOrNull { it.name.equals(artist, true) }?.youtubeId, !followed)
+                if (!followed) AccountLibrary.findPhoto(app, artist, null)
                 close()
             }
             LibraryMenuDivider()
@@ -408,8 +423,8 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
 
 @Composable
 fun ArtistSongsScreen(artist: String, viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
-    val repository = (LocalContext.current.applicationContext as TgMusicApp).musicRepository
-    val songs by remember(artist) { repository.observeSongsByArtist(artist, SortField.TITLE, true) }.collectAsState(initial = emptyList())
+    val app = LocalContext.current.applicationContext as TgMusicApp
+    val songs = keptState(PageCache.artistKey(artist), remember(artist) { PageCache.artistSongs(app, artist) }).value.orEmpty()
     val actions = rememberLibrarySongActions(viewModel, callbacks.onPlayNext, callbacks.onOpenArtist, callbacks.onOpenAlbum)
     SongListPage(
         title = artist,
@@ -425,11 +440,11 @@ fun ArtistSongsScreen(artist: String, viewModel: LibraryViewModel, callbacks: Li
 fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
     val repository = (LocalContext.current.applicationContext as TgMusicApp).musicRepository
     val scope = rememberCoroutineScope()
-    val songs by remember(playlistId) { repository.observeSongsInPlaylist(playlistId) }.collectAsState(initial = null)
+    val songs by keptState(PageCache.playlistKey(playlistId), remember(playlistId) { repository.observeSongsInPlaylist(playlistId) })
     // Wrapped so "not loaded yet" (null) differs from a loaded row: the cover waits for it
     // instead of flashing the automatic one before a picked photo.
-    val loadedPlaylist by remember(playlistId) { repository.observePlaylistById(playlistId).map { listOf(it) } }
-        .collectAsState(initial = null)
+    val playlistApp = LocalContext.current.applicationContext as TgMusicApp
+    val loadedPlaylist by keptState(PageCache.playlistRowKey(playlistId), remember(playlistId) { PageCache.playlistRow(playlistApp, playlistId) })
     val playlist = loadedPlaylist?.firstOrNull()
     val hidden = playlist?.hiddenFromTracks == true
     var confirmDelete by remember { mutableStateOf(false) }
@@ -440,14 +455,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
     var pickingCoverSong by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val list = songs.orEmpty()
-    val covers = remember(loadedPlaylist, songs) {
-        when {
-            loadedPlaylist == null || songs == null -> emptyList()
-            playlist?.coverImagePath != null -> listOf(playlist.coverImagePath)
-            else -> list.firstOrNull { it.telegramMessageId == playlist?.coverSongId }?.displayArtwork?.let(::listOf)
-                ?: autoPlaylistCovers(list)
-        }
-    }
+    val covers = remember(loadedPlaylist, songs) { playlistCovers(playlist, list) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val appContext = context.applicationContext
         if (uri != null) viewModel.setPlaylistCoverPhoto(playlistId, uri) {
@@ -466,6 +474,8 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
         .collectAsState(initial = emptyList())
     var showNotFound by remember { mutableStateOf(false) }
 
+    // A cover chosen here recolours the page.
+    CompositionLocalProvider(LocalChosenCover provides playlist?.let { "${it.coverImagePath}|${it.coverSongId}" }) {
     Box(Modifier.fillMaxSize()) {
     PlaylistLikePage(
         title = shownName,
@@ -476,6 +486,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
         callbacks = callbacks,
         titleOrderByDefault = false,
         covers = covers,
+        coversReady = loadedPlaylist != null,
         heroFooter = if (notFound.isEmpty()) null else { {
             com.abn3li.telemusic.ui.spotify.NotFoundButton(notFound.size) { showNotFound = true }
         } },
@@ -518,6 +529,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
         }
     )
     if (pickingCoverSong) CoverPickBar { pickingCoverSong = false }
+    }
     }
 
     if (showNotFound && notFound.isNotEmpty()) {
@@ -586,6 +598,12 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
     }
 }
 
+/** A playlist's cover: its chosen photo, else its chosen song's, else the automatic one. */
+internal fun playlistCovers(playlist: com.abn3li.telemusic.data.local.PlaylistEntity?, songs: List<SongEntity>): List<String> =
+    playlist?.coverImagePath?.let(::listOf)
+        ?: songs.firstOrNull { it.telegramMessageId == playlist?.coverSongId }?.displayArtwork?.let(::listOf)
+        ?: autoPlaylistCovers(songs)
+
 /** Stays up while choosing a cover song, so a tap that picks instead of plays is never a surprise. */
 @Composable
 private fun BoxScope.CoverPickBar(onCancel: () -> Unit) {
@@ -631,13 +649,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
     val cached by remember(cachedTab) {
         if (cachedTab) repository.observeCachedSongs() else kotlinx.coroutines.flow.emptyFlow()
     }.collectAsState(initial = null)
-    val songs by remember(kind) {
-        when (kind) {
-            SmartPlaylistKind.LIKED -> repository.observeFavorites(SortField.TITLE, true)
-            SmartPlaylistKind.TELEGRAM -> repository.observeTelegramSongs(SortField.TITLE, true)
-            SmartPlaylistKind.DOWNLOADED -> repository.observeDownloadedSongs(SortField.TITLE, true)
-        }
-    }.collectAsState(initial = null)
+    val songs by keptState(PageCache.smartKey(kind), remember(kind) { PageCache.smartSongs(context.applicationContext as TgMusicApp, kind) })
     val hidden by remember(kind) {
         when (kind) {
             SmartPlaylistKind.LIKED -> repository.observeHideLikedFromTracks()
@@ -652,10 +664,17 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
     // Saved on the phone, so they show with the page; refreshed from YouTube as it opens.
     val youtubeTracks by YouTubeLikes.tracks(context).collectAsState()
     LaunchedEffect(kind, signedIn) { if (kind == SmartPlaylistKind.LIKED && signedIn) YouTubeLikes.refresh(app) }
-    val youtubeLiked by produceState<List<SongEntity>>(emptyList(), kind, signedIn, youtubeTracks) {
+    // Null until they're read the first time.
+    val youtubeLikedRead by produceState(
+        lastYouTubeLiked?.takeIf { kind == SmartPlaylistKind.LIKED && signedIn && it.first === youtubeTracks }?.second,
+        kind, signedIn, youtubeTracks
+    ) {
         if (kind != SmartPlaylistKind.LIKED || !signedIn) { value = emptyList(); return@produceState }
-        value = repository.queueIdsForStreams(youtubeTracks, useTelegramCopies = false).mapNotNull { repository.getSongById(it) }
+        val read = repository.queueIdsForStreams(youtubeTracks, useTelegramCopies = false).mapNotNull { repository.getSongById(it) }
+        value = read
+        lastYouTubeLiked = youtubeTracks to read
     }
+    val youtubeLiked = youtubeLikedRead.orEmpty()
     val likedResult = remember(songs, youtubeLiked) {
         val local = songs ?: return@remember null
         if (kind != SmartPlaylistKind.LIKED) return@remember MergedLikes(local, emptyMap())
@@ -696,6 +715,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
         collectionKey = if (cachedTab) "smart:CACHED" else "smart:${kind.name}",
         songs = if (cachedTab) cachedSongs?.songs else likedShown,
         placeholder = kind.icon(),
+        coversReady = kind != SmartPlaylistKind.LIKED || youtubeLikedRead != null,
         fixedOrder = kind == SmartPlaylistKind.LIKED,
         viewModel = viewModel,
         callbacks = callbacks,
@@ -826,6 +846,9 @@ private fun PlaylistLikePage(
     titleOrderByDefault: Boolean,
     // Null: the automatic cover from the songs, newest-added first (see autoPlaylistCovers).
     covers: List<String>? = null,
+    // False while some of the songs are still being read: the cover they made last time stays,
+    // instead of changing to one made from part of the list and back.
+    coversReady: Boolean = true,
     // Set while choosing a cover song: a tap picks the song instead of playing it.
     onPickSong: ((SongEntity) -> Unit)? = null,
     // Null: the song count and length.
@@ -852,12 +875,13 @@ private fun PlaylistLikePage(
     // Until the songs are read, the cover they made last time: the page opens in its own colour
     // and picture instead of grey with a placeholder for its first frames.
     val coverPrefs = remember { context.getSharedPreferences("page_covers", android.content.Context.MODE_PRIVATE) }
-    val heroCovers = covers ?: remember(source, songs == null) {
-        if (songs == null) coverPrefs.getString(collectionKey, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
-        else autoPlaylistCovers(source)
+    val coversKnown = songs != null && coversReady
+    val heroCovers = remember(collectionKey, source, covers, coversKnown) {
+        if (!coversKnown) coverPrefs.getString(collectionKey, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        else covers ?: autoPlaylistCovers(source)
     }
-    LaunchedEffect(heroCovers, songs == null) {
-        if (covers == null && songs != null && coverPrefs.getString(collectionKey, null) != heroCovers.joinToString("\n"))
+    LaunchedEffect(collectionKey, heroCovers, coversKnown) {
+        if (coversKnown && coverPrefs.getString(collectionKey, null) != heroCovers.joinToString("\n"))
             coverPrefs.edit().putString(collectionKey, heroCovers.joinToString("\n")).apply()
     }
     // The chosen sort is kept on the phone for each list, so it's still there next time the page
@@ -897,7 +921,7 @@ private fun PlaylistLikePage(
         onSubtitleClick = null,
         // Nothing said about the songs before they're read (it said "0 songs").
         detailLine = detailLine ?: if (songs == null) "" else songCountLine(list),
-        hero = { HeroImage(heroCovers, placeholder, showPlaceholder = songs != null) },
+        hero = { HeroImage(heroCovers, placeholder, showPlaceholder = coversKnown) },
         coverHero = true,
         tintUrls = heroCovers,
         heroFooter = heroFooter,
@@ -944,6 +968,15 @@ private fun PlaylistLikePage(
         }
     }
 }
+
+/** Empty rows up to [place] while a page come back to reads its songs again: with no rows there for
+ * a moment, the list fell back to its top and lost its place. */
+internal fun LazyListScope.holdPlace(place: Int) {
+    if (place > 0) items(place + 20, key = { "place_$it" }, contentType = { "place" }) { Spacer(Modifier.height(80.dp)) }
+}
+
+/** The YouTube likes as songs, as last read, so Liked Songs is whole at once when come back to. */
+private var lastYouTubeLiked: Pair<Any, List<SongEntity>>? = null
 
 /** Liked Songs' list, and which of its songs also have a YouTube copy (song id to video id). */
 private class MergedLikes(val songs: List<SongEntity>, val twins: Map<Long, String>)
@@ -1016,17 +1049,16 @@ private fun songCountLine(songs: List<SongEntity>): String {
     return if (minutes > 0) "$count, about $minutes minutes" else count
 }
 
-@Composable
-internal fun BoxScope.HeroImage(url: String?, placeholder: ImageVector) = HeroImage(listOfNotNull(url?.takeIf { it.isNotEmpty() }), placeholder)
-
-/** [HeroImage] for a playlist's [urls]: four make a 2x2 cover. */
+/** A page's cover from [urls]: four make a 2x2 one. The icon only when there's no picture: behind
+ * one, it showed through as the picture faded in. */
 @Composable
 internal fun BoxScope.HeroImage(urls: List<String>, placeholder: ImageVector, showPlaceholder: Boolean = true) {
+    var failed by remember(urls) { mutableStateOf(false) }
     Box(Modifier.matchParentSize().background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
         // A share of the width: the same size as before on a full-width page, smaller in a cover.
-        if (showPlaceholder) Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth(0.3f).aspectRatio(1f))
+        if (showPlaceholder && (urls.isEmpty() || failed)) Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth(0.3f).aspectRatio(1f))
     }
-    CoverImages(urls, Modifier.matchParentSize(), fade = true)
+    CoverImages(urls, Modifier.matchParentSize(), onFailed = { failed = true }, fade = true)
 }
 
 @Composable
@@ -1216,6 +1248,8 @@ internal fun <T> DetailPageScaffold(
     val fadeBottom = remember(pagePaper, coverHero, tinted) { if (coverHero && tinted) pagePaper.atLightness { it * 0.55f } else pagePaper }
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
+    // Where the list was when the page was left, if it's being come back to.
+    val place = remember { listState.firstVisibleItemIndex }
     val editing = LocalLibraryEditing.current
     LaunchedEffect(editing?.active) { if (editing?.active == true) { searchText = ""; searching = false } }
     val query by produceState(searchText, searchText) {
@@ -1441,6 +1475,7 @@ internal fun <T> DetailPageScaffold(
                     )
                 }
             }
+            if (!loaded) holdPlace(place)
             body(shown, searching)
             item("bottom_inset") { Spacer(Modifier.height(LocalMiniPlayerInset.current + 24.dp)) }
         }

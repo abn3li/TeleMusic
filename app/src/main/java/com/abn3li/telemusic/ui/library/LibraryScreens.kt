@@ -459,6 +459,7 @@ internal fun CoverTile(urls: List<String>, modifier: Modifier, corner: Int, plac
 /** Four images as a 2x2 grid, otherwise the first one filling [modifier]'s space. */
 @Composable
 internal fun CoverImages(urls: List<String>, modifier: Modifier, onShown: () -> Unit = {}, onFailed: () -> Unit = {}, fade: Boolean = false) {
+    if (fade && !LocalPictureReady.current) return
     if (urls.size >= 4) {
         Column(modifier) {
             for (row in 0..1) Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -481,10 +482,14 @@ internal fun fadingPicture(url: Any, standIn: String? = null): coil.request.Imag
     return remember(url, standIn) {
         coil.request.ImageRequest.Builder(context).data(url).crossfade(320)
             // The tile it was opened from, already in memory: shown at once while the big one loads.
-            .apply { if (standIn != null && standIn != url) placeholderMemoryCacheKey(standIn) }
+            // Only a smaller copy of this same picture: another one flashed, then faded into this.
+            .apply { if (standIn != null && standIn != url && samePicture(standIn, url.toString())) placeholderMemoryCacheKey(standIn) }
             .build()
     }
 }
+
+/** Whether two links are one picture at different sizes. */
+private fun samePicture(a: String, b: String): Boolean = pictureId(a) == pictureId(b)
 
 /** The automatic playlist cover from [songs], newest-added first: four different artworks make
  * the 2x2 grid, fewer show just the newest. The rule PlaylistSummary.covers follows for rows. */

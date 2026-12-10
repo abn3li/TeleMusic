@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.library.PageCache
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
@@ -171,14 +173,41 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     })
 
     val playNext: (Long) -> Unit = remember(playerViewModel) { { id -> playerViewModel.playNext(id) } }
+    // A Library page is read from the phone before it opens, so it opens whole instead of empty and
+    // dark for its first frames. A read that takes longer goes on while the page opens without it.
+    val openScope = rememberCoroutineScope()
+    val openPage: (String, suspend () -> Unit) -> Unit = remember(navController) {
+        var opening: kotlinx.coroutines.Job? = null
+        { route, prepare ->
+            if (opening?.isActive != true) opening = openScope.launch {
+                val from = navController.currentBackStackEntry?.id
+                val reading = app.workScope.async { runCatching { prepare() } }
+                kotlinx.coroutines.withTimeoutOrNull(PAGE_READ_WAIT_MS) { reading.await() }
+                // Not over a page gone to meanwhile (Back, or another tab).
+                if (navController.currentBackStackEntry?.id == from) navController.navigate(route)
+            }
+        }
+    }
+    val openArtist: (String) -> Unit = remember(openPage) { { artist -> openPage(Routes.artist(artist)) { PageCache.prepareArtist(app, artist) } } }
+    val openAlbum: (String) -> Unit = remember(openPage) { { album -> openPage(Routes.album(album)) { PageCache.prepareAlbum(app, album) } } }
+    val openPlaylist: (Long, String) -> Unit = remember(openPage) { { id, name -> openPage(Routes.playlist(id, name)) { PageCache.preparePlaylist(app, id) } } }
+    val openSmart: (SmartPlaylistKind) -> Unit = remember(openPage) { { kind -> openPage(Routes.smartPlaylist(kind)) { PageCache.prepareSmart(app, kind) } } }
+    val openYouTube: (String, String, String?) -> Unit = remember(openPage) { { browseId, title, params ->
+        openPage(Routes.youtubeBrowse(browseId, title, params)) { PageCache.prepareYouTube(app, browseId, title) }
+    } }
+    val openCollection: (com.abn3li.telemusic.data.browse.BrowseCollection) -> Unit = remember(openYouTube) { { c ->
+        com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl))
+        openYouTube(c.browseId, c.title, c.params)
+    } }
+
     val libraryCallbacks = remember(navController, playerViewModel) {
         LibraryCallbacks(
             onBack = { navController.popBackStack() },
             onPlay = { ids, index -> playerViewModel.playFromQueue(ids, index) },
             onPlayCollection = { ids, shuffle -> playerViewModel.playCollection(ids, shuffle) },
             onPlayNext = { id -> playerViewModel.playNext(id) },
-            onOpenArtist = { artist -> navController.navigate(Routes.artist(artist)) },
-            onOpenAlbum = { album -> navController.navigate(Routes.album(album)) },
+            onOpenArtist = openArtist,
+            onOpenAlbum = openAlbum,
             onOpenArtistSongs = { artist -> navController.navigate(Routes.artistSongs(artist)) },
             onToggleShuffle = { playerViewModel.toggleShuffle() },
             onTogglePlayPause = { playerViewModel.togglePlayPause() },
@@ -315,7 +344,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     // The pages and the tab bar stay clear of the system bars; only the player (below) draws
     // behind them.
     com.abn3li.telemusic.ui.download.YouTubeContextProvider(
-        onOpen = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+        onOpen = openCollection,
         onPlay = playStreams, onPlayNext = { ids -> playerViewModel.playNext(ids) }
     ) {
     // Behind the page while it steps back under the opening player: its own colour (dimmed with
@@ -396,13 +425,13 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         viewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = openCollection,
                         onPlayTracks = { tracks, index -> playStreams(tracks, index, false) }
                     )
                 }
                 composable(Routes.DISCOVER) {
                     DiscoverScreen(
-                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = openCollection,
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                     )
                 }
@@ -410,8 +439,8 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                     SearchScreen(
                         libraryViewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
-                        onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
-                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenPlaylist = openPlaylist,
+                        onOpenCollection = openCollection,
                         onPlayTracks = playStreams,
                         focusRequest = searchFocusRequest.intValue
                     )
@@ -423,17 +452,17 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         onOpenSearch = { navController.navigate(Routes.LIBRARY_SEARCH) },
                         onOpenSongs = { navController.navigate(Routes.LIBRARY_SONGS) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                        onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
-                        onOpenSmartPlaylist = { kind -> navController.navigate(Routes.smartPlaylist(kind)) },
-                        onOpenDownloads = { navController.navigate(Routes.smartPlaylist(SmartPlaylistKind.DOWNLOADED)) },
+                        onOpenPlaylist = openPlaylist,
+                        onOpenSmartPlaylist = openSmart,
+                        onOpenDownloads = { openSmart(SmartPlaylistKind.DOWNLOADED) },
                         onOpenLocalMusic = { navController.navigate(Routes.LIBRARY_LOCAL_MUSIC) },
                         onOpenRecentlyAdded = { navController.navigate(Routes.LIBRARY_RECENTLY_ADDED) },
-                        onOpenYouTubePlaylist = { browseId, title, params -> navController.navigate(Routes.youtubeBrowse(browseId, title, params)) }
+                        onOpenYouTubePlaylist = openYouTube
                     )
                 }
                 composable(Routes.LIBRARY_YOUTUBE_PLAYLISTS) {
                     LibraryYouTubePlaylistsScreen(libraryCallbacks.onBack) { browseId, title, params ->
-                        navController.navigate(Routes.youtubeBrowse(browseId, title, params))
+                        openYouTube(browseId, title, params)
                     }
                 }
                 composable(Routes.LIBRARY_LOCAL_MUSIC) {
@@ -446,8 +475,8 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                     SearchScreen(
                         libraryViewModel = libraryViewModel,
                         callbacks = libraryCallbacks,
-                        onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
-                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenPlaylist = openPlaylist,
+                        onOpenCollection = openCollection,
                         onPlayTracks = playStreams,
                         startInLibrary = true
                     )
@@ -473,21 +502,22 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                     LibraryPlaylistsScreen(
                         viewModel = libraryViewModel,
                         onBack = libraryCallbacks.onBack,
-                        onOpenPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
-                        onOpenSmartPlaylist = { kind -> navController.navigate(Routes.smartPlaylist(kind)) },
-                        onOpenYouTubePlaylist = { browseId, title, params -> navController.navigate(Routes.youtubeBrowse(browseId, title, params)) }
+                        onOpenPlaylist = openPlaylist,
+                        onOpenSmartPlaylist = openSmart,
+                        onOpenYouTubePlaylist = openYouTube
                     )
                 }
                 composable(Routes.YOUTUBE_BROWSE) { backStackEntry ->
                     val browseId = backStackEntry.arguments?.getString("browseId")?.let { Uri.decode(it) } ?: ""
                     val title = backStackEntry.arguments?.getString("title")?.let { Uri.decode(it) } ?: ""
                     val params = backStackEntry.arguments?.getString("params")?.let { Uri.decode(it) }?.takeIf { it.isNotBlank() && it != "none" }
+                    CompositionLocalProvider(com.abn3li.telemusic.ui.library.LocalPageTint provides com.abn3li.telemusic.ui.library.rememberPageTint()) {
                     BrowseCollectionScreen(
                         title = title,
                         browseId = browseId,
                         params = params,
                         onBack = { navController.popBackStack() },
-                        onOpenCollection = { c -> com.abn3li.telemusic.ui.library.ArtworkTints.hint(c.browseId.startsWith("UC"), c.title, listOfNotNull(c.thumbnailUrl)); navController.navigate(Routes.youtubeBrowse(c.browseId, c.title, c.params)) },
+                        onOpenCollection = openCollection,
                         onPlayTracks = playStreams,
                         onPlayNext = { track ->
                             playerViewModel.playNext(app.musicRepository.queueIdsForStreams(listOf(track)).first())
@@ -496,6 +526,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         libraryViewModel = libraryViewModel,
                         libraryCallbacks = libraryCallbacks
                     )
+                    }
                 }
                 composable(Routes.YOUTUBE_SIGN_IN) {
                     com.abn3li.telemusic.ui.youtube.YouTubeSignInScreen(onDone = { navController.popBackStack() })
@@ -505,7 +536,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
-                        onOpenSpotifyPlaylist = { id, name -> navController.navigate(Routes.playlist(id, name)) },
+                        onOpenSpotifyPlaylist = openPlaylist,
                         onYouTubeSignIn = { navController.navigate(Routes.YOUTUBE_SIGN_IN) },
                         onSpotifySignIn = { navController.navigate(Routes.SPOTIFY_SIGN_IN) },
                         onTabsHidden = { settingsHidesTabs = it },
@@ -571,9 +602,9 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                 if (videoId != null) {
                     navController.navigate(Routes.youtubeBrowse(
                         com.abn3li.telemusic.repository.DiscoveryRepository.ARTIST_OF_PREFIX + videoId, artist, artist))
-                } else navController.navigate(Routes.artist(artist))
+                } else openArtist(artist)
             },
-            onOpenAlbum = { album -> navController.navigate(Routes.album(album)) },
+            onOpenAlbum = openAlbum,
             miniPlayerContent = { state, expand, miniModifier ->
                 ClassicDock(
                     currentRoute = dockTab,
@@ -633,3 +664,6 @@ private val PageCorner = 22.dp
 
 /** Between closed and fully open: the page and its dimming behind the player are on screen. */
 private fun Float.isPartlyOpen() = this > 0.001f && this < FULLY_OPEN
+
+/** How long opening a Library page waits for its songs and colour. */
+private const val PAGE_READ_WAIT_MS = 200L

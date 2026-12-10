@@ -8,11 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -30,17 +30,41 @@ import com.abn3li.telemusic.ui.theme.AppPalette
 import com.abn3li.telemusic.ui.theme.DarkPalette
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * The colour an album, playlist or artist page takes from its artwork: the
  * artwork's main colour, deepened so white text reads on it. Worked out once per artwork from a
- * tiny copy and remembered, so reopening a page costs nothing.
+ * tiny copy and kept on the phone, so every later visit opens on it.
  */
 internal object ArtworkTints {
     private val cache = LruCache<String, Int>(96)
+    private var saved: android.content.SharedPreferences? = null
 
-    fun cached(key: String): Color? = cache.get(key)?.let { Color(it) }
+    /** Starts reading the kept colours, so they're there when the first page opens. */
+    fun init(context: android.content.Context) {
+        saved = context.getSharedPreferences("artwork_tints", android.content.Context.MODE_PRIVATE)
+    }
+
+    private fun keyOf(urls: List<String>) = urls.joinToString("|") { pictureId(it) }
+
+    fun cached(urls: List<String>): Color? {
+        if (urls.isEmpty()) return null
+        val key = keyOf(urls)
+        val argb = cache.get(key) ?: saved?.takeIf { it.contains(key) }?.getInt(key, 0)?.also { cache.put(key, it) }
+        return argb?.let { Color(it) }
+    }
+
+    private fun keep(key: String, argb: Int, save: Boolean = true) {
+        cache.put(key, argb)
+        val prefs = saved?.takeIf { save } ?: return
+        // Full: started over. Each colour is worked out again the next time its page opens.
+        val full = prefs.all.size >= MAX_SAVED
+        prefs.edit().apply { if (full) clear() }.putInt(key, argb).apply()
+    }
+
+    private const val MAX_SAVED = 1500
 
     // The artwork a page was opened from (its Library tile), by whether it's an artist and its
     // title: a YouTube page takes its colour from it at once, before its own artwork has loaded.
@@ -65,17 +89,25 @@ internal object ArtworkTints {
 
     fun hintFor(artist: Boolean, title: String): List<String>? = hints.get(hintKey(artist, title))
 
+    /** [url]'s colour ahead of its page, from [small] (a smaller copy of it) when there is one. */
+    suspend fun warm(context: android.content.Context, url: String, small: String?) {
+        if (cached(listOf(url)) != null) return
+        val color = small?.let { of(context, listOf(it)) } ?: of(context, listOf(url)) ?: return
+        keep(keyOf(listOf(url)), color.toArgb())
+    }
+
     suspend fun of(context: android.content.Context, urls: List<String>): Color? {
         if (urls.isEmpty()) return null
-        val key = urls.joinToString("|")
-        cache.get(key)?.let { return Color(it) }
+        cached(urls)?.let { return it }
+        val key = keyOf(urls)
         val bitmaps = urls.take(4).mapNotNull { url ->
             val request = ImageRequest.Builder(context).data(url).size(32).allowHardware(false).build()
             (context.imageLoader.execute(request) as? SuccessResult)?.drawable?.toBitmap(32, 32, Bitmap.Config.ARGB_8888)
         }
         if (bitmaps.isEmpty()) return null
         val argb = withContext(Dispatchers.Default) { pageColorOf(bitmaps) }
-        cache.put(key, argb)
+        // With a cover missing it's only a stand-in: not kept for later visits.
+        keep(key, argb, save = bitmaps.size == urls.take(4).size)
         return Color(argb)
     }
 
@@ -141,36 +173,74 @@ internal fun tintedPalette(tint: Color): AppPalette = DarkPalette.copy(
     glassTint = tint,
 )
 
+/** One name for a picture whatever size its link asks for; a file on the phone also by when it was
+ * written, as a new picture can take the same name. */
+internal fun pictureId(url: String): String = when {
+    "googleusercontent.com" in url -> url.substringBefore('=')
+    url.startsWith("/") -> url + ":" + java.io.File(url).lastModified()
+    else -> com.abn3li.telemusic.data.browse.fullSizeArtwork(url) ?: url
+}
+
+/** The one colour a page has for as long as it's open, and when it's come back to. */
+@androidx.compose.runtime.Stable
+internal class PageTint(argb: Int?) {
+    var color by androidx.compose.runtime.mutableStateOf(argb?.let { Color(it) })
+}
+
+@Composable
+internal fun rememberPageTint(): PageTint = androidx.compose.runtime.saveable.rememberSaveable(
+    saver = androidx.compose.runtime.saveable.Saver<PageTint, Int>(save = { it.color?.toArgb() }, restore = { PageTint(it) })
+) { PageTint(null) }
+
+/** Set by a page drawn in two parts (while loading, then loaded), so both have the same colour. */
+internal val LocalPageTint = androidx.compose.runtime.compositionLocalOf<PageTint?> { null }
+
+/** The cover the user chose for the page: choosing another is the one thing that recolours it. */
+internal val LocalChosenCover = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+/** False while the page's colour is being worked out: its picture waits, so both fade in together. */
+internal val LocalPictureReady = androidx.compose.runtime.compositionLocalOf { true }
+
 /**
- * Runs [content] on the colour of the artwork at [urls] once it's known (fading in from the
- * theme's page), with [tinted] telling it whether the page is coloured yet. No artwork: the
- * theme's own page, as before.
+ * Runs [content] on the colour of the artwork at [urls], with [tinted] telling it whether the page
+ * is coloured yet. The first colour known stays, whatever artwork comes after it. No artwork: the
+ * theme's own page.
  */
 @Composable
 internal fun ArtworkTintedPage(urls: List<String>, fallback: List<String> = emptyList(), content: @Composable (tinted: Boolean) -> Unit) {
     val context = LocalContext.current
     val key = remember(urls, fallback) { urls.filter { it.isNotEmpty() }.ifEmpty { fallback.filter { it.isNotEmpty() } } }
-    val fallbackKey = remember(fallback) { fallback.filter { it.isNotEmpty() } }
+    val page = LocalPageTint.current ?: rememberPageTint()
     // Starts on what's known: this artwork's colour, else the one the page was opened with.
-    val known = key.takeIf { it.isNotEmpty() }?.let { ArtworkTints.cached(it.joinToString("|")) }
-        ?: fallbackKey.takeIf { it.isNotEmpty() }?.let { ArtworkTints.cached(it.joinToString("|")) }
-    val found by produceState(known, key) {
-        // New artwork (the page's own photo after the tile's): its colour, faded to from the last.
-        if (key.isNotEmpty()) runCatching { ArtworkTints.of(context, key) }.getOrNull()?.let { value = it }
+    remember(page) {
+        if (page.color == null) page.color = ArtworkTints.cached(key) ?: ArtworkTints.cached(fallback.filter { it.isNotEmpty() })
+        page
+    }
+    val chosen = LocalChosenCover.current
+    val lastChosen = remember { arrayOf(chosen) }
+    var tried by remember(key) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(key, chosen) {
+        val changed = chosen != null && lastChosen[0] != null && chosen != lastChosen[0]
+        if (chosen != null) lastChosen[0] = chosen
+        if (key.isEmpty()) return@LaunchedEffect
+        // A picture is never held back for long.
+        val limit = launch { kotlinx.coroutines.delay(2500); tried = true }
+        val color = runCatching { ArtworkTints.of(context, key) }.getOrNull()
+        if (color != null && (page.color == null || changed)) page.color = color
+        limit.cancel()
+        tried = true
     }
     val base = LocalPalette.current
-    // A remembered colour shows at once. One worked out as the page opens (its artwork already on
-    // the phone) is put straight on, under the page's own opening, instead of fading up from dark -
-    // that fade read as a flash. Later changes fade.
     val opened = remember { android.os.SystemClock.uptimeMillis() }
-    val tint = remember { androidx.compose.animation.Animatable(known ?: base.background) }
-    val target = found ?: base.background
+    val tint = remember { androidx.compose.animation.Animatable(page.color ?: base.background) }
+    val target = page.color ?: base.background
     androidx.compose.runtime.LaunchedEffect(target) {
-        if (android.os.SystemClock.uptimeMillis() - opened < 300) tint.snapTo(target)
+        // Known a moment after the page opened: put straight on, as a fade that short reads as a flash.
+        if (android.os.SystemClock.uptimeMillis() - opened < 100) tint.snapTo(target)
         else tint.animateTo(target, tween(320))
     }
     val shown = tint.value
-    val tinted = found != null
+    val tinted = page.color != null
     // One call site either way, so the page keeps its state (scroll, search) when the colour arrives.
     val palette = remember(shown, tinted, base) { if (tinted) tintedPalette(shown) else base }
     // The page's big artwork first: song thumbnails wait until it's in, or a moment at most.
@@ -184,7 +254,8 @@ internal fun ArtworkTintedPage(urls: List<String>, fallback: List<String> = empt
         }
         gate.open = true
     }
-    CompositionLocalProvider(LocalPalette provides palette, LocalArtworkGate provides gate) { content(tinted) }
+    CompositionLocalProvider(LocalPalette provides palette, LocalArtworkGate provides gate,
+        LocalPictureReady provides (tinted || tried)) { content(tinted) }
 }
 
 /** Fades this out as it nears the top bar ([barBottom], on screen), so a page's big title and
