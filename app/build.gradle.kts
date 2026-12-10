@@ -79,8 +79,6 @@ android {
     }
     sourceSets.getByName("main") {
         java.srcDir(rootProject.file("third_party/media3-ffmpeg/src/main/java"))
-        java.srcDir(rootProject.file("third_party/tdlib/src/main/java"))
-        jniLibs.srcDir(rootProject.file("third_party/tdlib/jniLibs"))
         assets.srcDir(layout.buildDirectory.dir("generated/openSourceNotices"))
         assets.srcDir(layout.buildDirectory.dir("generated/localFonts"))
     }
@@ -162,8 +160,7 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // TDLib itself is vendored in third_party/tdlib; its Java API uses these annotations.
-    implementation("androidx.annotation:annotation:1.8.1")
+    implementation("com.github.tdlibx:td:1.8.56") // TDLib, prebuilt
     // Draws the Telegram sign-in QR code.
     implementation("com.google.zxing:core:3.5.3")
 }
