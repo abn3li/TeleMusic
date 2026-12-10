@@ -225,6 +225,11 @@ fun LibraryHomeScreen(
             // the first time. Without internet, or with nothing found, the Library's page opens if
             // songs of it are kept, else a note says it needs internet.
             fun needsInternet() = android.widget.Toast.makeText(context, "Needs internet", android.widget.Toast.LENGTH_SHORT).show()
+            // Two artists (or albums) can share one name: the first keeps the plain key its pin is
+            // saved under, the others add their YouTube page. A list can't show one key twice.
+            val usedKeys = HashSet<String>()
+            fun uniqueKey(key: String, youtubeId: String?, index: Int): String =
+                sequenceOf(key, "$key|${youtubeId.orEmpty()}", "$key|$index").first { usedKeys.add(it) }
             val albumsByName = albums.associateBy { it.album.lowercase() }
             // The account's albums and artists join the ones added in the app, once each.
             val albumsInApp = savedAlbums.map { it.title.lowercase() }.toSet()
@@ -255,7 +260,7 @@ fun LibraryHomeScreen(
                 }
                 val inApp = saved.title.lowercase() in albumsInApp
                 val inAccount = accountAlbums.any { it.title.equals(saved.title, true) }
-                add(LibraryEntry("al:${saved.title.lowercase()}", saved.title, listOfNotNull("Album", artist).joinToString(" • "),
+                add(LibraryEntry(uniqueKey("al:${saved.title.lowercase()}", saved.youtubeId, i), saved.title, listOfNotNull("Album", artist).joinToString(" • "),
                     EntryKind.ALBUM, null, listOfNotNull(saved.coverUrl ?: local?.albumArtUrl), null, artist ?: "", -i.toLong(), false, open,
                     songs = {
                         val online = saved.youtubeId?.takeIf { LibraryFollows.isOnline(context) }?.let { youtubeSongs(it) }.orEmpty()
@@ -299,7 +304,7 @@ fun LibraryHomeScreen(
                 }
                 val inApp = f.name.lowercase() in artistsInApp
                 val inAccount = accountArtists.any { it.title.equals(f.name, true) }
-                add(LibraryEntry("ar:${f.name.lowercase()}", f.name, "Artist", EntryKind.ARTIST, null,
+                add(LibraryEntry(uniqueKey("ar:${f.name.lowercase()}", f.youtubeId, i), f.name, "Artist", EntryKind.ARTIST, null,
                     listOfNotNull(photo ?: kept?.albumArtUrl), null, f.name, -i.toLong(), false, open,
                     songs = {
                         val online = f.youtubeId?.takeIf { LibraryFollows.isOnline(context) }?.let { youtubeSongs(it) }.orEmpty()

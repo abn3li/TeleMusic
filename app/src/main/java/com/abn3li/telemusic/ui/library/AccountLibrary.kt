@@ -86,7 +86,8 @@ object AccountLibrary {
     /** An artist's one picture everywhere in the app: the profile photo, from the account or as
      * looked up when followed. */
     fun photoOf(artist: FollowedArtist, accountArtists: List<BrowseCollection>): String? =
-        accountArtists.firstOrNull { it.browseId == artist.youtubeId || it.title.equals(artist.name, true) }?.thumbnailUrl ?: artist.photoUrl
+        (accountArtists.firstOrNull { it.browseId == artist.youtubeId } ?: accountArtists.firstOrNull { it.title.equals(artist.name, true) })
+            ?.thumbnailUrl ?: artist.photoUrl
 
     /** The profile photo of [name] if it's known already; empty when YouTube has no such artist, null
      * when it was never looked up. */
@@ -178,6 +179,10 @@ object AccountLibrary {
         }
     }
 
+    /** [list] without the page [id]; by name only when that page isn't in it, so another with the same name stays. */
+    private fun without(list: List<BrowseCollection>, id: String, name: String): List<BrowseCollection> =
+        if (list.any { it.browseId == id }) list.filterNot { it.browseId == id } else list.filterNot { it.title.equals(name, true) }
+
     /** True when the change is finished with (sent, or the artist isn't on YouTube). */
     private suspend fun sendArtistNow(app: TgMusicApp, c: Change): Boolean {
         val id = c.pageId ?: _artists.value.firstOrNull { it.title.equals(c.name, true) }?.browseId
@@ -187,7 +192,7 @@ object AccountLibrary {
         _artists.value = if (c.on) {
             if (_artists.value.any { it.browseId == id }) _artists.value
             else listOf(BrowseCollection(id, null, c.name, "Artist", null, BrowseKind.ARTIST)) + _artists.value
-        } else _artists.value.filterNot { it.browseId == id || it.title.equals(c.name, true) }
+        } else without(_artists.value, id, c.name)
         save(app)
         return true
     }
@@ -201,7 +206,7 @@ object AccountLibrary {
         _albums.value = if (c.on) {
             if (_albums.value.any { it.browseId == pageId }) _albums.value
             else listOf(BrowseCollection(pageId, null, c.name, listOfNotNull("Album", c.other).joinToString(" • "), null, BrowseKind.ALBUM)) + _albums.value
-        } else _albums.value.filterNot { it.browseId == pageId || it.title.equals(c.name, true) }
+        } else without(_albums.value, pageId, c.name)
         save(app)
         return true
     }
