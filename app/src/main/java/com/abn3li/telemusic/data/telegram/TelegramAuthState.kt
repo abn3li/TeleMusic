@@ -46,8 +46,9 @@ data class TelegramAudioMessage(
     val dateSeconds: Int = 0, val thumbnailFileId: Int = 0
 )
 
-/** One page of a chat search: the songs found, and where the next page starts (0 = no more). */
-class TelegramAudioPage(val songs: List<TelegramAudioMessage>, val nextFromMessageId: Long)
+/** One page of a chat search: the songs found, and where the next page starts (0 = no more).
+ * [failed]: Telegram didn't answer, so there may be more. */
+class TelegramAudioPage(val songs: List<TelegramAudioMessage>, val nextFromMessageId: Long, val failed: Boolean = false)
 
 /** Which real Telegram chat kind a [TelegramChatInfo] is - channels aren't the only place audio
  * lives; a group, a bot, or a regular 1:1 chat can all have music shared in them too, and the

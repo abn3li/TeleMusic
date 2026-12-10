@@ -517,7 +517,7 @@ class TdlibManager(private val context: Context) {
         val filter = if (documents) TdApi.SearchMessagesFilterDocument() else TdApi.SearchMessagesFilterAudio()
         val found = runCatching {
             sendSuspend(TdApi.SearchChatMessages(chatId, null, "", null, fromMessageId, 0, limit, filter)) as TdApi.FoundChatMessages
-        }.getOrNull() ?: return TelegramAudioPage(emptyList(), 0)
+        }.getOrNull() ?: return TelegramAudioPage(emptyList(), 0, failed = true)
 
         val songs = found.messages.mapNotNull { message ->
             when (val content = message.content) {

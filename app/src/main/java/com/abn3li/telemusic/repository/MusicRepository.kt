@@ -72,8 +72,10 @@ private const val EFFICIENT_CODEC_FACTOR = 1.4
 private const val LOSSLESS_KBPS = 100_000.0
 private val LOSSLESS_MIME_HINTS = listOf("flac", "alac", "wav", "aiff", "x-ape")
 
-// Thumbnails saved per database transaction - see backfillThumbnails.
+// Songs saved per database transaction: thumbnails, a Telegram sync, looked-up info.
 private const val THUMBNAIL_BATCH = 60
+private const val SYNC_BATCH = 50
+private const val ENRICH_BATCH = 20
 // This many covers in a row failing to connect means the phone is offline: stop the pass.
 private const val THUMBNAIL_OFFLINE_STREAK = 3
 
@@ -1032,7 +1034,9 @@ class MusicRepository(
     fun observeHiddenPlaylistSongIds(): Flow<List<Long>> = playlistDao.observeSongIdsInHiddenPlaylists()
 
     // ---- Sync from Telegram ----
-    suspend fun syncFromChannel(chatId: Long) {
+    /** Adds every song in [chatId]. False when Telegram stopped answering part way, so some may be missing. */
+    suspend fun syncFromChannel(chatId: Long): Boolean {
+        var complete = true
         settingsStore.lastSyncedChatId = chatId
         // A fresh sync is the one thing that's actually shown to rotate a song's real file id
         // out from under it (see verifiedFreshFileIdThisRun's own doc) - every song this sync
@@ -1046,7 +1050,9 @@ class MusicRepository(
             var fromMessageId = 0L
             while (true) {
                 val page = tdlibManager.fetchAudioPage(chatId, fromMessageId, documents)
-                for (msg in page.songs) addSyncedSong(chatId, msg)
+                if (page.failed) { complete = false; break }
+                // One transaction per page: open screens reload once, not once per song.
+                if (page.songs.isNotEmpty()) database.withTransaction { for (msg in page.songs) addSyncedSong(chatId, msg) }
                 // 0 = no more pages. A cursor that didn't move would fetch the same page forever.
                 if (page.nextFromMessageId == 0L || page.nextFromMessageId == fromMessageId) break
                 fromMessageId = page.nextFromMessageId
@@ -1055,6 +1061,7 @@ class MusicRepository(
 
         removeDuplicates()
         mergeCrossSourceDuplicates()
+        return complete
     }
 
     /** A song in a Telegram chat, for picking which ones to add; [libraryCopy] is the library's
@@ -1084,7 +1091,7 @@ class MusicRepository(
     suspend fun syncPickedSongs(chatId: Long, songs: List<TelegramAudioMessage>) {
         settingsStore.lastSyncedChatId = chatId
         songs.forEach { verifiedFreshFileIdThisRun.remove(it.messageId) }
-        for (msg in songs) addSyncedSong(chatId, msg)
+        for (batch in songs.chunked(SYNC_BATCH)) database.withTransaction { for (msg in batch) addSyncedSong(chatId, msg) }
         removeDuplicates()
         mergeCrossSourceDuplicates()
     }
@@ -1394,67 +1401,85 @@ class MusicRepository(
         Log.d("MusicRepo", "enrichMissingMetadata: ${unenriched.size} songs remaining to enrich")
         if (unenriched.isEmpty()) return
 
-        for (song in unenriched) {
-            val originalTitle = song.title
-            val originalArtist = song.artist
-            // Artwork already in hand - either from an online lookup (albumArtUrl) or pulled
-            // straight from the source during import/sync (thumbnailPath, no URL involved) -
-            // counts the same here. Gating only on albumArtUrl would send every local-import/
-            // Telegram-cover song that already has real art back through an online lookup on
-            // every single call, forever - exactly the repeated-work loop this check exists to
-            // prevent.
-            val hasArtwork = !song.albumArtUrl.isNullOrBlank() || !song.thumbnailPath.isNullOrBlank()
-
-            val alreadyHasGoodInfo = originalTitle.isNotBlank() && originalTitle != "Unknown title"
-                    && originalArtist.isNotBlank() && originalArtist != "Unknown artist"
-                    && hasArtwork
-
-            if (alreadyHasGoodInfo) {
-                songDao.markEnriched(song.telegramMessageId)
-                continue
-            }
-
-            onProgress("Fetching info for $originalTitle...")
-
-            // A local import/Telegram sync always has a real title/artist from its own tags, so
-            // the first two checks rarely fire - but only needs a lookup for artwork when it
-            // truly has none of its own (see hasArtwork above; LocalAudioImporter extracts a
-            // file's embedded cover first). Telegram's own covers are left out on purpose - too
-            // low quality - so Telegram songs get their art from this lookup.
-            val needsMetadataGuess = originalTitle == "Unknown title" || song.album == null || !hasArtwork
-            val enriched = if (needsMetadataGuess) {
-                metadataRepository.enrich(originalTitle, originalArtist, song.durationSeconds)
-            } else null
-
-            if (enriched != null) {
-                onProgress("Fetching art for $originalTitle...")
-            }
-
-            // Always RESPECT the original song title if it wasn't "Unknown title"!
-            val finalTitle = if (originalTitle != "Unknown title" && originalTitle.isNotBlank()) {
-                originalTitle
-            } else {
-                enriched?.title ?: originalTitle
-            }
-
-            val finalArtist = if (originalArtist != "Unknown artist" && originalArtist.isNotBlank()) {
-                originalArtist
-            } else {
-                enriched?.artist ?: originalArtist
-            }
-
-            // Lyrics are deliberately NOT fetched here. This runs for every unenriched song
-            // during library sync - fetching lyrics for the whole library automatically would
-            // mean dozens/hundreds of network calls the user never asked for. Lyrics are only
-            // ever fetched on-demand, via fetchLyricsForSong() below, when the user taps the
-            // Lyrics button for a specific song.
-            val finalArtUrl = song.albumArtUrl ?: enriched?.artworkUrl
-            // Library spellings, so the song joins the album / artist it belongs to (YouTube ones too).
-            val libraryArtistName = libraryArtist(finalArtist)
-            songDao.setSongInfo(song.telegramMessageId, finalTitle, libraryArtistName,
-                libraryAlbum(song.album ?: enriched?.album, libraryArtistName), finalArtUrl)
-            if (finalArtUrl != null) ensureThumbnail(song.telegramMessageId, finalArtUrl)
+        // Looked up one by one, saved a batch at a time: each save reloads every open screen.
+        for (batch in unenriched.chunked(ENRICH_BATCH)) {
+            val found = batch.map { it.telegramMessageId to lookUpInfo(it, onProgress) }
+            database.withTransaction { found.forEach { (id, info) -> saveInfo(id, info) } }
         }
+    }
+
+    /** What a lookup found for a song ([thumbnailPath] "none": its cover can't be loaded). */
+    private class FoundInfo(val title: String, val artist: String, val album: String?, val artUrl: String?, val thumbnailPath: String?)
+
+    /** Saves what was [found] for [songId]; null: it needed nothing, so it's only marked done. */
+    private suspend fun saveInfo(songId: Long, found: FoundInfo?) {
+        if (found == null) { songDao.markEnriched(songId); return }
+        // Changed by hand, removed or already filled in while the rest of its batch was looked up.
+        val current = songDao.getById(songId)?.takeIf { !it.metadataEnriched } ?: return
+        val artUrl = current.albumArtUrl ?: found.artUrl
+        // Library spellings, so the song joins the album / artist it belongs to (YouTube ones too).
+        val artist = libraryArtist(found.artist)
+        songDao.setSongInfo(songId, found.title, artist, libraryAlbum(current.album ?: found.album, artist), artUrl)
+        if (found.thumbnailPath != null && artUrl == found.artUrl) songDao.setThumbnailPath(songId, found.thumbnailPath)
+    }
+
+    private suspend fun lookUpInfo(song: SongEntity, onProgress: (String) -> Unit): FoundInfo? {
+        val originalTitle = song.title
+        val originalArtist = song.artist
+        // Artwork already in hand - either from an online lookup (albumArtUrl) or pulled
+        // straight from the source during import/sync (thumbnailPath, no URL involved) -
+        // counts the same here. Gating only on albumArtUrl would send every local-import/
+        // Telegram-cover song that already has real art back through an online lookup on
+        // every single call, forever - exactly the repeated-work loop this check exists to
+        // prevent.
+        val hasArtwork = !song.albumArtUrl.isNullOrBlank() || !song.thumbnailPath.isNullOrBlank()
+
+        val alreadyHasGoodInfo = originalTitle.isNotBlank() && originalTitle != "Unknown title"
+                && originalArtist.isNotBlank() && originalArtist != "Unknown artist"
+                && hasArtwork
+
+        if (alreadyHasGoodInfo) return null
+
+        onProgress("Fetching info for $originalTitle...")
+
+        // A local import/Telegram sync always has a real title/artist from its own tags, so
+        // the first two checks rarely fire - but only needs a lookup for artwork when it
+        // truly has none of its own (see hasArtwork above; LocalAudioImporter extracts a
+        // file's embedded cover first). Telegram's own covers are left out on purpose - too
+        // low quality - so Telegram songs get their art from this lookup.
+        val needsMetadataGuess = originalTitle == "Unknown title" || song.album == null || !hasArtwork
+        val enriched = if (needsMetadataGuess) {
+            metadataRepository.enrich(originalTitle, originalArtist, song.durationSeconds)
+        } else null
+
+        if (enriched != null) {
+            onProgress("Fetching art for $originalTitle...")
+        }
+
+        // Always RESPECT the original song title if it wasn't "Unknown title"!
+        val finalTitle = if (originalTitle != "Unknown title" && originalTitle.isNotBlank()) {
+            originalTitle
+        } else {
+            enriched?.title ?: originalTitle
+        }
+
+        val finalArtist = if (originalArtist != "Unknown artist" && originalArtist.isNotBlank()) {
+            originalArtist
+        } else {
+            enriched?.artist ?: originalArtist
+        }
+
+        // Lyrics are deliberately NOT fetched here. This runs for every unenriched song
+        // during library sync - fetching lyrics for the whole library automatically would
+        // mean dozens/hundreds of network calls the user never asked for. Lyrics are only
+        // ever fetched on-demand, via fetchLyricsForSong() below, when the user taps the
+        // Lyrics button for a specific song.
+        val finalArtUrl = song.albumArtUrl ?: enriched?.artworkUrl
+        // A cover that only failed for lack of a connection is left for the next thumbnail pass.
+        val thumbnail = finalArtUrl?.let { url ->
+            thumbnailGenerator.generate(song.telegramMessageId, url).let { it.path ?: if (it.retryLater) null else "none" }
+        }
+        return FoundInfo(finalTitle, finalArtist, song.album ?: enriched?.album, finalArtUrl, thumbnail)
     }
 
     suspend fun artworkChoices(title: String, artist: String, album: String?): List<ArtworkChoice> =
@@ -1653,18 +1678,6 @@ class MusicRepository(
         // No thumbnail (offline): rows show the picture from its link, and the backfill makes one later.
         songDao.setThumbnailPath(song.telegramMessageId, thumbnail ?: "")
         songInfoChanged.tryEmit(song.telegramMessageId)
-    }
-
-    /** Generates a small local thumbnail for [songId] from [artUrl] if it doesn't have one yet. */
-    private suspend fun ensureThumbnail(songId: Long, artUrl: String) {
-        val result = thumbnailGenerator.generate(songId, artUrl)
-        if (result.path != null) {
-            songDao.setThumbnailPath(songId, result.path)
-        } else if (!result.retryLater) {
-            // Mark failed so getSongsMissingThumbnail() never queries this failed URL again!
-            // (Not when it only failed for lack of a connection - that one is retried.)
-            songDao.setThumbnailPath(songId, "none")
-        }
     }
 
     /**

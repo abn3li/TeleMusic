@@ -45,6 +45,7 @@ class SyncService : Service() {
         _isRunning.value = true
         syncJob = scope.launch {
             try {
+                var complete = true
                 if (picked != null) {
                     val text = if (picked.size == 1) "Adding 1 song..." else "Adding ${picked.size} songs..."
                     _progress.value = text
@@ -53,7 +54,7 @@ class SyncService : Service() {
                 } else {
                     _progress.value = "Fetching musics..."
                     updateNotification("Fetching musics...")
-                    app.musicRepository.syncFromChannel(chatId)
+                    complete = app.musicRepository.syncFromChannel(chatId)
                 }
 
                 if (app.settingsStore.enrichMetadataOnSync) {
@@ -64,8 +65,8 @@ class SyncService : Service() {
                 } else {
                     _progress.value = "Metadata sync is off - songs synced without extra info."
                 }
-                _progress.value = "Done!"
-                updateNotification("Sync complete")
+                _progress.value = if (complete) "Done!" else "Telegram stopped answering, so some songs may be missing. Sync again to get the rest."
+                updateNotification(if (complete) "Sync complete" else "Some songs may be missing")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
