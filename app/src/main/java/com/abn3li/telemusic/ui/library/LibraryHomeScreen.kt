@@ -241,9 +241,7 @@ fun LibraryHomeScreen(
                         !online -> needsInternet()
                         saved.youtubeId != null -> onOpenYouTubePlaylist(saved.youtubeId, saved.title, null)
                         else -> scope.launch {
-                            val found = app.discoveryRepository.searchCollections(listOfNotNull(saved.title, artist).joinToString(" "),
-                                com.abn3li.telemusic.data.browse.SearchFilter.ALBUMS)
-                                .firstOrNull { it.title.equals(saved.title, true) }
+                            val found = AccountLibrary.findAlbum(app, saved.title, artist)
                             when {
                                 found != null -> {
                                     LibraryFollows.setAlbumYouTubeId(context, saved.title, found.browseId, found.thumbnailUrl)
@@ -275,15 +273,19 @@ fun LibraryHomeScreen(
             }
             allArtists.forEachIndexed { i, f ->
                 val kept = artistsByName[f.name.lowercase()]
+                val photo = AccountLibrary.photoOf(f, accountArtists)
                 val open: () -> Unit = {
                     val online = LibraryFollows.isOnline(context)
                     when {
                         !online && kept != null -> callbacks.onOpenArtist(kept.artist)
                         !online -> needsInternet()
-                        f.youtubeId != null -> onOpenYouTubePlaylist(f.youtubeId, f.name, null)
+                        f.youtubeId != null -> {
+                            // Followed when a song's cover was still kept as the photo: put right once.
+                            if (photo?.contains("googleusercontent.com") != true) AccountLibrary.findPhoto(app, f.name, f.youtubeId)
+                            onOpenYouTubePlaylist(f.youtubeId, f.name, null)
+                        }
                         else -> scope.launch {
-                            val found = app.discoveryRepository.searchCollections(f.name, com.abn3li.telemusic.data.browse.SearchFilter.ARTISTS)
-                                .firstOrNull { it.title.equals(f.name, true) }
+                            val found = AccountLibrary.findArtist(app, f.name)
                             when {
                                 found != null -> {
                                     LibraryFollows.setYouTubeId(context, f.name, found.browseId, found.thumbnailUrl)
@@ -298,7 +300,7 @@ fun LibraryHomeScreen(
                 val inApp = f.name.lowercase() in artistsInApp
                 val inAccount = accountArtists.any { it.title.equals(f.name, true) }
                 add(LibraryEntry("ar:${f.name.lowercase()}", f.name, "Artist", EntryKind.ARTIST, null,
-                    listOfNotNull(f.photoUrl ?: kept?.albumArtUrl), null, f.name, -i.toLong(), false, open,
+                    listOfNotNull(photo ?: kept?.albumArtUrl), null, f.name, -i.toLong(), false, open,
                     songs = {
                         val online = f.youtubeId?.takeIf { LibraryFollows.isOnline(context) }?.let { youtubeSongs(it) }.orEmpty()
                         online.ifEmpty { kept?.let { repo.observeSongsByArtist(it.artist, sortTitle, true).first().map { s -> s.telegramMessageId } }.orEmpty() }

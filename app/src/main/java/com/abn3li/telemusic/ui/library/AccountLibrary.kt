@@ -5,13 +5,17 @@ import androidx.core.content.edit
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.browse.BrowseCollection
 import com.abn3li.telemusic.data.browse.BrowseKind
+import com.abn3li.telemusic.data.browse.FULL_ARTWORK_SIZE
 import com.abn3li.telemusic.data.browse.SearchFilter
+import com.abn3li.telemusic.data.browse.googleArtworkAtSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The albums saved and artists subscribed in the signed-in YouTube Music account, kept on the
@@ -26,6 +30,8 @@ object AccountLibrary {
     private const val ALBUMS_BROWSE_ID = "FEmusic_liked_albums"
     private const val ARTISTS_BROWSE_ID = "FEmusic_library_corpus_artists"
     private const val SEND_GAP_MS = 400L
+    private const val PHOTOS = "artist_photos"
+    private const val PHOTO_WAIT_MS = 2_500L
 
     private var loaded = false
     private var lastRefresh = 0L
@@ -77,12 +83,49 @@ object AccountLibrary {
     fun sendArtist(app: TgMusicApp, name: String, channelId: String?, follow: Boolean) =
         enqueue(app, Change(true, name, null, channelId?.takeIf { it.startsWith("UC") }, null, follow))
 
+    /** An artist's one picture everywhere in the app: the profile photo, from the account or as
+     * looked up when followed. */
+    fun photoOf(artist: FollowedArtist, accountArtists: List<BrowseCollection>): String? =
+        accountArtists.firstOrNull { it.browseId == artist.youtubeId || it.title.equals(artist.name, true) }?.thumbnailUrl ?: artist.photoUrl
+
+    /** The profile photo of [name] if it's known already; empty when YouTube has no such artist, null
+     * when it was never looked up. */
+    fun knownPhoto(context: Context, name: String): String? {
+        val account = artists(context).value.firstOrNull { it.title.equals(name, true) }?.thumbnailUrl
+        val photo = account ?: context.applicationContext.getSharedPreferences(PHOTOS, Context.MODE_PRIVATE).getString(name.lowercase(), null)
+        return googleArtworkAtSize(photo, FULL_ARTWORK_SIZE) ?: photo
+    }
+
+    /** Looks [name]'s profile photo up and keeps it. Empty when there's none, without internet, or
+     * when the answer takes too long (it's kept for the next time). */
+    suspend fun lookUpPhoto(app: TgMusicApp, name: String): String {
+        if (!LibraryFollows.isOnline(app)) return ""
+        val looking = app.workScope.async(Dispatchers.IO) {
+            val found = app.discoveryRepository.searchCollections(name, SearchFilter.ARTISTS)
+            // Nothing at all can be a failed search: asked again next time.
+            if (found.isNotEmpty()) app.getSharedPreferences(PHOTOS, Context.MODE_PRIVATE).edit {
+                putString(name.lowercase(), found.firstOrNull { it.title.equals(name, true) }?.thumbnailUrl.orEmpty())
+            }
+        }
+        withTimeoutOrNull(PHOTO_WAIT_MS) { looking.await() } ?: return ""
+        return knownPhoto(app, name).orEmpty()
+    }
+
+    /** Looks up the profile photo of an artist just followed, signed in or not. */
+    fun findPhoto(app: TgMusicApp, name: String, channelId: String?) {
+        if (!LibraryFollows.isOnline(app)) return
+        app.workScope.launch(Dispatchers.IO) {
+            val found = findArtist(app, name, channelId) ?: return@launch
+            LibraryFollows.setYouTubeId(app, name, found.browseId, found.thumbnailUrl)
+        }
+    }
+
     /** Sends an Add to Library or Remove to the account (signed in only), by the album's own playlist. */
     fun sendAlbum(app: TgMusicApp, title: String, artist: String?, browseId: String?, playlistId: String?, saved: Boolean) =
         enqueue(app, Change(false, title, artist, browseId?.takeIf { it.startsWith("MPRE") }, playlistId, saved))
 
-    /** Several at once (the merge sheet): queued in order, sent one at a time. */
-    fun sendMany(app: TgMusicApp, artists: List<Pair<String, String?>>, albums: List<Pair<String, String?>>) {
+    /** Several at once: queued in order, sent one at a time. */
+    private fun sendMany(app: TgMusicApp, artists: List<Pair<String, String?>>, albums: List<Pair<String, String?>>) {
         if (!app.youtubeAccount.state.value.signedIn || !app.settingsStore.sync.value.albumsArtists) return
         load(app)
         synchronized(pending) {
@@ -150,7 +193,7 @@ object AccountLibrary {
     }
 
     private suspend fun sendAlbumNow(app: TgMusicApp, c: Change): Boolean {
-        val pageId = c.pageId ?: _albums.value.firstOrNull { it.title.equals(c.name, true) }?.browseId
+        val pageId = c.pageId ?: _albums.value.firstOrNull { isAlbum(it, c.name, c.other) }?.browseId
             ?: findAlbum(app, c.name, c.other)?.also { LibraryFollows.setAlbumYouTubeId(app, c.name, it.browseId, it.thumbnailUrl) }?.browseId
             ?: return true
         val listId = c.playlistId ?: app.discoveryRepository.albumPlaylistId(pageId) ?: return false
@@ -175,12 +218,24 @@ object AccountLibrary {
     }
 
     // Only an exact name match: a near one could subscribe to the wrong artist.
-    private suspend fun findArtist(app: TgMusicApp, name: String): BrowseCollection? =
-        app.discoveryRepository.searchCollections(name, SearchFilter.ARTISTS).firstOrNull { it.title.equals(name, true) }
+    suspend fun findArtist(app: TgMusicApp, name: String, channelId: String? = null): BrowseCollection? {
+        val found = app.discoveryRepository.searchCollections(name, SearchFilter.ARTISTS)
+        return if (channelId != null) found.firstOrNull { it.browseId == channelId } else found.firstOrNull { it.title.equals(name, true) }
+    }
 
-    private suspend fun findAlbum(app: TgMusicApp, title: String, artist: String?): BrowseCollection? =
+    suspend fun findAlbum(app: TgMusicApp, title: String, artist: String?): BrowseCollection? =
         app.discoveryRepository.searchCollections(listOfNotNull(title, artist).joinToString(" "), SearchFilter.ALBUMS)
-            .firstOrNull { it.title.equals(title, true) }
+            .firstOrNull { isAlbum(it, title, artist) }
+
+    /** The same title by the same artist: many albums share a title ("Greatest Hits"). With several
+     * artists, one of them is enough. */
+    private fun isAlbum(album: BrowseCollection, title: String, artist: String?): Boolean {
+        if (!album.title.equals(title, true)) return false
+        if (artist.isNullOrBlank()) return true
+        val by = album.subtitle.orEmpty()
+        return by.contains(artist.trim(), true) ||
+            artist.split(",", "&", ";", " feat. ", " ft. ").map { it.trim() }.any { it.length > 1 && by.contains(it, true) }
+    }
 
     private fun savePending(context: Context) {
         val text = synchronized(pending) {

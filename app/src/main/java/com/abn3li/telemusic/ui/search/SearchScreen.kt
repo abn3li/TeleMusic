@@ -215,7 +215,8 @@ fun SearchScreen(
         val list = buildList {
             savedAlbums.forEach { add(BrowseCollection(it.youtubeId.orEmpty(), null, it.title, listOfNotNull("Album", it.artist).joinToString(" • "), it.coverUrl, BrowseKind.ALBUM)) }
             addAll(accountAlbums.map { it.copy(kind = BrowseKind.ALBUM) })
-            followedArtists.forEach { add(BrowseCollection(it.youtubeId.orEmpty(), null, it.name, "Artist", it.photoUrl, BrowseKind.ARTIST)) }
+            followedArtists.forEach { add(BrowseCollection(it.youtubeId.orEmpty(), null, it.name, "Artist",
+                com.abn3li.telemusic.ui.library.AccountLibrary.photoOf(it, accountArtists), BrowseKind.ARTIST)) }
             addAll(accountArtists.map { it.copy(kind = BrowseKind.ARTIST) })
             if (showAccountPlaylists) addAll(app.discoveryRepository.accountPlaylistsIfLoaded().orEmpty().filter { it.browseId != "VLLM" }
                 .map { it.copy(kind = BrowseKind.PLAYLIST) })

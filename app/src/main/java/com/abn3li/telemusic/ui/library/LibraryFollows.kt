@@ -57,11 +57,12 @@ object LibraryFollows {
         if (isFollowed(context, name) != follow) toggleFollow(context, name, youtubeId, photoUrl)
     }
 
-    /** Remembers the YouTube Music page found for a followed artist, so it opens directly next time. */
+    /** Remembers the YouTube Music page found for a followed artist, so it opens directly next time,
+     * and the profile photo, in place of any picture kept until now. */
     fun setYouTubeId(context: Context, name: String, youtubeId: String, photoUrl: String?) {
         load(context)
         _artists.value = _artists.value.map {
-            if (it.name.equals(name, true)) it.copy(youtubeId = youtubeId, photoUrl = it.photoUrl ?: photoUrl) else it
+            if (it.name.equals(name, true)) it.copy(youtubeId = youtubeId, photoUrl = photoUrl ?: it.photoUrl) else it
         }
         save(context)
     }
