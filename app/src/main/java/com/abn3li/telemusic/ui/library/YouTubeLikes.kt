@@ -34,7 +34,10 @@ object YouTubeLikes {
         if (System.currentTimeMillis() - lastRefresh < REFRESH_GAP_MS) return
         refreshing.withLock {
             if (System.currentTimeMillis() - lastRefresh < REFRESH_GAP_MS) return
-            val fresh = runCatching { app.discoveryRepository.browse("VLLM", null).tracks }.getOrNull() ?: return
+            val page = runCatching { app.discoveryRepository.browse("VLLM", null) }.getOrNull() ?: return
+            // A page that couldn't be read comes back with nothing at all, not even its header.
+            if (page.tracks.isEmpty() && page.header == null) return
+            val fresh = page.tracks
             lastRefresh = System.currentTimeMillis()
             if (fresh != _tracks.value) set(app, fresh)
         }
