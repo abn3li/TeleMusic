@@ -98,6 +98,8 @@ object SabrSessions {
             // Most recently used last.
             live.remove(key)
             live[key] = stream
+            // Played again after playback had left it: fetch again.
+            if (left.remove(key)) stream.resumeProducer(livePosition(key) ?: 0L)
             return stream
         }
         val resource = resources[key] ?: return null
@@ -136,12 +138,35 @@ object SabrSessions {
         live[key] = stream
         while (live.size > MAX_LIVE) {
             val oldest = live.keys.first()
+            left.remove(oldest)
             live.remove(oldest)?.let { keep(oldest, it); it.closeAsync() }
         }
         return stream
     }
 
-    /** Playback left [uri] (next song, end of the queue): keep it if it was fetched whole. */
+    // Streams playback moved away from: they fetch nothing until they're played again.
+    private val left = HashSet<String>()
+
+    /** Playback moved from [uri] to something else (another song, or this one's FLAC copy): keep
+     * it if it was fetched whole, else stop fetching the rest. */
+    @Synchronized
+    fun leave(uri: Uri?) {
+        val key = keyOf(uri) ?: return
+        val stream = live[key] ?: return
+        keep(key, stream)
+        if (clock?.key == key) clock = null
+        left.add(key)
+        if (stream.isFetching) stream.suspendProducer()
+    }
+
+    /** Playback came to [uri], maybe again: a stream it had left fetches from [positionMs]. */
+    @Synchronized
+    fun enter(uri: Uri?, positionMs: Long) {
+        val key = keyOf(uri) ?: return
+        if (left.remove(key)) live[key]?.resumeProducer(positionMs.coerceAtLeast(0L))
+    }
+
+    /** [uri] played to its end: keep it if it was fetched whole. */
     @Synchronized
     fun release(uri: Uri?) {
         val key = keyOf(uri) ?: return
@@ -182,6 +207,7 @@ object SabrSessions {
     }
 
     fun onResume(uri: Uri?, positionMs: Long) {
+        enter(uri, positionMs)
         liveStream(uri)?.resumeProducer(positionMs.coerceAtLeast(0L))
     }
 }

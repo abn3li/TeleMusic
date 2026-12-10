@@ -119,6 +119,9 @@ class SabrInputStream(
         }
     }
 
+    /** Still fetching (not finished, failed or suspended). */
+    val isFetching: Boolean get() = synchronized(stateLock) { producer?.isActive == true }
+
     fun suspendProducer() {
         synchronized(stateLock) {
             if (closed || producerSuspended) return

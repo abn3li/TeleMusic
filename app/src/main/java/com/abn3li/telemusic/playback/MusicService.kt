@@ -219,9 +219,11 @@ class MusicService : MediaLibraryService() {
                 // A SABR song fetches as playback goes: tell it where playback is, and stop it
                 // fetching while paused (see SabrSessions). Only on events - nothing polls.
                 val uri = player.currentMediaItem?.localConfiguration?.uri
-                // The song played before is kept in the cache if it came whole (see SabrSessions.release).
-                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && lastSabrUri != uri) {
-                    SabrSessions.release(lastSabrUri)
+                // The link played before stops fetching, and is kept in the cache if it came whole
+                // (see SabrSessions.leave). An upgrade to FLAC changes the link, not always the song.
+                if (lastSabrUri != uri) {
+                    SabrSessions.leave(lastSabrUri)
+                    if (player.playWhenReady) SabrSessions.enter(uri, player.currentPosition)
                 }
                 lastSabrUri = uri?.takeIf { SabrSessions.handles(it) }
                 if (SabrSessions.handles(uri)) {
