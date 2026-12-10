@@ -84,9 +84,6 @@ private class LibraryViewPrefs(context: Context) {
         set(value) { field = value; prefs.edit { putString("sort_order", value.name) } }
     var grid: Boolean = prefs.getBoolean("grid", false)
         set(value) { field = value; prefs.edit { putBoolean("grid", value) } }
-    /** The one-time "new look" sheet has been answered (or wasn't needed). */
-    var mergeDone: Boolean = prefs.getBoolean("merge_done_v3", false)
-        set(value) { field = value; prefs.edit { putBoolean("merge_done_v3", value) } }
 }
 
 /**
@@ -394,38 +391,6 @@ fun LibraryHomeScreen(
             }
         }
     }
-    // Once, for someone who had songs before this Library: choose which albums and artists to
-    // keep. An empty library on first open means a new install, which never needs it.
-    var mergeOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(home.loaded) {
-        if (!home.loaded || prefs.mergeDone) return@LaunchedEffect
-        if (home.allIds.isEmpty()) prefs.mergeDone = true else mergeOpen = true
-    }
-    // The app's likes that the account doesn't have yet (by video, or a Telegram song's known copy).
-    val likesToOffer by produceState(emptyList<com.abn3li.telemusic.data.local.SongEntity>(), mergeOpen, account.signedIn, youtubeLikes) {
-        if (!mergeOpen || !account.signedIn) { value = emptyList(); return@produceState }
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val onYouTube = youtubeLikes.mapTo(HashSet()) { it.videoId }
-            repo.observeFavorites(sortTitle, true).first().filter { s ->
-                (s.youtubeVideoId != null || s.telegramFileId != 0) &&
-                    (s.youtubeVideoId ?: com.abn3li.telemusic.data.youtube.SongTwins.youtubeTwin(context, s)) !in onYouTube
-            }
-        }
-    }
-    if (mergeOpen) LibraryMergeSheet(
-        albums = albums.filter { a -> savedAlbums.none { it.title.equals(a.album, true) } },
-        artists = artists.filter { a -> followedArtists.none { it.name.equals(a.artist, true) } },
-        likes = likesToOffer,
-        signedIn = account.signedIn,
-        onAdd = { pickedAlbums, pickedArtists, pickedLikes ->
-            if (pickedLikes.isNotEmpty()) app.youtubeLibrary.likeFromApp(pickedLikes)
-            pickedAlbums.forEach { LibraryFollows.setSaved(context, it.album, true, artist = it.artist, coverUrl = it.albumArtUrl) }
-            pickedArtists.forEach { LibraryFollows.setFollowed(context, it.artist, true, photoUrl = it.albumArtUrl) }
-            AccountLibrary.sendMany(app, pickedArtists.map { it.artist to null }, pickedAlbums.map { it.album to it.artist })
-            prefs.mergeDone = true; mergeOpen = false
-        },
-        onStartFresh = { prefs.mergeDone = true; mergeOpen = false }
-    )
     renaming?.let { target ->
         var name by remember(target) { mutableStateOf(target.title) }
         AppAlert(

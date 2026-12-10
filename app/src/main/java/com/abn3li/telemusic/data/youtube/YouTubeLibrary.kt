@@ -139,27 +139,6 @@ class YouTubeLibrary internal constructor(private val app: TgMusicApp, private v
         scope.launch(Dispatchers.IO) { sendLikes() }
     }
 
-    /** Likes on YouTube the app's liked songs picked when updating: YouTube songs directly,
-     * Telegram songs once their YouTube copy is found (one at a time). One note at the end. */
-    fun likeFromApp(songs: List<SongEntity>) {
-        val session = session ?: return
-        likeAll(songs.mapNotNull { it.youtubeVideoId?.takeIf { id -> id.isNotBlank() } })
-        val telegram = songs.filter { it.youtubeVideoId.isNullOrBlank() && it.telegramFileId != 0 }
-        if (telegram.isEmpty()) return
-        scope.launch(Dispatchers.IO) {
-            var missing = 0
-            for (song in telegram) {
-                if (this@YouTubeLibrary.session != session) return@launch
-                val match = try { resolve(session, song) } catch (e: CancellationException) { throw e } catch (e: Exception) { Match.NotFound }
-                if (match is Match.Found) {
-                    matches.edit().putString(LIKED + song.telegramMessageId, match.videoId + "\n" + session).apply()
-                    enqueue(session, TELEGRAM_LIKE + match.videoId, true)
-                } else missing++
-            }
-            if (missing > 0) say(if (missing == 1) "1 Telegram song wasn't found on YouTube" else "$missing Telegram songs weren't found on YouTube")
-        }
-    }
-
     /** A switch went off: its likes that weren't sent yet aren't sent any more. */
     fun dropWaiting(telegram: Boolean) = synchronized(likeLock) {
         val prefix = if (telegram) TELEGRAM_LIKE else LIKE
