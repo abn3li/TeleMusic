@@ -1134,20 +1134,6 @@
     "empty_artifact": false
   },
   {
-    "coordinate": "com.github.tdlibx:td:1.8.56",
-    "artifact_sha256": "0ad84491ddc56aa8d7055371fdbae992e83a552a58738e26ab8d779a3676090a",
-    "license": "Apache-2.0",
-    "declared_licenses": [
-      "Apache License 2.0"
-    ],
-    "notice": "licenses/maven/com.github.tdlibx-td-1.8.56.txt",
-    "notice_sha256": "efdbb1d9e7ab62fe68fa98839025e2a2593a9e607b4a0c158946f93963f8d8ca",
-    "source_url": "https://jitpack.io/com/github/tdlibx/td/1.8.56/td-1.8.56-sources.jar",
-    "source_sha256": "b9a4709acbd6db6fdc1c43f514c54f01e216b0ff909e40081e150e2f30cd814e",
-    "source_file": "build/licensing/sources/com.github.tdlibx-td-1.8.56-sources.jar",
-    "empty_artifact": false
-  },
-  {
     "coordinate": "com.google.accompanist:accompanist-drawablepainter:0.32.0",
     "artifact_sha256": "680d27950f91ba186aa14522ad019dad92c702248d110ebdd6c497734abd7da0",
     "license": "Apache-2.0",

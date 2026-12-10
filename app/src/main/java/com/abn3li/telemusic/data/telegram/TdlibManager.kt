@@ -24,7 +24,7 @@ class TelegramNotSetUpException : IllegalStateException("Telegram isn't set up -
 
 /**
  * Coroutine wrapper around TDLib. Credentials come in at start() time (never baked into the
- * build). TDLib itself is a prebuilt library (see app/build.gradle.kts).
+ * build). TDLib itself is vendored in third_party/tdlib.
  */
 class TdlibManager(private val context: Context) {
 
@@ -72,7 +72,7 @@ class TdlibManager(private val context: Context) {
         // tag - readable via `adb logcat` by anyone with USB debugging access to the device, or
         // by any app holding log-read permissions on older/rooted Android. Level 1 keeps only
         // fatal/error output, which is what TDLib itself recommends for production use.
-        // Loaded here, before its first call.
+        // Its Java side leaves loading to the app; OpenSSL and the C++ runtime load with it.
         nativeLibrary
         runCatching { Client.execute(TdApi.SetLogVerbosityLevel(1)) }
         client = Client.create({ update -> handleUpdate(update) }, null, null)
@@ -104,8 +104,8 @@ class TdlibManager(private val context: Context) {
         if (proxy != null && proxy.enabled && proxy.server.isNotBlank()) {
             _connectionState.value = TelegramConnectionState.CONNECTING_TO_PROXY
             val proxyType = TdApi.ProxyTypeMtproto(proxy.secret.trim())
-            client?.send(TdApi.AddProxy(proxy.server.trim(), proxy.port, true, proxyType)) { result ->
-                if (result is TdApi.Proxy) {
+            client?.send(TdApi.AddProxy(TdApi.Proxy(proxy.server.trim(), proxy.port, proxyType), true, "")) { result ->
+                if (result is TdApi.AddedProxy) {
                     Log.d("TdlibManager", "AddProxy succeeded with id=${result.id}, enabling proxy immediately...")
                     client?.send(TdApi.EnableProxy(result.id)) { }
                 } else {
@@ -145,7 +145,7 @@ class TdlibManager(private val context: Context) {
     suspend fun sendDocument(chatId: Long, path: String, caption: String): Long {
         runCatching { sendSuspend(TdApi.OpenChat(chatId)) }
         val content = TdApi.InputMessageDocument(
-            TdApi.InputFileLocal(path), null, true,
+            TdApi.InputDocument(TdApi.InputFileLocal(path), null, true),
             TdApi.FormattedText(caption, emptyArray())
         )
         val pending = sendSuspend(TdApi.SendMessage(chatId, null, null, null, null, content)) as TdApi.Message
@@ -216,10 +216,8 @@ class TdlibManager(private val context: Context) {
                 // Apply the proxy, if one is set
                 applyProxySettings(initialProxySettings)
 
-                val folder = java.io.File(context.filesDir, "tdlib")
-                TdlibSession.prepare(folder)
                 val params = TdApi.SetTdlibParameters().apply {
-                    databaseDirectory = folder.absolutePath
+                    databaseDirectory = context.filesDir.absolutePath + "/tdlib"
                     useMessageDatabase = true
                     useSecretChats = false
                     apiId = this@TdlibManager.apiId
