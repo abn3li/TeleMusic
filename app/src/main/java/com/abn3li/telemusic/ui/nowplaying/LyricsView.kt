@@ -68,6 +68,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +87,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
@@ -95,6 +97,9 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -112,6 +117,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 
 private val LyricEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 // Lines after the one being moved to start a little later, up to this many steps.
@@ -436,9 +443,16 @@ private fun SyncedLyrics(
     // player's reports and steered by them. The line being sung, the sweep and the moving words
     // all read it, so they always agree with each other.
     val playhead = remember(lines) { mutableLongStateOf(progressState.value.currentPositionMs) }
+    // The line being sung, set along with the clock and only when it changes. Worked out from the
+    // clock where it's read instead, every line on the page was checked again on every frame.
+    var activeIndex by remember(lines) { mutableIntStateOf(lines.indexOfLast { it.timeMs <= playhead.longValue }) }
+    fun moveTo(positionMs: Long) {
+        playhead.longValue = positionMs
+        activeIndex = lines.indexOfLast { it.timeMs <= positionMs }
+    }
     // The player's latest report: position, when it was read, and its jump count.
     val reported = remember { longArrayOf(0L, 0L, 0L) }
-    LaunchedEffect(progressState, isPlaying) {
+    LaunchedEffect(lines, progressState, isPlaying) {
         snapshotFlow { progressState.value }.collect { report ->
             val jumped = report.jumps.toLong() != reported[2]
             reported[0] = report.currentPositionMs
@@ -446,7 +460,7 @@ private fun SyncedLyrics(
             reported[2] = report.jumps.toLong()
             // Paused: the page holds still, moving only for a seek (or to catch up).
             if (!isPlaying && (jumped || report.currentPositionMs > playhead.longValue)) {
-                playhead.longValue = report.currentPositionMs
+                moveTo(report.currentPositionMs)
             }
         }
     }
@@ -455,14 +469,8 @@ private fun SyncedLyrics(
         val steer = LyricPlayhead()
         while (true) {
             withFrameNanos { now ->
-                playhead.longValue = steer.frame(now, reported[0], reported[1], reported[2], playhead.longValue)
+                moveTo(steer.frame(now, reported[0], reported[1], reported[2], playhead.longValue))
             }
-        }
-    }
-    val activeIndex by remember(lines) {
-        derivedStateOf {
-            val position = playhead.longValue
-            lines.indexOfLast { it.timeMs <= position }
         }
     }
     val listState = rememberLazyListState()
@@ -1020,6 +1028,13 @@ private fun LyricLineText(
     val sungChars by remember(text, sweep, clock) {
         derivedStateOf { sweep?.charsAt(clock.value)?.coerceIn(0f, text.length.toFloat()) ?: 0f }
     }
+    // Where the words are in their moving: still before the first is sung and once the last has
+    // settled, so a line at rest isn't drawn again every frame.
+    val motionClock by remember(words, clock) {
+        val from = words.minOfOrNull { it.startMs } ?: 0L
+        val until = maxOf(from, motionEndMs(words))
+        derivedStateOf { if (until == from) from else clock.value.coerceIn(from, until) }
+    }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val rtlLine = layout?.let { it.layoutInput.text.isNotEmpty() && it.getParagraphDirection(0) == ResolvedTextDirection.Rtl } == true
     val wordMotion = remember(layout, words) { layout?.let { if (words.isEmpty()) null else wordMotion(it, words) } }
@@ -1053,10 +1068,9 @@ private fun LyricLineText(
                     .drawWithContent {
                         val origin = Offset(LINE_PADDING_H.toPx(), (GLOW_ROOM + padTop).toPx())
                         val textLayout = layout
-                        val position = clock.value
                         val moving = wordMotion
                         if (moving != null) {
-                            moving.draw(this, position, origin, WORD_LIFT.toPx(), fontSize.toPx()) { this@drawWithContent.drawContent() }
+                            moving.draw(this, motionClock, origin, WORD_LIFT.toPx(), fontSize.toPx()) { this@drawWithContent.drawContent() }
                         } else {
                             drawContent()
                         }
@@ -1222,7 +1236,9 @@ private fun CountdownDots(
 }
 
 /**
- * The lyrics sit in their own offscreen layer, its top and bottom edges faded.
+ * The lyrics, their top and bottom edges faded. Only those two strips go through a layer of their
+ * own (the fade cuts their alpha); the middle is drawn straight to the screen. One layer for the
+ * whole page was filled and copied over again on every frame of the sweep.
  *
  * No additive (Plus) blend over the artwork any more: that wrapped this whole screen-sized layer
  * in a second one, redrawn on every frame the lyrics changed - the sweep and the line glide make
@@ -1230,16 +1246,25 @@ private fun CountdownDots(
  * The only glow is a held word's, on the line being sung (LyricLineText).
  */
 private fun Modifier.lyricsLayer(): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.07f to Color.Black,
-                0.82f to Color.Black,
-                1f to Color.Transparent
-            ),
-            blendMode = BlendMode.DstIn
-        )
+    .graphicsLayer { }
+    .drawWithCache {
+        val topFade = size.height * 0.07f
+        val bottomFade = size.height * 0.82f
+        // Cut on whole pixels, inside the solid part, so no seam shows where the strips meet.
+        val top = Rect(0f, 0f, size.width, ceil(topFade))
+        val bottom = Rect(0f, floor(bottomFade), size.width, size.height)
+        val topBrush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = topFade)
+        val bottomBrush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = bottomFade, endY = size.height)
+        val paint = Paint()
+        onDrawWithContent {
+            clipRect(0f, top.bottom, size.width, bottom.top) { this@onDrawWithContent.drawContent() }
+            fun faded(strip: Rect, brush: Brush) = clipRect(strip.left, strip.top, strip.right, strip.bottom) {
+                drawContext.canvas.saveLayer(strip, paint)
+                this@onDrawWithContent.drawContent()
+                drawRect(brush, strip.topLeft, strip.size, blendMode = BlendMode.DstIn)
+                drawContext.canvas.restore()
+            }
+            faded(top, topBrush)
+            faded(bottom, bottomBrush)
+        }
     }

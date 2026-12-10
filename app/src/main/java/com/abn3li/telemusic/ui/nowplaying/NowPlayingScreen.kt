@@ -727,7 +727,6 @@ private fun NowPlayingContent(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black)
                 // Absorbs taps on empty space so they never fall through to the screen behind.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
         ) {

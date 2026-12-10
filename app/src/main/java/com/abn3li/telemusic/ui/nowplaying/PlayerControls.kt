@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -237,6 +238,8 @@ internal fun PlayerScrubber(
 private fun Modifier.heldTime(held: State<Float>, origin: TransformOrigin): Modifier = graphicsLayer {
     val h = held.value
     alpha = 0.45f + 0.55f * h
+    // Straight onto the letters: faded as a group, each time took a layer of its own every frame.
+    compositingStrategy = CompositingStrategy.ModulateAlpha
     val scale = 1f + 0.17f * h
     scaleX = scale
     scaleY = scale

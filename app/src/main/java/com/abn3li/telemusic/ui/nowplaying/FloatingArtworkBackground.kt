@@ -1,6 +1,6 @@
 package com.abn3li.telemusic.ui.nowplaying
 
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -13,7 +13,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -25,8 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -125,7 +126,10 @@ fun FloatingArtworkBackground(
     Box(
         modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0C))))
+            .drawWithCache {
+                val page = Brush.verticalGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0C)))
+                onDrawBehind { drawRect(page, colorFilter = dimmed(animatedDim)) }
+            }
     ) {
         // The next song's colours fade in over the last one's, which stays whole underneath: a
         // crossfade faded both at once, so halfway the dark page showed through between them.
@@ -153,16 +157,20 @@ fun FloatingArtworkBackground(
         // Going to a song with no cover: the last picture fades out instead.
         under?.let { image ->
             Image(image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+                colorFilter = dimmed(animatedDim),
                 modifier = drift.graphicsLayer { if (over == null && backdrop == null) alpha = 1f - change.value })
         }
         over?.let { image ->
             Image(image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+                colorFilter = dimmed(animatedDim),
                 modifier = drift.graphicsLayer { alpha = change.value })
         }
-        // A see-through black drawn straight, not a faded layer (that took a full-screen extra pass).
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = animatedDim) })
     }
 }
+
+/** Darkened as if under a black of this [dim], in the picture's own drawing: a see-through black
+ * over it blended the whole screen once more on every frame. */
+private fun dimmed(dim: Float): ColorFilter = (1f - dim).let { ColorFilter.tint(Color(it, it, it), BlendMode.Modulate) }
 
 private suspend fun buildBackdrop(context: Context, artwork: String): ImageBitmap? =
     buildBlurredArtwork(context, artwork, BACKDROP_SIZE_PX, blurRadius = 3, blurPasses = 2)
