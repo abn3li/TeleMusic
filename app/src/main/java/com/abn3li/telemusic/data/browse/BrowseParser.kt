@@ -498,7 +498,7 @@ object BrowseParser {
                         ?.let { parseTwoRowCollection(it) }?.let { items.add(it) }
                 }
             }
-            if (title.isNotBlank() && items.isNotEmpty()) shelves.add(HomeSection(title, items))
+            if (title.isNotBlank() && items.isNotEmpty()) shelves.add(HomeSection(title, items.distinctBy { it.browseId }))
         }
         return ArtistPage(name, subtitle, picture, topSongs, allSongsBrowseId, allSongsParams, shelves)
     }
