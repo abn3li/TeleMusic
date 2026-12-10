@@ -241,7 +241,7 @@ internal fun SongListPage(
         }
     }
     fun jumpTo(letter: String) {
-        // A letter with no songs lands on the next one that has some (then the previous), like iOS.
+        // A letter with no songs lands on the next one that has some (then the previous).
         val at = barLetters.indexOf(letter)
         val index = (barLetters.drop(at) + barLetters.take(at).reversed()).firstNotNullOfOrNull { firstIndexOf[it] } ?: return
         jumpRequest = JumpRequest(index)

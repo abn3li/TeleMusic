@@ -162,7 +162,7 @@ internal fun Modifier.extendBehindStatusBar(inset: Dp): Modifier = layout { meas
 }
 
 /**
- * iOS-style page: a big 35sp title scrolls with the list and fades out; once it's gone a compact
+ * The page: a big 35sp title scrolls with the list and fades out; once it's gone a compact
  * bar with a centred small title (and a hairline) fades in. [stickyContent] (the search field)
  * rides under the big title and then pins below the bar.
  */

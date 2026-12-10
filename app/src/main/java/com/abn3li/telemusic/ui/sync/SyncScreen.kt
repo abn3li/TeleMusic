@@ -368,7 +368,7 @@ private fun PhoneStep(viewModel: SyncViewModel, connection: TelegramConnectionSt
     }
 }
 
-/** Full-height country list, styled like an iOS picker page: Cancel + title bar, search, rows. */
+/** Full-height country list: Cancel + title bar, search, rows. */
 @Composable
 private fun CountryPickerDialog(selected: Country, onDismiss: () -> Unit, onSelect: (Country) -> Unit) {
     var query by remember { mutableStateOf("") }

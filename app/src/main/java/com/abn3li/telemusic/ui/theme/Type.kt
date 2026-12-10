@@ -122,7 +122,7 @@ internal fun appTypography(fonts: AppFonts.Fonts): Typography {
         val big = fonts.display
         fun style(base: TextStyle, family: FontFamily, weight: Int, size: Double, spacing: Double) =
             base.copy(fontFamily = family, fontWeight = FontWeight(weight), fontSize = size.sp, letterSpacing = spacing.sp)
-        // Small text opens up and big text closes in, to set lines as wide as Apple's own.
+        // Small text opens up and big text closes in.
         return Typography(
             displayLarge = style(t.displayLarge, big, 800, 34.0, -0.5),
             displayMedium = t.displayMedium.copy(fontFamily = big),

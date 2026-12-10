@@ -7,7 +7,7 @@ import com.abn3li.telemusic.ui.theme.paper
 import com.abn3li.telemusic.ui.theme.ink
 import androidx.compose.ui.graphics.Color
 
-/** The one app-wide accent (Apple Music style pink). */
+/** The one app-wide accent. */
 internal val AppAccent = Color(0xFFE64366)
 
 internal val LibraryFieldColor: Color

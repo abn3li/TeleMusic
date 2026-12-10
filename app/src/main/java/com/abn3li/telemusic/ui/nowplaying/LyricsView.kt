@@ -131,7 +131,7 @@ private const val RESUME_FOLLOW_DELAY_MS = 1600L
 private const val INTRO_COUNTDOWN_MIN_MS = 3000L
 
 /**
- * The Lyrics page body: synced lyrics with the Apple-Music-style follow animation, or the
+ * The Lyrics page body: synced lyrics with the follow animation, or the
  * plain/empty/loading states. [onUserInteraction] keeps the player controls visible.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

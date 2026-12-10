@@ -8,7 +8,7 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Turns TTML lyrics (Apple-Music-style) - or lines already timed ([fromTimedLines]) - into what the rest of the app
+ * Turns TTML lyrics - or lines already timed ([fromTimedLines]) - into what the rest of the app
  * already stores: plain text, and LRC for the synced version. Word timing is kept as enhanced
  * LRC - `[mm:ss.xxx]<mm:ss.xxx>word <mm:ss.xxx>word<mm:ss.xxx>` - where each `<time>` is when
  * the text after it starts, and a tag right after a word marks when it ends (written only where

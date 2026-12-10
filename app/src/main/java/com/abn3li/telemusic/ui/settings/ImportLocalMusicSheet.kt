@@ -172,7 +172,7 @@ fun ImportLocalMusicSheet(
     }
 }
 
-/** Round pink check, like iOS edit-mode selection. */
+/** Round pink check of a picked row. */
 @Composable
 private fun CheckCircle(checked: Boolean) {
     if (checked) {

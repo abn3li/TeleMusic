@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * The app's colours by role, in a dark and a light version (Settings > Appearance). Screens read
  * them through [LocalPalette] instead of naming white or black, so one switch recolours them.
- * Now Playing stays on [DarkPalette] in both themes - like Apple Music, the player always sits
+ * Now Playing stays on [DarkPalette] in both themes: the player always sits
  * on the cover's own colours with white text.
  */
 @Immutable
@@ -35,7 +35,7 @@ data class AppPalette(
     /** Pop-up dialogs. */
     val alert: Color,
     /** Settings-style pages: the page behind grouped cards, and the cards on it (see
-     * [groupedPage]). In the light theme a grey page with white cards, like iOS Settings. */
+     * [groupedPage]). In the light theme a grey page with white cards. */
     val groupedBackground: Color,
     val groupedCard: Color,
     /** The frosted bars' colour on this page; null keeps the theme's own glass. A page coloured
@@ -63,7 +63,7 @@ val LightPalette = AppPalette(
     isLight = true,
     background = Color.White,
     ink = Color.Black,
-    // A step darker than iOS's F2F2F7, which nearly vanishes on a white page.
+    // A step darker than F2F2F7, which nearly vanishes on a white page.
     field = Color(0xFFEBEBF0),
     raised = Color(0xFFDDDDE2),
     hairline = Color.Black.copy(alpha = 0.12f),

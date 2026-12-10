@@ -120,7 +120,7 @@ import com.abn3li.telemusic.ui.theme.ink
 import com.abn3li.telemusic.ui.theme.paper
 
 /**
- * An artist's page, like Apple Music's: their photo fills the top of the screen (behind the
+ * An artist's page: their photo fills the top of the screen (behind the
  * status bar) and melts into the theme's page colour, with the big name and Shuffle / Play /
  * All songs over it; then the latest release, Top songs and YouTube's shelves. The photo drifts
  * slower than the page as it scrolls, and the top bar fills in once the name has gone.

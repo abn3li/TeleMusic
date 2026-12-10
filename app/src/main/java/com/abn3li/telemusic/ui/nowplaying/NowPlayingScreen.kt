@@ -113,7 +113,7 @@ import kotlin.math.roundToInt
  * Critically damped: the movement is bounded at 0 and 1, so it can't run past the end. A
  * finger's release speed carries into it. */
 private val SHEET_SPRING: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 240f)
-/** Opening is a touch slower than closing, as Apple Music's is. */
+/** Opening is a touch slower than closing. */
 private val SHEET_OPEN_SPEC: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 110f)
 private val SHEET_CLOSE_SPEC: AnimationSpec<Float> = SHEET_SPRING
 private val SHEET_RELEASE_SPEC: AnimationSpec<Float> = SHEET_SPRING
@@ -970,8 +970,8 @@ private fun PlayerPageArea(
     coverHidden: () -> Boolean,
     onCoverHeight: (Float) -> Unit,
     modifier: Modifier = Modifier
-    // On the artwork page, a drag anywhere (not just on the cover/title) closes the player, like
-    // Apple Music. Lyrics and queue keep only the header, since their lists scroll.
+    // On the artwork page, a drag anywhere (not just on the cover/title) closes the player.
+    // Lyrics and queue keep only the header, since their lists scroll.
 ) = BoxWithConstraints(modifier.then(if (page == PlayerPage.ARTWORK) dismissDrag else Modifier)) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -989,7 +989,7 @@ private fun PlayerPageArea(
     val horizontalPadding = 26.dp
     // The cover fills the screen's width from its very top (behind the status bar and the
     // grabber, [coverLift] above this area) and has faded out into the player's colours by the
-    // title, which sits just above the controls like Apple Music. It runs right down to the
+    // title, which sits just above the controls. It runs right down to the
     // title so no empty band separates them: a square cover is shown up to 1.22 times taller than
     // wide, on a very tall screen the band comes back rather than trimming the sides further.
     val coverLift = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 30.dp

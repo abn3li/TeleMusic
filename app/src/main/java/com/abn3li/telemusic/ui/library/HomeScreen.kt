@@ -794,7 +794,7 @@ private fun YouTubeShelf(
     }
 }
 
-/** Quick picks, like YouTube Music: columns of four songs in a row that scrolls freely and
+/** Quick picks: columns of four songs in a row that scrolls freely and
  * stops at the nearest column, the next one peeking in from the edge. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -848,7 +848,7 @@ private fun QuickPicks(tracks: List<BrowseTrack>, onPlay: (List<BrowseTrack>, In
 }
 
 /**
- * How a shelf follows a finger, like YouTube Music's: a touch stops a gliding shelf; a move that
+ * How a shelf follows a finger: a touch stops a gliding shelf; a move that
  * is clearly sideways (more sideways than up/down) drags it and flings it with the finger's speed.
  * Normal cover rows stop freely; song tables and grids still line up their columns. Anything
  * else is left to the page, which scrolls. (The row's own
@@ -883,7 +883,7 @@ internal fun Modifier.shelfDrag(row: androidx.compose.foundation.lazy.LazyListSt
             // A cancelled touch (another gesture took over, or the page went away) is not a
             // release. Starting a fling here moved the shelf after the finger had stopped.
             if (!released) return@awaitEachGesture
-            // A shelf goes about one screen of covers per flick, like YouTube Music's - full
+            // A shelf goes about one screen of covers per flick - full
             // long-list momentum threw it 5 to 20 covers, so only a slow drag moved it by one.
             val limit = maxFling.toPx()
             val velocity = (-tracker.calculateVelocity().x).coerceIn(-limit, limit)

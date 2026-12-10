@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-// iOS-style centered alert, used for every confirmation/input dialog in the app.
+// Centered alert, used for every confirmation/input dialog in the app.
 internal val AlertColor: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.alert
 private val AlertHairline: Color

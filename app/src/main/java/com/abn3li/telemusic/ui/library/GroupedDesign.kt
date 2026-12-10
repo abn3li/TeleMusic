@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// iOS-style grouped lists (Settings, Sync, YouTube).
+// Grouped lists (Settings, Sync, YouTube).
 internal val GroupCardColor: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.field
 internal val GroupLabelColor = Color(0xFF8E8D93)
@@ -108,7 +108,7 @@ internal fun GroupDivider(start: Dp = 15.dp) {
     )
 }
 
-/** Coloured rounded-square icon, like iOS Settings. */
+/** Coloured rounded-square icon. */
 @Composable
 internal fun GroupIcon(icon: ImageVector, background: Color) {
     Box(
@@ -177,7 +177,7 @@ internal fun GroupValue(text: String?, showChevron: Boolean = true) {
     }
 }
 
-/** iOS-style toggle. */
+/** The on/off switch. */
 @Composable
 internal fun GroupSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val haptics = LocalHapticFeedback.current

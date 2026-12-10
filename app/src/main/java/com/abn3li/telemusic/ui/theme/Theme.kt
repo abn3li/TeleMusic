@@ -93,7 +93,7 @@ fun TgMusicTheme(light: Boolean = false, content: @Composable () -> Unit) {
 }
 
 /** The full Now Playing player and everything opened from it: always dark, whichever theme the
- * rest of the app uses - it sits on the cover's own colours with white text, as Apple Music's does. */
+ * rest of the app uses - it sits on the cover's own colours with white text. */
 @Composable
 fun DarkPlayerTheme(content: @Composable () -> Unit) {
     val pressFeedback = remember { SoftPressIndication(Color.White) }

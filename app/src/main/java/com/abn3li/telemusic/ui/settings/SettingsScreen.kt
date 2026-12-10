@@ -112,7 +112,7 @@ import kotlinx.coroutines.withContext
 internal fun readableFolderName(uri: Uri): String =
     uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Folder selected"
 
-// iOS-style icon tile colours.
+// Icon tile colours.
 private val TilePink = Color(0xFFE64366)
 private val TileBlue = Color(0xFF0A84FF)
 private val TileGreen = Color(0xFF30D158)

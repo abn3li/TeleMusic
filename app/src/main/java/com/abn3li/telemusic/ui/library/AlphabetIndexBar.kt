@@ -67,7 +67,7 @@ private val BubbleGap = 14.dp
 private val StripWidth = 20.dp
 
 /**
- * Apple Music's thin letter strip on the right edge. Touching or dragging over it calls [onLetter]
+ * The thin letter strip on the right edge. Touching or dragging over it calls [onLetter]
  * once per letter change (with a haptic tick) and shows a letter bubble beside the finger.
  *
  * Costs nothing while idle: the bubble isn't composed at all until a finger is down, and while
