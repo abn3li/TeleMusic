@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
+import androidx.compose.ui.draw.blur
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.outlined.Equalizer
@@ -486,6 +487,27 @@ internal fun fadingPicture(url: Any, standIn: String? = null): coil.request.Imag
             .apply { if (standIn != null && standIn != url && samePicture(standIn, url.toString())) placeholderMemoryCacheKey(standIn) }
             .build()
     }
+}
+
+/**
+ * A page's big picture: while only the small tile picture stands in, it shows softly blurred,
+ * and comes into focus as the big one arrives. One already in memory shows sharp at once.
+ */
+@Composable
+internal fun BlurUpPicture(model: coil.request.ImageRequest, modifier: Modifier, onError: () -> Unit = {}) {
+    var blurred by remember(model) { mutableStateOf(false) }
+    val radius by androidx.compose.animation.core.animateDpAsState(if (blurred) 20.dp else 0.dp,
+        androidx.compose.animation.core.tween(if (blurred) 0 else 500), label = "blurUp")
+    AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop,
+        modifier = modifier.then(if (radius > 0.dp) Modifier.blur(radius, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle) else Modifier),
+        onState = { state ->
+            when (state) {
+                is coil.compose.AsyncImagePainter.State.Loading -> if (state.painter != null) blurred = true
+                is coil.compose.AsyncImagePainter.State.Success -> blurred = false
+                is coil.compose.AsyncImagePainter.State.Error -> { blurred = false; onError() }
+                else -> {}
+            }
+        })
 }
 
 /** Whether two links are one picture at different sizes. */

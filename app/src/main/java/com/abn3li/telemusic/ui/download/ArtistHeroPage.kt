@@ -409,7 +409,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                         if (heroPhoto == null) {
                             if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(140.dp).align(Alignment.Center))
                         } else if (com.abn3li.telemusic.ui.library.LocalPictureReady.current) {
-                            AsyncImage(model = com.abn3li.telemusic.ui.library.fadingPicture(heroPhoto, tileStandIn(tintHint)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                            com.abn3li.telemusic.ui.library.BlurUpPicture(com.abn3li.telemusic.ui.library.fadingPicture(heroPhoto, tileStandIn(tintHint)), Modifier.fillMaxSize(),
                                 onError = { if (heroPhoto == profilePhoto) profileFailed = true })
                         }
                     }
@@ -447,7 +447,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                                 if (coverUrl == null) {
                                     if (loaded) Icon(placeholder, null, tint = pageInk.copy(alpha = 0.25f), modifier = Modifier.size(84.dp))
                                 } else if (com.abn3li.telemusic.ui.library.LocalPictureReady.current) {
-                                    AsyncImage(model = com.abn3li.telemusic.ui.library.fadingPicture(coverUrl, tileStandIn(tintHint)), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                                    com.abn3li.telemusic.ui.library.BlurUpPicture(com.abn3li.telemusic.ui.library.fadingPicture(coverUrl, tileStandIn(tintHint)), Modifier.fillMaxSize(),
                                         onError = { if (coverUrl == firstCover) firstFailed = true })
                                 }
                             }
