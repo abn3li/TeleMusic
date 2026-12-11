@@ -8,7 +8,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.util.LruCache
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -131,39 +131,18 @@ fun FloatingArtworkBackground(
                 onDrawBehind { drawRect(page, colorFilter = dimmed(animatedDim)) }
             }
     ) {
-        // The next song's colours fade in over the last one's, which stays whole underneath: a
-        // crossfade faded both at once, so halfway the dark page showed through between them.
-        // Two pictures are drawn only during the 0.7 s change.
-        var under by remember { mutableStateOf(backdrop) }
-        var over by remember { mutableStateOf<ImageBitmap?>(null) }
-        val change = remember { Animatable(1f) }
-        LaunchedEffect(backdrop) {
-            if (backdrop === under && over == null) return@LaunchedEffect
-            // A skip mid-change: whichever picture showed more stays as the one underneath.
-            if (over != null && change.value >= 0.5f) under = over
-            over = backdrop
-            change.snapTo(0f)
-            change.animateTo(1f, tween(700))
-            under = backdrop
-            over = null
-        }
-        val drift = Modifier.fillMaxSize().graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-            translationX = offsetX * size.width
-            translationY = offsetY * size.height
-            rotationZ = rotation
-        }
-        // Going to a song with no cover: the last picture fades out instead.
-        under?.let { image ->
-            Image(image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
-                colorFilter = dimmed(animatedDim),
-                modifier = drift.graphicsLayer { if (over == null && backdrop == null) alpha = 1f - change.value })
-        }
-        over?.let { image ->
-            Image(image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
-                colorFilter = dimmed(animatedDim),
-                modifier = drift.graphicsLayer { alpha = change.value })
+        Crossfade(targetState = backdrop, animationSpec = tween(700), label = "backdropCrossfade") { image ->
+            if (image != null) {
+                Image(image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+                    colorFilter = dimmed(animatedDim),
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offsetX * size.width
+                        translationY = offsetY * size.height
+                        rotationZ = rotation
+                    })
+            }
         }
     }
 }
