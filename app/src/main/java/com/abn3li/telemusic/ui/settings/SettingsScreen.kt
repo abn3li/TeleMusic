@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -341,6 +342,8 @@ fun SettingsScreen(
                 SectionRow("Lyrics", Icons.Rounded.Lyrics, TileOrange) { openPage(SettingsPage.LYRICS) }
                 GroupDivider(start = 57.dp)
                 SectionRow("Audio Quality", Icons.Rounded.GraphicEq, TileGreen) { openPage(SettingsPage.AUDIO) }
+                GroupDivider(start = 57.dp)
+                SectionRow("Addons", Icons.Rounded.Extension, TileIndigo) { openPage(SettingsPage.ADDONS) }
             }
             GroupHeader("Library and Data")
             GroupCard {
@@ -396,6 +399,7 @@ fun SettingsScreen(
             }
             SettingsPage.SYNC -> SyncPage(app, onBack = ::closePage, onSignIn = onYouTubeSignIn)
             SettingsPage.BACKUP -> BackupPage(app, onBack = ::closePage)
+            SettingsPage.ADDONS -> AddonsPage(app, onBack = ::closePage)
             SettingsPage.APPEARANCE -> LargeTitleList(title = "Appearance", onBack = ::closePage, grouped = true) {
                 item("theme") {
                     Spacer(Modifier.height(8.dp))
@@ -525,7 +529,6 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     NowPlayingOutput()
                     AudioOutputSettingsGroup(onOpenBitPerfect = { openPage(SettingsPage.BIT_PERFECT) })
-                    FlacQualitySettingsGroup(showHeader = false)
                     YouTubeQualitySettingsGroup()
                 }
             }
@@ -898,7 +901,7 @@ private fun LinkRow(title: String, value: String, icon: androidx.compose.ui.grap
 /** Pages opened over Settings, each its own large-title list. */
 private enum class SettingsPage {
     // Sections, opened from Settings.
-    SYNC, BACKUP, HOME, APPEARANCE, PLAYER, LYRICS, AUDIO, BIT_PERFECT, LIBRARY, STORAGE, CONNECTION, ABOUT,
+    SYNC, BACKUP, HOME, APPEARANCE, PLAYER, LYRICS, AUDIO, BIT_PERFECT, LIBRARY, STORAGE, CONNECTION, ABOUT, ADDONS,
     // Lists and accounts, opened from a section or from Settings.
     LYRICS_SOURCES, TRANSLATE_TO, CACHE_LIMIT, DNS, TELEGRAM, SPOTIFY
 }

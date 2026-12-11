@@ -131,7 +131,10 @@ internal fun GroupRow(
     titleColor: Color = ink,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    // A small tinted label after the title ("Built-in").
+    badge: String? = null,
+    badgeColor: Color = Color(0xFF30D158)
 ) {
     Row(
         Modifier
@@ -147,7 +150,14 @@ internal fun GroupRow(
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleColor, fontSize = 17.sp, lineHeight = 20.5.sp)
+            if (badge == null) Text(title, color = titleColor, fontSize = 17.sp, lineHeight = 20.5.sp)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = titleColor, fontSize = 17.sp, lineHeight = 20.5.sp)
+                Spacer(Modifier.width(6.dp))
+                Text(badge, color = badgeColor, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(5.dp))
+                        .background(badgeColor.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 1.dp))
+            }
             if (desc != null) {
                 Text(desc, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 16.2.sp)
             }

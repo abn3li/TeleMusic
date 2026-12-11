@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun FlacQualitySettingsGroup(showHeader: Boolean = true) {
+internal fun FlacQualitySettingsGroup(showHeader: Boolean = true, builtIn: Boolean = false) {
     val app = LocalContext.current.applicationContext as TgMusicApp
     val preferences by app.flacUpgradeStore.preferences.collectAsState()
     val scope = rememberCoroutineScope()
@@ -41,10 +41,11 @@ internal fun FlacQualitySettingsGroup(showHeader: Boolean = true) {
     var password by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    if (showHeader) GroupHeader("Audio Quality") else GroupHeader("Downloads")
+    if (!builtIn) { if (showHeader) GroupHeader("Audio Quality") else GroupHeader("Downloads") }
     GroupCard {
-        GroupRow(title = "Automatic FLAC Upgrade",
-            desc = if (showHeader) null else "Uses a lot of data",
+        GroupRow(title = if (builtIn) "FLAC Upgrade" else "Automatic FLAC Upgrade",
+            desc = if (builtIn) "No Debrid required" else if (showHeader) null else "Uses a lot of data",
+            badge = if (builtIn) "Built-in" else null,
             icon = { GroupIcon(Icons.Rounded.GraphicEq, Color(0xFF30D158)) },
             trailing = {
                 GroupSwitch(preferences.enabled, { enabled ->
@@ -58,7 +59,8 @@ internal fun FlacQualitySettingsGroup(showHeader: Boolean = true) {
             trailing = { GroupValue(preferences.username.ifBlank { "Set Up" }) },
             onClick = { username = preferences.username; password = ""; error = null; accountOpen = true })
     }
-    if (showHeader) SettingsNote("Quality upgrades use a lot of mobile data. Wi-Fi is recommended.")
+    if (builtIn) GroupFooter("Uses a lot of data. Wi-Fi recommended.")
+    else if (showHeader) SettingsNote("Quality upgrades use a lot of mobile data. Wi-Fi is recommended.")
     if (accountOpen) AppAlert(
         title = "Soulseek Account",
         message = "Use your existing Soulseek account, or create a new one with a unique username and password.",
