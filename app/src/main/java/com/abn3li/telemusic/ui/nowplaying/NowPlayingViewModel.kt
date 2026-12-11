@@ -13,6 +13,7 @@ import com.abn3li.telemusic.data.download.YtDlpRepository
 import com.abn3li.telemusic.data.download.ytDlpStableSongId
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.local.displayArtwork
+import com.abn3li.telemusic.data.local.isTelegramSong
 import com.abn3li.telemusic.playback.PlaybackController
 import com.abn3li.telemusic.playback.PlaybackQueue
 import com.abn3li.telemusic.playback.RepeatMode
@@ -826,7 +827,7 @@ class NowPlayingViewModel(
         // load ends (the new song is in the player by then): cancelling while the old song is
         // still loaded, only paused, could fail its source and stop the player.
         val outgoingSong = _uiState.value.song?.takeIf {
-            !it.isLocalImport && it.youtubeVideoId == null && !it.isExplicitDownload && it.localFilePath == null
+            it.isTelegramSong && !it.isExplicitDownload && it.localFilePath == null
         }
         fun cancelOutgoingDownload() {
             if (outgoingSong != null) {
@@ -902,7 +903,7 @@ class NowPlayingViewModel(
             // for a different song - see that function's own doc for the other half of this: our
             // poll coroutine dying doesn't stop TDLib's own independent download, which needs an
             // explicit cancel.
-            if (!song.isLocalImport && song.youtubeVideoId == null && song.localFilePath == null) {
+            if (song.isTelegramSong && song.localFilePath == null) {
                 launch(Dispatchers.IO) { repository.markStreamedFileCached(song) }
             }
         }

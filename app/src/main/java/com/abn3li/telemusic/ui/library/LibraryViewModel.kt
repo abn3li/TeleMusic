@@ -9,6 +9,7 @@ import com.abn3li.telemusic.data.local.ArtistSummary
 import com.abn3li.telemusic.data.local.PlaylistEntity
 import com.abn3li.telemusic.data.local.PlaylistSummary
 import com.abn3li.telemusic.data.local.SongEntity
+import com.abn3li.telemusic.data.local.isTelegramSong
 import com.abn3li.telemusic.data.local.SmartPlaylistCounts
 import com.abn3li.telemusic.repository.MusicRepository
 import com.abn3li.telemusic.repository.SortField
@@ -316,7 +317,7 @@ enum class SongsFilter(val label: String) {
     fun matches(song: SongEntity): Boolean = when (this) {
         ALL -> true
         DOWNLOADED -> song.isExplicitDownload || song.isLocalImport
-        TELEGRAM -> !song.isLocalImport && song.youtubeVideoId == null
+        TELEGRAM -> song.isTelegramSong
         YOUTUBE -> song.youtubeVideoId != null
         DEVICE -> song.isLocalImport
     }

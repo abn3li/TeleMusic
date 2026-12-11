@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 
 class TgMusicApp : Application(), ImageLoaderFactory {
     val flacUpgradeStore by lazy { com.abn3li.telemusic.data.quality.FlacUpgradeStore(this) }
+    val addons by lazy { com.abn3li.telemusic.data.addons.AddonRepository(this) }
     internal val flacCache by lazy { com.abn3li.telemusic.data.quality.FlacCache(java.io.File(filesDir, "flac_cache")) }
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     val audioOutput by lazy { com.abn3li.telemusic.playback.AudioOutputRouter(this, settingsStore.audioOutput) }
@@ -113,7 +114,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
         lyricsTranslator = LyricsTranslator(java.io.File(filesDir, "lyrics_translations"))
         musicRepository = MusicRepository(
             songDao = db.songDao(), playlistDao = db.playlistDao(), tdlibManager = tdlibManager,
-            lyricsRepository = LyricsRepository(), metadataRepository = MetadataRepository(),
+            lyricsRepository = LyricsRepository().also { it.addonLyrics = { artist, title -> if (addons.hasAddons) addons.lyrics(artist, title) else null } }, metadataRepository = MetadataRepository(),
             settingsStore = settingsStore, thumbnailGenerator = ThumbnailGenerator(this),
             localAudioImporter = LocalAudioImporter(this),
             mediaFolderExporter = MediaFolderExporter(this),

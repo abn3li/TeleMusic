@@ -118,6 +118,7 @@ class MusicRepository(
     private val cacheLock = kotlinx.coroutines.sync.Mutex()
     private val flacCache get() = (appContext as com.abn3li.telemusic.TgMusicApp).flacCache
     private val youtubeAudioCache get() = (appContext as com.abn3li.telemusic.TgMusicApp).youtubeAudioCache
+    private val addons get() = (appContext as com.abn3li.telemusic.TgMusicApp).addons
 
     // Song ids already confirmed to have a working telegramFileId THIS app run - see
     // getFreshFileIdForSong's own doc for why this exists: without it, EVERY play of a Telegram
@@ -431,6 +432,9 @@ class MusicRepository(
     // song changes no row in the database).
     private val cachedSongsChanged = MutableStateFlow(0)
 
+    /** Something new was kept in the cache outside the database (an addon copy): the Cached Songs list reads again. */
+    fun cacheChanged() { cachedSongsChanged.value++ }
+
     /**
      * Songs kept on the phone as they played, whole - Telegram files and YouTube audio - so every
      * one plays without internet (a YouTube song only partly fetched isn't listed). Downloads and
@@ -466,6 +470,14 @@ class MusicRepository(
             if (entry.cleared) continue
             val id = entry.songId.toLongOrNull() ?: continue
             val song = songs[id] ?: getSongById(id)?.takeIf { !it.isExplicitDownload && !it.isLocalImport } ?: continue
+            songs[id] = song
+            bytes[id] = (bytes[id] ?: 0L) + entry.size
+        }
+        // Addon copies the upgrade kept, the same way. A YouTube search song is flagged as an
+        // import too; only a real import (with its own file) is left out.
+        for (entry in addons.copies.entries()) {
+            val id = entry.songId.toLongOrNull() ?: continue
+            val song = songs[id] ?: getSongById(id)?.takeIf { !it.isExplicitDownload && !(it.isLocalImport && it.localFilePath != null) } ?: continue
             songs[id] = song
             bytes[id] = (bytes[id] ?: 0L) + entry.size
         }
@@ -507,6 +519,11 @@ class MusicRepository(
                 val bytes = flacCache.evict(entry.key)
                 if (bytes > 0) { count++; freed += bytes }
             }
+            for (entry in addons.copies.entries()) {
+                if (entry.songId == playing?.toString()) continue
+                val bytes = addons.copies.remove(entry.songId)
+                if (bytes > 0) { count++; freed += bytes }
+            }
         }
         cachedSongsChanged.value++
         count to freed
@@ -532,6 +549,7 @@ class MusicRepository(
                 ?.let { freed += youtubeAudioCache.removeVideo(it) }
         }
         freed += flacCache.evictSong(song.telegramMessageId.toString())
+        freed += addons.copies.remove(song.telegramMessageId.toString())
         return freed
     }
 
@@ -852,6 +870,7 @@ class MusicRepository(
         return when {
             current.localFilePath != null -> PlaybackResolution.Playable(localFileToUri(current.localFilePath!!))
             current.isLocalImport -> PlaybackResolution.Unplayable("file may have been moved or deleted")
+            current.addonId != null -> resolveAddonPlayback(current)
             current.youtubeVideoId != null -> resolveYouTubePlayback(current)
             // A Telegram song with no copy on the phone needs Telegram (not set up, or logged out).
             // Its YouTube copy plays instead, when one is known.
@@ -872,6 +891,42 @@ class MusicRepository(
         val stand = song.copy(telegramMessageId = com.abn3li.telemusic.data.download.ytDlpStableSongId(videoId),
             telegramFileId = 0, youtubeVideoId = videoId, localFilePath = null, isExplicitDownload = false, isLocalImport = false)
         return (resolveYouTubePlayback(stand) as? PlaybackResolution.Playable)?.uri
+    }
+
+    /** An addon song: the addon is asked for a link (one it gave lately is used again). */
+    private suspend fun resolveAddonPlayback(song: SongEntity): PlaybackResolution {
+        val addonId = song.addonId ?: return PlaybackResolution.Unplayable("it isn't available")
+        val trackId = song.addonTrackId ?: return PlaybackResolution.Unplayable("it isn't available")
+        val addon = addons.find(addonId)
+        if (appContext.internet() == Internet.NONE) return PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
+        // Its own addon first; when that one is gone, off or has no link, the other addons in the
+        // user's order, by ISRC and then by name.
+        val stream = addon?.takeIf { it.enabled }?.let { addons.stream(addonId, trackId) }
+            ?: addons.copyElsewhere(song, song.isrc ?: if (addons.wantsIsrc()) isrcOf(song) else null)?.stream
+            ?: return when {
+                appContext.internet() != Internet.OK -> PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
+                addon == null -> PlaybackResolution.Unplayable("its addon was removed")
+                !addon.enabled -> PlaybackResolution.Unplayable("${addon.manifest.name} is turned off in Settings > Addons")
+                else -> PlaybackResolution.Unplayable("${addon.manifest.name} didn't give a link to play")
+            }
+        com.abn3li.telemusic.playback.AddonStreams.register(stream.url, stream.hls)
+        return PlaybackResolution.Playable(Uri.parse(stream.url))
+    }
+
+    /** [song]'s ISRC: the one saved with it, else looked up once and saved on its row. */
+    suspend fun isrcOf(song: SongEntity): String? {
+        song.isrc?.let { return it }
+        val found = runCatching {
+            lyricsRepository.isrcFor(song.title, song.artist, song.durationSeconds.takeIf { it > 0 }, song.youtubeVideoId)
+        }.getOrNull() ?: return null
+        withContext(Dispatchers.IO) { songDao.getById(song.telegramMessageId)?.let { songDao.update(it.copy(isrc = found)) } }
+        return found
+    }
+
+    /** A refused addon link: the next play asks the addon for a new one. */
+    fun invalidateAddonStream(song: SongEntity) {
+        val addonId = song.addonId ?: return
+        addons.forgetStream(addonId, song.addonTrackId ?: return)
     }
 
     private suspend fun resolveYouTubePlayback(song: SongEntity): PlaybackResolution {
@@ -993,7 +1048,7 @@ class MusicRepository(
         for (id in songIds) {
             val song = songDao.getById(id) ?: continue
             if (song.isLocalImport) continue
-            if (!includeTelegram && (song.youtubeVideoId == null || song.telegramFileId != 0)) continue
+            if (!includeTelegram && (song.youtubeVideoId == null && song.addonId == null || song.telegramFileId != 0)) continue
             if (song.isFavorite || song.isExplicitDownload) continue
             if (playlistDao.getEntriesForSong(id).isNotEmpty()) continue
             if (song.youtubeVideoId != null) streamOnlySongs[id] = song.copy(localFilePath = null)
@@ -1906,7 +1961,13 @@ class MusicRepository(
         } } finally {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { flac.second.close() }
         }
+        // An addon's copy already on the phone is what gets saved, instead of the original.
+        val addonCopies = addons.hasAddons && addons.upgradeEnabled.value &&
+            (if (song.youtubeVideoId != null) addons.upgradeYouTube.value else addons.upgradeTelegram.value)
+        if (addonCopies) withContext(Dispatchers.IO) { addons.copies.saved(song.telegramMessageId.toString()) }
+            ?.let { return downloadAddonCopy(song, it.file) }
         if (song.isLocalImport) return song.localFilePath ?: error("Local import ${song.telegramMessageId} has no file path")
+        if (song.addonId != null) error("Addon songs can't be downloaded yet")
         if (song.youtubeVideoId != null && song.localFilePath == null) {
             val destDir = File(appContext.filesDir, "youtube_downloads")
             val outcome = ytDlpRepository.download(playbackVideoId(song), destDir, song.telegramMessageId.toString(), DownloadQuality.BEST.formatSelector)
@@ -1932,6 +1993,47 @@ class MusicRepository(
             tdlibManager.deleteDownloadedFile(freshFileId)
         }
         return finalPath
+    }
+
+    /** Saves [copy] (an addon's copy kept in the cache) as [song]'s download. */
+    private suspend fun downloadAddonCopy(song: SongEntity, copy: File): String = withContext(Dispatchers.IO) {
+        val ext = copy.extension.ifBlank { "m4a" }
+        val mime = when (ext) {
+            "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; "ogg" -> "audio/ogg"; "wav" -> "audio/wav"
+            else -> "audio/mp4"
+        }
+        val destination = File(appContext.filesDir, "flac_downloads").apply { mkdirs() }
+        val saved = File(destination, "${song.telegramMessageId}-${java.util.UUID.randomUUID()}.$ext")
+        var exported: Uri? = null
+        var committed = false
+        val wasInLibrary = songDao.getById(song.telegramMessageId) != null
+        try {
+            copy.copyTo(saved)
+            val size = saved.length()
+            exported = exportToDownloadFolderIfConfigured(saved, sanitizedFileName(song.title, song.artist, ext))
+            val finalPath = exported?.toString() ?: saved.absolutePath
+            database.withTransaction {
+                if (songDao.getById(song.telegramMessageId) == null && !wasInLibrary) {
+                    songDao.upsert(song.copy(localFilePath = finalPath, isExplicitDownload = true,
+                        exportedFileUri = exported?.toString(), sourceSizeBytes = size, sourceMime = mime))
+                } else {
+                    check(songDao.setFlacDownloaded(song.telegramMessageId, finalPath, exported?.toString(), size) == 1) {
+                        "Song was removed while downloading"
+                    }
+                    if (mime != "audio/flac") songDao.setSourceInfo(song.telegramMessageId, size, mime)
+                }
+            }
+            committed = true
+            if (exported != null) saved.delete()
+            keepArtworkForOffline(song.displayArtwork)
+            runCatching { useFileArtwork(song.telegramMessageId, finalPath, telegram = true) }
+            finalPath
+        } finally {
+            if (!committed) {
+                saved.delete()
+                exported?.let { runCatching { mediaFolderExporter.delete(it) } }
+            }
+        }
     }
 
     /** Removes a single song from the library entirely - the row's own "Clear song" menu item.
@@ -2068,8 +2170,9 @@ class MusicRepository(
             val (youtubeCount, youtubeBytes) = youtubeAudioCache.clear()
             val lyrics = clearAllLyrics()
             val (flacCount, flacBytes) = flacCache.clear()
-            CacheClearResult(count + flacCount + youtubeCount, partial + ytLeftovers,
-                freed + partialBytes + ytBytes + flacBytes + youtubeBytes, lyrics)
+            val (copyCount, copyBytes) = addons.copies.clear()
+            CacheClearResult(count + flacCount + youtubeCount + copyCount, partial + ytLeftovers,
+                freed + partialBytes + ytBytes + flacBytes + youtubeBytes + copyBytes, lyrics)
         }
     }
 
@@ -2136,7 +2239,7 @@ class MusicRepository(
      * See [releaseLocalFile] for why a local import's localFilePath isn't always safe to delete
      * outright - a referenced (not copied) one is the user's own original file. */
     suspend fun clearAllLibrarySongs() {
-        withContext(Dispatchers.IO) { cacheLock.withLock { flacCache.clear(); youtubeAudioCache.clear() } }
+        withContext(Dispatchers.IO) { cacheLock.withLock { flacCache.clear(); youtubeAudioCache.clear(); addons.copies.clear() } }
 
         val allSongs = songDao.observeAll().firstOrNull().orEmpty()
         for (song in allSongs) {
@@ -2327,6 +2430,10 @@ class MusicRepository(
             } + youtubeAudioCache.entries().map { entry ->
                 com.abn3li.telemusic.data.quality.AutomaticCacheFile(entry.size, entry.lastPlayed) {
                     if (entry.videoId == playingVideoId) 0L else youtubeAudioCache.remove(entry.key)
+                }
+            } + addons.copies.entries().map { entry ->
+                com.abn3li.telemusic.data.quality.AutomaticCacheFile(entry.size, entry.lastPlayed) {
+                    if (entry.songId.toLongOrNull() in protectedIds) 0L else addons.copies.remove(entry.songId)
                 }
             }
             com.abn3li.telemusic.data.quality.trimAutomaticCache(files, limit)

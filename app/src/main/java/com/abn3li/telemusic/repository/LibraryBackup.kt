@@ -150,6 +150,10 @@ class LibraryBackup(private val app: TgMusicApp) {
                     putOpt("art", s.albumArtUrl)
                     putOpt("artFile", artworkEntry(s.albumArtUrl))
                     putOpt("youtubeVideoId", s.youtubeVideoId)
+                    // Which addon and its own id for the song: no link or key, those stay on the phone.
+                    putOpt("addonId", s.addonId)
+                    putOpt("addonTrackId", s.addonTrackId)
+                    putOpt("isrc", s.isrc)
                     if (s.telegramFileId != 0) put("telegramFileId", s.telegramFileId)
                     putOpt("chatId", s.resolvedChatId)
                     if (s.isLocalImport) putOpt("localUri", s.localFilePath)
@@ -400,6 +404,8 @@ class LibraryBackup(private val app: TgMusicApp) {
                 }
                 val fresh = when (kind) {
                     KIND_YOUTUBE -> b.optStringOrNull("youtubeVideoId")?.let { newSong(b, id, art, youtubeVideoId = it) }
+                    KIND_ADDON -> b.optStringOrNull("addonId")?.let { addon -> b.optStringOrNull("addonTrackId")?.let { track ->
+                        newSong(b, id, art).copy(addonId = addon, addonTrackId = track) } }
                     // Its old file id only marks it as a Telegram song: a fresh one is asked for before it plays.
                     KIND_TELEGRAM -> chatId?.takeIf { it in openChats }?.let { newSong(b, id, art, telegramFileId = b.optInt("telegramFileId", 1).takeIf { f -> f != 0 } ?: 1, chatId = it) }
                     // Back on the phone it came from, while the app may still read the file.
@@ -542,6 +548,8 @@ class LibraryBackup(private val app: TgMusicApp) {
     /** [existing] is the backed-up song itself: same source, and for Telegram the same chat. */
     private fun sameSong(existing: SongEntity, kind: String, b: JSONObject, chatId: Long?): Boolean = when (kind) {
         KIND_YOUTUBE -> existing.youtubeVideoId != null && existing.youtubeVideoId == b.optStringOrNull("youtubeVideoId")
+        KIND_ADDON -> existing.addonId != null && existing.addonId == b.optStringOrNull("addonId") &&
+            existing.addonTrackId == b.optStringOrNull("addonTrackId")
         // Message ids repeat across chats: with a chat missing on either side, the names must match too.
         KIND_TELEGRAM -> kindOf(existing) == KIND_TELEGRAM && when {
             existing.resolvedChatId != null && chatId != null -> existing.resolvedChatId == chatId
@@ -594,7 +602,8 @@ class LibraryBackup(private val app: TgMusicApp) {
         localFilePath = localUri,
         isLocalImport = localUri != null,
         trackNumber = b.optIntOrNull("track"),
-        discNumber = b.optIntOrNull("disc")
+        discNumber = b.optIntOrNull("disc"),
+        isrc = b.optStringOrNull("isrc")
     )
 
     private suspend fun work(label: String, restore: Boolean = false, source: Long? = null, block: suspend () -> String) {
@@ -642,11 +651,13 @@ class LibraryBackup(private val app: TgMusicApp) {
         const val KIND_TELEGRAM = "telegram"
         const val KIND_YOUTUBE = "youtube"
         const val KIND_LOCAL = "local"
+        const val KIND_ADDON = "addon"
         const val ORIGINAL_INFO_PREFS = "original_info"
         const val ORIGINAL_ART_PREFS = "original_artwork"
 
         fun kindOf(s: SongEntity) = when {
             s.isLocalImport -> KIND_LOCAL
+            s.addonId != null -> KIND_ADDON
             s.youtubeVideoId != null && s.telegramFileId == 0 -> KIND_YOUTUBE
             else -> KIND_TELEGRAM
         }

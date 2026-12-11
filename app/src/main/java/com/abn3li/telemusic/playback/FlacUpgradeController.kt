@@ -33,6 +33,14 @@ internal class FlacUpgradeController(
     private var activeHeader: FlacHeader? = null
     private var cachedKey: String? = null
     private var changingSource = false
+    // The addon link playing in place of [original], when an addon's copy won (see tryAddons).
+    private var addonUri: String? = null
+    private var addonInfo: AddonCopyInfo? = null
+    // Addons are asked only when some are installed and their switch is on.
+    private val addonsOn get() = app.addons.hasAddons && app.addons.upgradeEnabled.value
+
+    /** The song plays from its upgrade now: a FLAC stream or an addon's copy. */
+    private fun upgradedUri(uri: Uri?) = uri?.scheme == "quality" || (addonUri != null && uri?.toString() == addonUri)
     private var nextLoginAt = 0L
     private val detachedSessions = mutableSetOf<PeerFlacClient>()
     // The last "not upgraded" reason logged, so a song's repeated player events log it once.
@@ -48,11 +56,13 @@ internal class FlacUpgradeController(
     }
 
     init {
+        store.addonsActive = { addonsOn }
         scope.launch {
             store.preferences.collect {
                 android.util.Log.i("FlacTransfer", "Upgrade settings; enabled=${it.enabled}; hasAccount=${it.hasAccount}")
                 if (!it.enabled || clientUser != null && clientUser != it.username) {
-                    fallback()
+                    // An addon's copy isn't Soulseek's to undo.
+                    if (addonUri == null) fallback()
                     stopRequest()
                     withContext(Dispatchers.IO) { client?.close() }
                     client = null
@@ -75,7 +85,7 @@ internal class FlacUpgradeController(
             store.resetStatus(item?.mediaId)
             lastSkip = null
         }
-        if (original != null && item?.localConfiguration?.uri?.scheme != "quality") {
+        if (original != null && !upgradedUri(item?.localConfiguration?.uri)) {
             stopRequest()
             original = null
             clearStream()
@@ -91,9 +101,12 @@ internal class FlacUpgradeController(
         }
         // Starts as soon as the song is chosen - alongside YouTube's own buffering, not after it.
         if (item == null || item.mediaId == attempted?.mediaId || original != null) return
-        if (!store.preferences.value.enabled) { skip(item, "Automatic upgrade is off.", show = false); return }
+        if (!store.preferences.value.enabled && !addonsOn) { skip(item, "Automatic upgrade is off.", show = false); return }
         val scheme = item.localConfiguration?.uri?.scheme
-        if (scheme !in listOf("http", "https", YouTubeAudioCache.CACHED_SCHEME, SabrSessions.SCHEME, "file", "content")) {
+        // Telegram streams too, for addons: Soulseek still only takes YouTube songs (see upgrade).
+        val schemes = listOf("http", "https", YouTubeAudioCache.CACHED_SCHEME, SabrSessions.SCHEME, "file", "content") +
+            if (addonsOn && app.addons.upgradeTelegram.value) listOf("tdlib") else emptyList()
+        if (scheme !in schemes) {
             skip(item, "This song plays from \"$scheme\", not a YouTube stream or a saved file.")
             return
         }
@@ -126,7 +139,7 @@ internal class FlacUpgradeController(
                 catch (e: Exception) {
                     android.util.Log.i("FlacTransfer", "Upgrade failed: " + e.javaClass.simpleName + ": " + e.message)
                     if (player.currentMediaItem == item) store.status(item.mediaId, FlacUpgradeStage.UNAVAILABLE, if (e is FlacSignInException) {
-                        "Check your Soulseek account in Settings → Audio Quality."
+                        "Check your Soulseek account in Settings → Addons."
                     } else if (e is FlacTimeoutException) {
                         "${e.operation} timed out."
                     } else "FLAC connection unavailable.")
@@ -154,18 +167,17 @@ internal class FlacUpgradeController(
     private suspend fun upgrade(item: MediaItem, title: String, artist: String,
         onSession: (PeerFlacClient) -> Unit) {
         val librarySong = withContext(Dispatchers.IO) { item.mediaId.toLongOrNull()?.let { app.musicRepository.getSongById(it) } }
-        // Telegram must play its own file, including when that file is cached locally.
-        // Check the song's source before credentials, cached upgrades or peer searches.
-        if (librarySong?.youtubeVideoId == null || librarySong.isLocalImport) {
-            skip(item, if (librarySong == null) "The song isn't in the library or the play queue."
-                else "Only YouTube songs are upgraded (this one is from Telegram or this phone).")
+        if (librarySong == null || librarySong.isLocalImport || librarySong.addonId != null) {
+            skip(item, when {
+                librarySong == null -> "The song isn't in the library or the play queue."
+                librarySong.addonId != null -> "This song already plays from an addon."
+                else -> "Songs from this phone aren't upgraded."
+            })
             return
         }
-        val credentials = store.credentials() ?: run {
-            skip(item, "Soulseek account unavailable. Check Settings → Audio Quality.")
-            return
-        }
-        if (librarySong?.sourceMime?.contains("flac", ignoreCase = true) == true) {
+        val soulseekOn = store.preferences.value.enabled
+        val youtube = librarySong.youtubeVideoId != null
+        if (librarySong.sourceMime?.contains("flac", ignoreCase = true) == true) {
             store.status(item.mediaId, FlacUpgradeStage.LOSSLESS, "Already playing FLAC.")
             return
         }
@@ -176,9 +188,10 @@ internal class FlacUpgradeController(
             android.util.Log.i("FlacTransfer", "Upgrade waiting for recording duration")
             return
         }
-        val target = FlacTarget(title, artist, librarySong?.album, durationMs)
+        val target = FlacTarget(title, artist, librarySong.album, durationMs)
         val cacheToken = withContext(Dispatchers.IO) { app.flacCache.token() }
-        val cached = withContext(NonCancellable + Dispatchers.IO) {
+        // A FLAC kept from an earlier upgrade plays first: it needs no internet.
+        val cached = if (!soulseekOn || !youtube) null else withContext(NonCancellable + Dispatchers.IO) {
             app.flacCache.acquire(item.mediaId, target) {
                 app.workScope.launch(Dispatchers.IO) { app.musicRepository.enforceCacheLimit() }
             }
@@ -197,6 +210,26 @@ internal class FlacUpgradeController(
             finally {
                 if (!switched) withContext(NonCancellable + Dispatchers.IO) { cached.buffer.deleteWhenUnused() }
             }
+            return
+        }
+        // Then the addons, in the user's order, for the kinds of songs chosen in Settings > Addons;
+        // Soulseek is asked only when none has the song.
+        val addonsHere = addonsOn && (if (youtube) app.addons.upgradeYouTube.value else app.addons.upgradeTelegram.value)
+        if (addonsHere && !librarySong.isExplicitDownload && tryAddons(item, librarySong)) return
+        if (!soulseekOn) {
+            skip(item, if (addonsHere) "None of your addons has this song."
+                else if (addonsOn) "Addons don't look for better copies of ${if (youtube) "YouTube" else "Telegram"} songs."
+                else "Automatic upgrade is off.")
+            return
+        }
+        // Telegram must play its own file, including when that file is cached locally.
+        if (!youtube) {
+            skip(item, if (addonsHere) "None of your addons has this song, and Soulseek only upgrades YouTube songs."
+                else "Only YouTube songs are upgraded (this one is from Telegram).")
+            return
+        }
+        val credentials = store.credentials() ?: run {
+            skip(item, "Soulseek account unavailable. Check Settings → Addons.")
             return
         }
         // A saved YouTube original may use a local URI. Reuse its cached upgrade, but
@@ -270,6 +303,139 @@ internal class FlacUpgradeController(
         }
     }
 
+    /** Asks the addons for this recording and switches to the first copy found. True when it switched. */
+    private suspend fun tryAddons(item: MediaItem, song: com.abn3li.telemusic.data.local.SongEntity): Boolean {
+        // A copy downloaded on an earlier play switches in at once, without internet.
+        val saved = withContext(Dispatchers.IO) { app.addons.copies.saved(item.mediaId) }
+        if (saved != null) android.util.Log.i("FlacTransfer", "Using the addon copy saved on the phone")
+        // Clear Cache leaves the copy this song uses alone, while it downloads or plays.
+        fun release() { if (app.addons.copies.inUse == item.mediaId) app.addons.copies.inUse = null }
+        if (saved != null) app.addons.copies.inUse = item.mediaId
+        val (file, info) = if (saved != null) saved.file to saved.info else {
+            store.status(item.mediaId, FlacUpgradeStage.SEARCHING, "Looking for this song in your addons.")
+            val isrc = if (app.addons.wantsIsrc()) app.musicRepository.isrcOf(song) else song.isrc
+            currentCoroutineContext().ensureActive()
+            val copy = app.addons.findCopy(song, isrc) ?: return false
+            if (player.currentMediaItem != item) throw CancellationException()
+            val stream = copy.stream
+            // A stream in pieces can't be saved whole; Soulseek is asked instead.
+            if (stream.hls) return false
+            app.addons.copies.inUse = item.mediaId
+            val info = AddonCopyInfo(copy.addon.manifest.name, stream.lossless,
+                listOfNotNull(stream.format?.uppercase(), stream.quality,
+                    if (stream.bitDepth != null && stream.sampleRate != null) "${stream.bitDepth}-bit / ${if (stream.sampleRate % 1000 == 0) stream.sampleRate / 1000 else stream.sampleRate / 1000.0} kHz" else null)
+                    .distinct().joinToString(" · ").ifBlank { null })
+            // The original keeps playing while the whole copy downloads; it switches in only
+            // once it's on the phone, so playback never waits on the network.
+            store.status(item.mediaId, FlacUpgradeStage.BUFFERING, "Downloading ${info.name}'s copy.", addon = info)
+            android.util.Log.i("FlacTransfer", "Downloading an addon copy (none saved on the phone)")
+            // A FLAC switches in as soon as enough of it is ahead of the playing position, the
+            // way Soulseek's does; other files wait until they're whole.
+            var live = false
+            var lastCheck = 0L
+            var otherLength = false
+            val file = runCatching {
+                app.addons.copies.download(item.mediaId, stream.url, stream.format, info) { buffer ->
+                    if (live) return@download
+                    val now = System.nanoTime()
+                    if (!buffer.complete && now - lastCheck < READY_CHECK_NS) return@download
+                    lastCheck = now
+                    if (!buffer.complete && !buffer.seekIndex.isReady) return@download
+                    withContext(Dispatchers.Main.immediate) {
+                        if (player.currentMediaItem != item) throw CancellationException()
+                        if (!buffer.complete && buffer.seekIndex.bufferedUntilMs < player.currentPosition + ADDON_AHEAD_MS) return@withContext
+                        val header = withContext(Dispatchers.IO) { runCatching { readFlacHeader(buffer.prefix()) }.getOrNull() }
+                            ?: return@withContext
+                        // Another version (a live take, an album edit) never switches in mid-song.
+                        val playing = player.duration
+                        if (playing > 0 && header.durationMs > 0 && kotlin.math.abs(header.durationMs - playing) > ADDON_LENGTH_SLACK_MS) {
+                            otherLength = true
+                            throw IllegalStateException("Different length")
+                        }
+                        android.util.Log.i("FlacTransfer", "Switching to an addon FLAC while it downloads")
+                        switchToFlac(item, buffer, header)
+                        val lossless = info.copy(lossless = true)
+                        addonUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+                        addonInfo = lossless
+                        store.status(item.mediaId, FlacUpgradeStage.PREPARING, "Switching to ${info.name}'s copy.", addon = lossless)
+                        live = true
+                    }
+                }
+            }.getOrElse { e -> if (e is CancellationException) { release(); throw e }; null }
+            if (file != null) {
+                android.util.Log.i("FlacTransfer", "Addon copy saved on the phone")
+                app.musicRepository.cacheChanged()
+            }
+            if (live) {
+                // Playing from it already; a failed download ends that playback through fallback.
+                if (file != null) app.workScope.launch(Dispatchers.IO) { app.musicRepository.enforceCacheLimit(item.mediaId.toLongOrNull()) }
+                return true
+            }
+            if (file == null) {
+                release()
+                item.mediaId.toLongOrNull()?.let(app.addons::forgetMatch)
+                // Another version isn't downloaded again on the next play.
+                if (otherLength) item.mediaId.toLongOrNull()?.let(app.addons::markMiss)
+                android.util.Log.i("FlacTransfer", if (otherLength) "Addon copy has a different length" else "Addon copy couldn't be downloaded")
+                // Soulseek still gets its turn when it can take this song.
+                if (store.preferences.value.enabled && song.youtubeVideoId != null) return false
+                store.status(item.mediaId, FlacUpgradeStage.UNAVAILABLE,
+                    if (otherLength) "${info.name}'s copy is a different length." else "${info.name}'s copy couldn't be downloaded.", addon = info)
+                return true
+            }
+            app.workScope.launch(Dispatchers.IO) { app.musicRepository.enforceCacheLimit(item.mediaId.toLongOrNull()) }
+            file to info.copy(lossless = info.lossless || file.extension == "flac" || file.extension == "wav")
+        }
+        currentCoroutineContext().ensureActive()
+        if (player.currentMediaItem != item) { release(); throw CancellationException() }
+        // A whole file (or one saved earlier) is checked for length here; a FLAC that played while
+        // it arrived was checked before it switched.
+        val copyMs = withContext(Dispatchers.IO) { durationOf(file) }
+        val playingMs = player.duration
+        if (copyMs > 0 && playingMs > 0 && kotlin.math.abs(copyMs - playingMs) > ADDON_LENGTH_SLACK_MS) {
+            android.util.Log.i("FlacTransfer", "Addon copy has a different length")
+            release()
+            withContext(Dispatchers.IO) { app.addons.copies.remove(item.mediaId) }
+            item.mediaId.toLongOrNull()?.let { app.addons.forgetMatch(it); app.addons.markMiss(it) }
+            app.musicRepository.cacheChanged()
+            if (store.preferences.value.enabled && song.youtubeVideoId != null) return false
+            store.status(item.mediaId, FlacUpgradeStage.UNAVAILABLE, "${info.name}'s copy is a different length.", addon = info)
+            return true
+        }
+        val uri = Uri.fromFile(file)
+        original = item
+        addonUri = uri.toString()
+        addonInfo = info
+        android.util.Log.i("FlacTransfer", "Switching to an addon copy")
+        changingSource = true
+        try {
+            val position = player.currentPosition
+            val playing = player.playWhenReady
+            player.setMediaItem(item.buildUpon().setUri(uri).setMimeType(null).build(), position)
+            player.prepare()
+            player.playWhenReady = playing
+        } finally { changingSource = false }
+        store.status(item.mediaId, FlacUpgradeStage.PREPARING, "Switching to ${info.name}'s copy.", addon = info)
+        prepareTimeout?.cancel()
+        val key = uri.toString()
+        prepareTimeout = scope.launch {
+            delay(ADDON_PREPARE_MS)
+            if (addonUri == key && player.playbackState != androidx.media3.common.Player.STATE_READY) {
+                fallback("${info.name}'s copy didn't start in time.")
+            }
+        }
+        return true
+    }
+
+    /** The audio file's length in ms, or 0 when it can't be read. */
+    private fun durationOf(file: java.io.File): Long {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.path)
+            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (e: Exception) { 0L } finally { runCatching { retriever.release() } }
+    }
+
     private fun switchToFlac(item: MediaItem, buffer: FlacStreamBuffer, header: FlacHeader) {
         val transfer = FlacTransferInfo(buffer.totalSize, buffer.transferProgress,
             header.sampleRate, header.bitDepth, header.channels)
@@ -303,6 +469,16 @@ internal class FlacUpgradeController(
         // The initial transition can have no duration. Retry that deferred attempt once
         // the player has prepared; completed searches remain guarded by attempted.
         if (original == null) onPlayerEvent()
+        val info = addonInfo
+        if (original != null && info != null && upgradedUri(player.currentMediaItem?.localConfiguration?.uri)) {
+            prepareTimeout?.cancel()
+            prepareTimeout = null
+            // A FLAC still arriving can be saved with Download, the same as Soulseek's.
+            streamKey?.let { FlacStreamRegistry.streams[it] }?.let { store.playingFlac(player.currentMediaItem?.mediaId, activeHeader, it) }
+            store.status(player.currentMediaItem?.mediaId, FlacUpgradeStage.LOSSLESS,
+                "Playing ${info.name}'s copy of this song.", addon = info)
+            return
+        }
         if (original != null && player.currentMediaItem?.localConfiguration?.uri?.scheme == "quality") {
             prepareTimeout?.cancel()
             prepareTimeout = null
@@ -321,6 +497,11 @@ internal class FlacUpgradeController(
     fun fallback(reason: String = "FLAC playback or transfer became unavailable."): Boolean {
         val item = original ?: return false
         cachedKey?.let { key -> app.workScope.launch(Dispatchers.IO) { app.flacCache.invalidate(key) } }
+        // A copy that wouldn't play is looked for again next time.
+        if (addonUri != null) {
+            item.mediaId.toLongOrNull()?.let(app.addons::forgetMatch)
+            app.workScope.launch(Dispatchers.IO) { app.addons.copies.remove(item.mediaId) }
+        }
         original = null
         changingSource = true
         try {
@@ -374,6 +555,9 @@ internal class FlacUpgradeController(
         file = null
         activeHeader = null
         cachedKey = null
+        if (addonUri != null) app.addons.copies.inUse = null
+        addonUri = null
+        addonInfo = null
         app.workScope.launch(Dispatchers.IO) {
             if (buffer != null) buffer.deleteWhenUnused() else oldFile?.delete()
             app.musicRepository.enforceCacheLimit()
@@ -382,6 +566,11 @@ internal class FlacUpgradeController(
 
     private companion object {
         const val SEARCH_SETTLE_MS = 400L
+        const val ADDON_PREPARE_MS = 10_000L
+        // How much of an addon's FLAC must be ahead of the playing position before it switches in.
+        const val ADDON_AHEAD_MS = 15_000L
+        const val READY_CHECK_NS = 250_000_000L
+        const val ADDON_LENGTH_SLACK_MS = 3_000L
     }
 
     fun close() {

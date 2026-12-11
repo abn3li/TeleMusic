@@ -39,6 +39,7 @@ import com.abn3li.telemusic.AppActivity
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.download.DownloadQuality
 import com.abn3li.telemusic.data.local.displayArtworkUri
+import com.abn3li.telemusic.data.local.isTelegramSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,8 +86,17 @@ class MusicService : MediaLibraryService() {
             .setConstantBitrateSeekingEnabled(true)
             .setMp4ExtractorFlags(Mp4Extractor.FLAG_READ_SEF_DATA)
 
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory,
+        val defaultSources = DefaultMediaSourceFactory(dataSourceFactory,
             FlacStreamingExtractorsFactory(extractorsFactory))
+        // An addon's HLS link may not end in .m3u8, so the player is told what it is.
+        val mediaSourceFactory = object : androidx.media3.exoplayer.source.MediaSource.Factory by defaultSources {
+            override fun createMediaSource(mediaItem: MediaItem): androidx.media3.exoplayer.source.MediaSource {
+                val config = mediaItem.localConfiguration
+                val item = if (config != null && config.mimeType == null && AddonStreams.isHls(config.uri))
+                    mediaItem.buildUpon().setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8).build() else mediaItem
+                return defaultSources.createMediaSource(item)
+            }
+        }
 
         // Dynamic Audio Engine: Prioritize software extension decoders (FFmpeg ALAC/FLAC/Opus) over system MediaCodec
         val isFfmpegAvailable = FfmpegLibrary.isAvailable()
@@ -405,7 +415,7 @@ class MusicService : MediaLibraryService() {
         }
 
         withContext(Dispatchers.IO) { repository.stampLastPlayed(song) }
-        if (!song.isLocalImport && song.youtubeVideoId == null && song.localFilePath == null) {
+        if (song.isTelegramSong && song.localFilePath == null) {
             cacheJob = serviceScope.launch(Dispatchers.IO) { repository.markStreamedFileCached(song) }
         }
         return true
@@ -485,7 +495,10 @@ class MusicService : MediaLibraryService() {
             // The next lookup skips the client whose link was refused, and refreshes what may have caused it.
             failedLink?.let { com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.reportPlaybackFailure(it, responseCode) }
             val song = withContext(Dispatchers.IO) { repository.getSongById(songId) }
-            val uri = if (song != null) {
+            val uri = if (song?.addonId != null) {
+                repository.invalidateAddonStream(song)
+                withContext(Dispatchers.IO) { repository.resolvePlaybackUri(song) } ?: return@launch
+            } else if (song != null) {
                 val videoId = song.youtubeVideoId ?: return@launch
                 repository.invalidateStreamCache(videoId)
                 // A music video plays as its song version: that's the link that ran out.

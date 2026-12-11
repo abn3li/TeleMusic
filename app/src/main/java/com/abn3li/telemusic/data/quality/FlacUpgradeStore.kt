@@ -40,12 +40,18 @@ class FlacUpgradeStore(context: Context) {
         val buffer = activeBuffer ?: return null
         return buffer to buffer.retainFile()
     }
-    internal fun status(songId: String?, stage: FlacUpgradeStage, detail: String, transfer: FlacTransferInfo? = null) {
-        _upgradeStatus.value = if (_preferences.value.enabled) FlacUpgradeStatus(songId, stage, detail, transfer)
+    /** Whether addons look for copies too, so a status counts even with Soulseek off. Set by the player. */
+    @Volatile internal var addonsActive: () -> Boolean = { false }
+
+    internal fun status(songId: String?, stage: FlacUpgradeStage, detail: String, transfer: FlacTransferInfo? = null,
+        addon: AddonCopyInfo? = null) {
+        _upgradeStatus.value = if (_preferences.value.enabled || addonsActive()) FlacUpgradeStatus(songId, stage, detail, transfer, addon)
             else idleFlacStatus(songId, false, _preferences.value.hasAccount)
     }
     internal fun resetStatus(songId: String?) {
-        _upgradeStatus.value = idleFlacStatus(songId, _preferences.value.enabled, _preferences.value.hasAccount)
+        val soulseek = _preferences.value.enabled
+        val addons = addonsActive()
+        _upgradeStatus.value = idleFlacStatus(songId, soulseek || addons, _preferences.value.hasAccount, addonsOnly = addons && !soulseek)
     }
     internal fun credentials(): Pair<String, String>? = if (_preferences.value.hasAccount) {
         _preferences.value.username to prefs.getString("password", "").orEmpty()

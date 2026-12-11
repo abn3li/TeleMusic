@@ -33,11 +33,14 @@ class ResolvingDataSource(
     private val youtubeDataSource: DataSource by lazy { youtubeAudioCache.dataSourceFactory.createDataSource() }
     // Songs YouTube serves only over SABR (see SabrSessions).
     private val sabrDataSource: DataSource by lazy { SabrDataSource() }
+    // Addon links: a plain source of their own (see AddonStreams).
+    private val addonDataSource: DataSource by lazy { ADDON_HTTP.createDataSource() }
     private var active: DataSource = tdlibDataSource
 
     override fun open(dataSpec: DataSpec): Long {
         val scheme = dataSpec.uri.scheme
         active = when {
+            AddonStreams.handles(dataSpec.uri) -> addonDataSource
             SabrSessions.handles(dataSpec.uri) -> sabrDataSource
             youtubeAudioCache.handles(dataSpec.uri) -> youtubeDataSource
             scheme == "http" || scheme == "https" -> httpDataSource
@@ -57,9 +60,18 @@ class ResolvingDataSource(
         httpDataSource.addTransferListener(transferListener)
         youtubeDataSource.addTransferListener(transferListener)
         sabrDataSource.addTransferListener(transferListener)
+        addonDataSource.addTransferListener(transferListener)
     }
 
     override fun close() = active.close()
+
+    private companion object {
+        // The app's own name, nothing borrowed from YouTube's requests; https stays https.
+        val ADDON_HTTP: DataSource.Factory = DefaultHttpDataSource.Factory()
+            .setUserAgent("TeleMusic")
+            .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000)
+            .setAllowCrossProtocolRedirects(false)
+    }
 
     class Factory(private val tdlibManager: TdlibManager, private val youtubeAudioCache: YouTubeAudioCache) : DataSource.Factory {
         // A real browser User-Agent, not ExoPlayer's own default identifier - a resolved

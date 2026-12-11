@@ -77,7 +77,13 @@ internal fun SongInfoContent(song: SongEntity) {
             }
         }
     }
+    // An addon's copy playing in place of the original names its addon, not Soulseek.
+    val upgrade by app.flacUpgradeStore.upgradeStatus.collectAsState()
+    val addonCopy = upgrade.addon?.takeIf { upgrade.songId == song.telegramMessageId.toString() &&
+        upgrade.stage == com.abn3li.telemusic.data.quality.FlacUpgradeStage.LOSSLESS }
     val source = when {
+        addonCopy != null && flac != null -> "Streaming FLAC from ${addonCopy.name}"
+        addonCopy != null -> "Playing ${addonCopy.name}'s copy"
         flac != null -> "Streaming FLAC from Soulseek"
         song.isExplicitDownload -> "Downloaded"
         // A YouTube "Play" stream is also flagged isLocalImport; only a real import has a file.

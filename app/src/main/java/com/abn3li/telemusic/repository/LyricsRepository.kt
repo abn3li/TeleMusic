@@ -269,6 +269,9 @@ class LyricsRepository(
 
     private val gson = Gson()
 
+    /** Lyrics from the user's addons, asked when none of the sources above has the song. */
+    var addonLyrics: (suspend (artist: String, title: String) -> String?)? = null
+
     /**
      * All three real providers are STARTED at the same time and only then awaited in priority
      * order - not run one after another. Sequentially, the wait is the SUM of every provider's
@@ -290,6 +293,8 @@ class LyricsRepository(
     ): LyricsSearch {
         val reached = Reached()
         val result = searchAll(title, artist, durationSeconds, videoId, enabled, reached)
+            ?: runCatching { addonLyrics?.invoke(artist, title) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; null }
+                ?.let { text -> if (Regex("\\[\\d+:\\d+").containsMatchIn(text)) LyricsResult(null, text) else LyricsResult(text, null) }
         return LyricsSearch(result, enabled.size == LyricsProvider.entries.size && reached.lrcRed.get() && reached.better.get() &&
             reached.plus.get() && reached.lrcLib.get() && reached.kuGou.get() && reached.youtube.get() && reached.ovh.get())
     }
@@ -570,6 +575,10 @@ class LyricsRepository(
 
     /** The ISRC of the recording playing: one small search by name, artist and length, whose
      * answers must pass [RecordingMatch]. Null when none is sure, or past [IDENTIFY_BUDGET_MS]. */
+    /** The song's ISRC, looked up by name, artist and length (see [identifyRecording]). */
+    suspend fun isrcFor(title: String, artist: String, durationSeconds: Int?, videoId: String?): String? =
+        identifyRecording(title, artist, durationSeconds, videoId)
+
     private suspend fun identifyRecording(title: String, artist: String, durationSeconds: Int?, videoId: String?): String? {
         val key = videoId?.takeIf { it.isNotBlank() } ?: "$title|$artist|${durationSeconds ?: 0}"
         recordings[key]?.let { return it }

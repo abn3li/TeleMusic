@@ -10,23 +10,29 @@ data class FlacTransferInfo(val sizeBytes: Long, val progress: StateFlow<FlacTra
     val sampleRate: Int = 0, val bitDepth: Int = 0, val channels: Int = 0)
 
 data class FlacUpgradeStatus(val songId: String? = null, val stage: FlacUpgradeStage = FlacUpgradeStage.OFF,
-    val detail: String = "Automatic upgrade is off.", val transfer: FlacTransferInfo? = null)
+    val detail: String = "Automatic upgrade is off.", val transfer: FlacTransferInfo? = null,
+    // Set while the song plays from an addon's copy instead (see FlacUpgradeController).
+    val addon: AddonCopyInfo? = null)
 
-internal fun idleFlacStatus(songId: String?, enabled: Boolean, hasAccount: Boolean) = FlacUpgradeStatus(
+/** An addon's copy playing in place of the original: which addon, and what it said about it. */
+data class AddonCopyInfo(val name: String, val lossless: Boolean, val quality: String?)
+
+internal fun idleFlacStatus(songId: String?, enabled: Boolean, hasAccount: Boolean, addonsOnly: Boolean = false) = FlacUpgradeStatus(
     songId, if (enabled) FlacUpgradeStage.READY else FlacUpgradeStage.OFF,
     when {
+        enabled && addonsOnly -> "Ready to look in your addons when this song plays."
         enabled -> "Ready to find a matching FLAC when this song plays."
-        hasAccount -> "Automatic upgrade is off. Enable it in Settings → Audio Quality."
-        else -> "Set up your Soulseek account in Settings → Audio Quality."
+        hasAccount -> "Automatic upgrade is off. Enable it in Settings → Addons."
+        else -> "Set up your Soulseek account in Settings → Addons."
     }
 )
 
 /** A previous song's transfer must never appear under the current song's seek bar. */
 internal fun flacStatusForSong(status: FlacUpgradeStatus, songId: String, enabled: Boolean,
-    hasAccount: Boolean, originalIsFlac: Boolean): FlacUpgradeStatus = when {
+    hasAccount: Boolean, originalIsFlac: Boolean, addonsOnly: Boolean = false): FlacUpgradeStatus = when {
     originalIsFlac && status.songId == songId && status.stage == FlacUpgradeStage.LOSSLESS -> status
     originalIsFlac -> FlacUpgradeStatus(songId, FlacUpgradeStage.LOSSLESS, "Already playing FLAC.")
-    !enabled || status.songId != songId -> idleFlacStatus(songId, enabled, hasAccount)
+    !enabled || status.songId != songId -> idleFlacStatus(songId, enabled, hasAccount, addonsOnly)
     else -> status
 }
 

@@ -1,0 +1,189 @@
+package com.abn3li.telemusic.data.addons
+
+import com.abn3li.telemusic.data.network.AppHttp
+import com.abn3li.telemusic.data.quality.AddonCopyInfo
+import com.abn3li.telemusic.data.quality.FlacStreamBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Addon copies kept on the phone, one per library song: downloaded whole while the original
+ * plays, so the switch happens from the phone and never waits on the network mid-song.
+ * Counted in the app's cache limit and emptied by Clear Cache.
+ */
+class AddonCopyCache(private val directory: File) {
+    class Entry(val songId: String, val size: Long, val lastPlayed: Long)
+    class Saved(val file: File, val info: AddonCopyInfo)
+
+    private val http = AppHttp.client.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
+        .build()
+
+    private fun info(songId: String) = File(directory, "$songId.json")
+
+    /** The song whose copy is playing or downloading now: Clear Cache leaves it alone. */
+    @Volatile var inUse: String? = null
+
+    private fun audio(songId: String): File? = directory.listFiles { f ->
+        f.name.startsWith("$songId.") && f.extension != "json" && f.extension != "part"
+    }?.firstOrNull()
+
+    /** The copy saved for [songId], marked as just played. */
+    @Synchronized fun saved(songId: String): Saved? {
+        val file = audio(songId) ?: return null
+        val info = runCatching {
+            val o = JSONObject(info(songId).readText())
+            AddonCopyInfo(o.getString("name"), o.optBoolean("lossless"), o.optString("quality").ifBlank { null })
+        }.getOrNull() ?: return null // Still downloading, or left unfinished.
+        file.setLastModified(System.currentTimeMillis())
+        return Saved(file, info)
+    }
+
+    /**
+     * Downloads [url] whole for [songId]; stops (and leaves nothing) when the caller is cancelled.
+     * A FLAC of known size can play while it arrives: [onProgress] gets its growing buffer as
+     * bytes come in, and the finished file stays as the saved copy.
+     */
+    internal suspend fun download(songId: String, url: String, format: String?, info: AddonCopyInfo,
+        onProgress: suspend (FlacStreamBuffer) -> Unit = {}): File? = withContext(Dispatchers.IO) {
+        directory.mkdirs()
+        val part = File(directory, "$songId.part")
+        try {
+            http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val body = response.body ?: return@withContext null
+                val type = body.contentType()?.subtype.orEmpty()
+                val size = body.contentLength()
+                body.byteStream().use { input ->
+                    val chunk = ByteArray(64 * 1024)
+                    var read = input.read(chunk)
+                    val flac = read >= 4 && chunk[0] == 'f'.code.toByte() && chunk[1] == 'L'.code.toByte() &&
+                        chunk[2] == 'a'.code.toByte() && chunk[3] == 'C'.code.toByte()
+                    if (flac && size > 0) return@withContext live(songId, size, chunk, read, input, info, onProgress)
+                    part.outputStream().use { output ->
+                        while (read >= 0) {
+                            output.write(chunk, 0, read)
+                            currentCoroutineContext().ensureActive()
+                            read = input.read(chunk)
+                        }
+                    }
+                }
+                if (part.length() == 0L) return@withContext null
+                val ext = extension(format, type, url)
+                synchronized(this@AddonCopyCache) {
+                    audio(songId)?.delete()
+                    val done = File(directory, "$songId.$ext")
+                    if (!part.renameTo(done)) return@withContext null
+                    info(songId).writeText(JSONObject().put("name", info.name).put("lossless", info.lossless || ext == "flac" || ext == "wav")
+                        .put("quality", info.quality ?: "").toString())
+                    done
+                }
+            }
+        } finally {
+            part.delete()
+        }
+    }
+
+    /** The FLAC written straight to its saved name and published as it arrives. */
+    private suspend fun live(songId: String, size: Long, first: ByteArray, firstRead: Int, input: java.io.InputStream,
+        info: AddonCopyInfo, onProgress: suspend (FlacStreamBuffer) -> Unit): File? {
+        val file = synchronized(this) {
+            remove(songId)
+            File(directory, "$songId.flac")
+        }
+        var kept = false
+        val buffer = FlacStreamBuffer(file, size) { if (!kept) file.delete() }
+        try {
+            var written = 0L
+            var lastPublish = 0L
+            java.io.FileOutputStream(file).use { output ->
+                val chunk = first
+                var read = firstRead
+                while (read >= 0) {
+                    if (written + read > size) throw java.io.IOException("More bytes than the addon said")
+                    output.write(chunk, 0, read)
+                    written += read
+                    val now = System.nanoTime()
+                    if (now - lastPublish >= PUBLISH_INTERVAL_NS) {
+                        lastPublish = now
+                        buffer.publish(written)
+                        onProgress(buffer)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    read = input.read(chunk)
+                }
+            }
+            if (written != size) throw java.io.IOException("The copy ended early")
+            synchronized(this) {
+                info(songId).writeText(JSONObject().put("name", info.name).put("lossless", true)
+                    .put("quality", info.quality ?: "").toString())
+                kept = true
+            }
+            buffer.publish(written, done = true)
+            onProgress(buffer)
+            return file
+        } catch (e: Exception) {
+            buffer.fail("The addon copy stopped downloading")
+            throw e
+        } finally {
+            // Gone at once unless playing; the player's own cleanup removes it then.
+            if (!kept) buffer.deleteWhenUnused()
+        }
+    }
+
+    private companion object {
+        const val PUBLISH_INTERVAL_NS = 150_000_000L
+        const val LEFTOVER_MS = 5 * 60 * 1000L
+    }
+
+    private fun extension(format: String?, type: String, url: String): String {
+        val f = format?.lowercase().orEmpty()
+        val path = url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase()
+        return when {
+            "flac" in f || "flac" in type || path == "flac" -> "flac"
+            "opus" in f || "ogg" in type || path == "opus" || path == "ogg" -> "ogg"
+            "mp3" in f || "mpeg" in type || path == "mp3" -> "mp3"
+            "wav" in f || "wav" in type || path == "wav" -> "wav"
+            else -> "m4a"
+        }
+    }
+
+    /**
+     * Finished copies only: one still downloading (no json yet) isn't counted or trimmed. One left
+     * unfinished (the app closed mid-download) is deleted once it's stopped growing.
+     */
+    @Synchronized fun entries(): List<Entry> {
+        val now = System.currentTimeMillis()
+        val (done, unfinished) = directory.listFiles { f -> f.extension != "json" }.orEmpty()
+            .partition { it.extension != "part" && info(it.nameWithoutExtension).exists() }
+        unfinished.forEach { f ->
+            if (f.nameWithoutExtension != inUse && now - f.lastModified() > LEFTOVER_MS) f.delete()
+        }
+        return done.map { Entry(it.nameWithoutExtension, it.length(), it.lastModified()) }
+    }
+
+    /** Removes [songId]'s copy; returns the bytes freed. */
+    @Synchronized fun remove(songId: String): Long {
+        val file = audio(songId)
+        val size = file?.length() ?: 0L
+        file?.delete()
+        info(songId).delete()
+        return size
+    }
+
+    /** Removes every copy; returns how many and the bytes freed. */
+    @Synchronized fun clear(): Pair<Int, Long> {
+        val keep = inUse
+        val all = entries().filter { it.songId != keep }
+        directory.listFiles()?.forEach { f -> if (keep == null || !f.name.startsWith("$keep.")) f.delete() }
+        return all.size to all.sumOf { it.size }
+    }
+}

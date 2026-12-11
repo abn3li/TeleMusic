@@ -81,7 +81,13 @@ data class SongEntity(
     val discNumber: Int? = null,
     // How many times the song started playing (one per start, see stampLastPlayed); counts from
     // the version that added it, so older plays aren't in it.
-    val playCount: Int = 0
+    val playCount: Int = 0,
+    // Set for a song that plays from an addon (see AddonRepository): which addon, and the
+    // addon's own id for it. Both null for every Telegram, YouTube and phone song.
+    val addonId: String? = null,
+    val addonTrackId: String? = null,
+    // The recording's ISRC when known, for finding the same recording elsewhere.
+    val isrc: String? = null
 ) {
     /** The one Room uses: a row from the songs table, without lyrics (see [lyricsPlain]). */
     constructor(
@@ -107,7 +113,10 @@ data class SongEntity(
         sourceMime: String?,
         trackNumber: Int?,
         discNumber: Int?,
-        playCount: Int
+        playCount: Int,
+        addonId: String?,
+        addonTrackId: String?,
+        isrc: String?
     ) : this(
         telegramMessageId = telegramMessageId,
         telegramFileId = telegramFileId,
@@ -132,6 +141,9 @@ data class SongEntity(
         trackNumber = trackNumber,
         discNumber = discNumber,
         playCount = playCount,
+        addonId = addonId,
+        addonTrackId = addonTrackId,
+        isrc = isrc,
         lyricsPlain = null,
         lyricsSynced = null
     )
@@ -157,6 +169,12 @@ data class SongEntity(
 /** The small list-row cover: the cached 160 px thumbnail when there is one, else the art link.
  * Skips the "none" marker a failed thumbnail leaves behind (loading it as an image showed a blank
  * cover even though the song has art). */
+/** A song that plays from an addon rather than Telegram, YouTube or this phone. */
+val SongEntity.isAddonSong: Boolean get() = addonId != null
+
+/** A song that plays from Telegram: not from YouTube, an addon, or this phone. */
+val SongEntity.isTelegramSong: Boolean get() = !isLocalImport && youtubeVideoId == null && addonId == null
+
 val SongEntity.listArtwork: String?
     get() = thumbnailPath?.takeIf { it.isNotBlank() && it != "none" }
         ?: albumArtUrl?.takeIf { it.isNotBlank() }
