@@ -171,6 +171,6 @@ internal fun LazyItemScope.librarySongPlacement(songId: Long): Modifier {
     val edit = LocalLibraryEditing.current
     val dragging = edit?.draggingId == songId
     val placement = if (edit?.returning == true || (edit?.reordering == true && (!edit.reorderReady || dragging))) Modifier
-        else Modifier.animateItemPlacement(tween(if (edit?.active == true) 150 else SelectionExitMillis))
+        else Modifier.animateItem(fadeInSpec = null, placementSpec = tween(if (edit?.active == true) 150 else SelectionExitMillis), fadeOutSpec = null)
     return placement.zIndex(if (dragging) 1f else 0f)
 }

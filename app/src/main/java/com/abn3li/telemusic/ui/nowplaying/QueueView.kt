@@ -379,8 +379,8 @@ private fun LazyListScope.queueSection(
             animationSpec = if (dragging) snap() else tween(220, easing = FastOutSlowInEasing),
             label = "queueReorderOffset"
         )
-        val placement = if (dragging || shownOffset != 0f) Modifier else Modifier.animateItemPlacement(
-            tween(240, easing = FastOutSlowInEasing)
+        val placement = if (dragging || shownOffset != 0f) Modifier else Modifier.animateItem(
+            fadeInSpec = null, placementSpec = tween(240, easing = FastOutSlowInEasing), fadeOutSpec = null
         )
 
         QueueRow(
