@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.History
@@ -496,10 +497,15 @@ internal fun fadingPicture(url: Any, standIn: String? = null): coil.request.Imag
 @Composable
 internal fun BlurUpPicture(model: coil.request.ImageRequest, modifier: Modifier, onError: () -> Unit = {}) {
     var blurred by remember(model) { mutableStateOf(false) }
-    val radius by androidx.compose.animation.core.animateDpAsState(if (blurred) 20.dp else 0.dp,
+    val radius = androidx.compose.animation.core.animateDpAsState(if (blurred) 20.dp else 0.dp,
         androidx.compose.animation.core.tween(if (blurred) 0 else 500), label = "blurUp")
     AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop,
-        modifier = modifier.then(if (radius > 0.dp) Modifier.blur(radius, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle) else Modifier),
+        // The radius is read while drawing, so the focus animation only redraws the picture.
+        modifier = modifier.graphicsLayer {
+            val r = radius.value.toPx()
+            renderEffect = if (r > 0f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp) else null
+            clip = r > 0f
+        },
         onState = { state ->
             when (state) {
                 is coil.compose.AsyncImagePainter.State.Loading -> if (state.painter != null) blurred = true
