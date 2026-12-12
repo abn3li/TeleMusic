@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.onFocusedBoundsChanged
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -132,7 +134,8 @@ private class AlertPlace {
 /**
  * Centres [card] between the system bars, like the alert window it replaces: a tap outside it
  * dismisses, and nothing under it takes touches. When the keyboard would cover the field being
- * typed in, the card moves up just enough to show it.
+ * typed in, the card moves up just enough to show it - never up under the status bar: a card
+ * too tall for the room left above the keyboard scrolls inside instead.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -145,7 +148,8 @@ private fun AlertLayer(onDismiss: () -> Unit, card: @Composable () -> Unit) {
     var focused by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Layout(
         content = {
-            Box(Modifier.onPlaced { place.card = it }.onFocusedBoundsChanged { focused = it }) { card() }
+            Box(Modifier.onPlaced { place.card = it }.onFocusedBoundsChanged { focused = it }
+                .verticalScroll(rememberScrollState())) { card() }
         },
         modifier = Modifier.fillMaxSize().then(
             if (leaving) Modifier
@@ -154,17 +158,19 @@ private fun AlertLayer(onDismiss: () -> Unit, card: @Composable () -> Unit) {
             }
         )
     ) { measurables, constraints ->
-        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val top = bars.getTop(this)
+        val bottom = constraints.maxHeight - bars.getBottom(this)
+        // The room between the status bar and the keyboard (or the navigation bar).
+        val room = (minOf(bottom, constraints.maxHeight - ime.getBottom(this)) - top).coerceAtLeast(0)
+        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = room))
         layout(constraints.maxWidth, constraints.maxHeight) {
-            val top = bars.getTop(this@Layout)
-            val bottom = constraints.maxHeight - bars.getBottom(this@Layout)
             var y = top + (bottom - top - placeable.height) / 2
             val field = focused
             val inCard = place.card
             if (field != null && inCard != null && field.isAttached && inCard.isAttached) {
                 val fieldBottom = y + inCard.localBoundingBoxOf(field, clipBounds = false).bottom.roundToInt()
                 val visible = constraints.maxHeight - ime.getBottom(this@Layout)
-                if (fieldBottom > visible) y -= fieldBottom - visible
+                if (fieldBottom > visible) y = maxOf(top, y - (fieldBottom - visible))
             }
             val x = (constraints.maxWidth - placeable.width) / 2
             place.bounds = Rect(x.toFloat(), y.toFloat(), (x + placeable.width).toFloat(), (y + placeable.height).toFloat())
