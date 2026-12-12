@@ -225,7 +225,8 @@ class AddonRepository(context: Context) {
         for (addon in enabled().filter { it.id != song.addonId && it.manifest.canFindCopies && it.manifest.canStream }) {
             if (paused(addon.id)) continue
             val track = runCatching { copyOn(addon, song, isrc, booleanArrayOf(false)) }.getOrElse { e -> if (e is CancellationException) throw e; null } ?: continue
-            val stream = track.streamUrl?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null) }
+            val stream = track.streamUrl?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null,
+                dash = url.substringBefore('?').endsWith(".mpd", true)) }
                 ?: stream(addon.id, track.id) ?: continue
             return@withTimeoutOrNull AddonCopy(addon, track, stream)
         }
@@ -275,7 +276,8 @@ class AddonRepository(context: Context) {
         for (addon in candidates) {
             if (paused(addon.id)) { trouble[0] = true; continue }
             val track = runCatching { copyOn(addon, song, isrc, trouble) }.getOrElse { e -> if (e is CancellationException) throw e; trouble[0] = true; null } ?: continue
-            val stream = track.streamUrl?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null) }
+            val stream = track.streamUrl?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null,
+                dash = url.substringBefore('?').endsWith(".mpd", true)) }
                 ?: stream(addon.id, track.id) ?: continue
             withMatches { it.putString(song.telegramMessageId.toString(), "${addon.id}\n${track.id}") }
             misses.remove(missKey)

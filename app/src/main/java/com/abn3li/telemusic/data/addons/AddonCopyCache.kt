@@ -33,7 +33,7 @@ class AddonCopyCache(private val directory: File) {
     @Volatile var inUse: String? = null
 
     private fun audio(songId: String): File? = directory.listFiles { f ->
-        f.name.startsWith("$songId.") && f.extension != "json" && f.extension != "part"
+        f.isFile && f.name.startsWith("$songId.") && f.extension != "json" && f.extension != "part"
     }?.firstOrNull()
 
     /** The copy saved for [songId], marked as just played. */
@@ -52,11 +52,12 @@ class AddonCopyCache(private val directory: File) {
      * A FLAC of known size can play while it arrives: [onProgress] gets its growing buffer as
      * bytes come in, and the finished file stays as the saved copy.
      */
-    internal suspend fun download(songId: String, url: String, format: String?, info: AddonCopyInfo,
+    internal suspend fun download(songId: String, url: String, format: String?, info: AddonCopyInfo, dash: Boolean = false,
         onProgress: suspend (FlacStreamBuffer) -> Unit = {}): File? = withContext(Dispatchers.IO) {
         directory.mkdirs()
         val part = File(directory, "$songId.part")
         try {
+            if (dash) return@withContext dash(songId, url, info, part)
             http.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body ?: return@withContext null
@@ -77,19 +78,46 @@ class AddonCopyCache(private val directory: File) {
                     }
                 }
                 if (part.length() == 0L) return@withContext null
-                val ext = extension(format, type, url)
-                synchronized(this@AddonCopyCache) {
-                    audio(songId)?.delete()
-                    val done = File(directory, "$songId.$ext")
-                    if (!part.renameTo(done)) return@withContext null
-                    info(songId).writeText(JSONObject().put("name", info.name).put("lossless", info.lossless || ext == "flac" || ext == "wav")
-                        .put("quality", info.quality ?: "").toString())
-                    done
-                }
+                keep(songId, part, extension(format, type, url), info)
             }
         } finally {
             part.delete()
         }
+    }
+
+    /** A song in DASH pieces, joined into one file (see [DashAudio]). */
+    private suspend fun dash(songId: String, url: String, info: AddonCopyInfo, part: File): File? {
+        val xml = http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body ?: return null
+            if (body.contentLength() > MANIFEST_LIMIT) return null
+            body.byteStream().use { String(it.readNBytesCompat(MANIFEST_LIMIT), Charsets.UTF_8) }
+        }
+        val plan = DashAudio.plan(xml, url, flacWanted = info.lossless) ?: return null
+        DashAudio.download(http, plan, part, File(directory, "$songId.pieces"))
+        if (part.length() == 0L) return null
+        return keep(songId, part, if (plan.flac) "flac" else "m4a", info)
+    }
+
+    /** [part] becomes [songId]'s saved copy. */
+    private fun keep(songId: String, part: File, ext: String, info: AddonCopyInfo): File? = synchronized(this) {
+        audio(songId)?.delete()
+        val done = File(directory, "$songId.$ext")
+        if (!part.renameTo(done)) return null
+        info(songId).writeText(JSONObject().put("name", info.name).put("lossless", info.lossless || ext == "flac" || ext == "wav")
+            .put("quality", info.quality ?: "").toString())
+        done
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(16 * 1024)
+        while (out.size() < limit) {
+            val read = read(chunk, 0, minOf(chunk.size, limit - out.size()))
+            if (read < 0) break
+            out.write(chunk, 0, read)
+        }
+        return out.toByteArray()
     }
 
     /** The FLAC written straight to its saved name and published as it arrives. */
@@ -142,6 +170,7 @@ class AddonCopyCache(private val directory: File) {
     private companion object {
         const val PUBLISH_INTERVAL_NS = 150_000_000L
         const val LEFTOVER_MS = 5 * 60 * 1000L
+        const val MANIFEST_LIMIT = 2 * 1024 * 1024
     }
 
     private fun extension(format: String?, type: String, url: String): String {
@@ -162,10 +191,11 @@ class AddonCopyCache(private val directory: File) {
      */
     @Synchronized fun entries(): List<Entry> {
         val now = System.currentTimeMillis()
+        // A folder of DASH pieces left by an unfinished download counts as unfinished.
         val (done, unfinished) = directory.listFiles { f -> f.extension != "json" }.orEmpty()
-            .partition { it.extension != "part" && info(it.nameWithoutExtension).exists() }
+            .partition { it.isFile && it.extension != "part" && info(it.nameWithoutExtension).exists() }
         unfinished.forEach { f ->
-            if (f.nameWithoutExtension != inUse && now - f.lastModified() > LEFTOVER_MS) f.delete()
+            if (f.nameWithoutExtension != inUse && now - f.lastModified() > LEFTOVER_MS) f.deleteRecursively()
         }
         return done.map { Entry(it.nameWithoutExtension, it.length(), it.lastModified()) }
     }
@@ -183,7 +213,7 @@ class AddonCopyCache(private val directory: File) {
     @Synchronized fun clear(): Pair<Int, Long> {
         val keep = inUse
         val all = entries().filter { it.songId != keep }
-        directory.listFiles()?.forEach { f -> if (keep == null || !f.name.startsWith("$keep.")) f.delete() }
+        directory.listFiles()?.forEach { f -> if (keep == null || !f.name.startsWith("$keep.")) f.deleteRecursively() }
         return all.size to all.sumOf { it.size }
     }
 }

@@ -338,7 +338,7 @@ internal class FlacUpgradeController(
             var lastCheck = 0L
             var otherLength = false
             val file = runCatching {
-                app.addons.copies.download(item.mediaId, stream.url, stream.format, info) { buffer ->
+                app.addons.copies.download(item.mediaId, stream.url, stream.format, info, dash = stream.dash) { buffer ->
                     if (live) return@download
                     val now = System.nanoTime()
                     if (!buffer.complete && now - lastCheck < READY_CHECK_NS) return@download

@@ -232,7 +232,7 @@ data class AddonCollection(
     }
 }
 
-/** A playable link from /stream. [hls]: an HLS playlist, not a plain audio file. */
+/** A playable link from /stream. [hls]: an HLS playlist, [dash]: a DASH one (.mpd), not a plain audio file. */
 data class AddonStream(
     val url: String,
     val format: String?,
@@ -240,13 +240,14 @@ data class AddonStream(
     val expiresAtMillis: Long?,
     val hls: Boolean,
     val sampleRate: Int?,
-    val bitDepth: Int?
+    val bitDepth: Int?,
+    val dash: Boolean = false
 ) {
     val lossless get() = listOf("flac", "alac", "wav", "aiff").any { format?.contains(it) == true } ||
         quality?.let { it.contains("lossless", true) || it.contains("hi-res", true) || it.contains("hires", true) } == true
 
     companion object {
-        /** Null for a link the app can't play: DASH, encrypted, or not https. */
+        /** Null for a link the app can't play: encrypted, or not https. */
         fun parse(o: JSONObject): AddonStream? {
             if (o.optBoolean("encrypted", false)) return null
             val manifest = o.text("manifest", 4000)
@@ -254,17 +255,18 @@ data class AddonStream(
             val format = o.text("format", 20)?.lowercase()
             val container = o.text("container", 20)?.lowercase()
             val hlsLink = listOfNotNull(manifest, url).firstOrNull { it.substringBefore('?').endsWith(".m3u8", true) }
-            val isDash = listOfNotNull(manifest, url).any { it.substringBefore('?').endsWith(".mpd", true) } ||
-                format == "dash" || container == "dash"
+            val dashLink = listOfNotNull(manifest, url).firstOrNull { it.substringBefore('?').endsWith(".mpd", true) }
+            val isDash = hlsLink == null && (dashLink != null || format == "dash" || container == "dash")
             val chosen = when {
                 hlsLink != null -> hlsLink
-                isDash -> return null
+                isDash -> dashLink ?: url
                 else -> url
             }?.takeIf(::isHttps) ?: return null
             val expires = (o.opt("expiresAt") as? Number)?.toLong()?.let { if (it < 10_000_000_000L) it * 1000 else it }
             return AddonStream(chosen, format ?: o.text("codec", 20)?.lowercase(), o.text("quality", 40), expires,
                 hls = hlsLink != null || format == "hls" || container == "hls",
-                sampleRate = (o.opt("sampleRate") as? Number)?.toInt(), bitDepth = (o.opt("bitDepth") as? Number)?.toInt())
+                sampleRate = (o.opt("sampleRate") as? Number)?.toInt(), bitDepth = (o.opt("bitDepth") as? Number)?.toInt(),
+                dash = isDash)
         }
     }
 }
