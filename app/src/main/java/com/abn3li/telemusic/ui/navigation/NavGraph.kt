@@ -300,6 +300,10 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     val navigateTab: (String) -> Unit = { route ->
         if (route == Routes.SEARCH) searchFocusRequest.intValue++
         when {
+            // The tab's own page is already showing: nothing to do. (Navigating to it again
+            // swapped the page for a new copy, which blanked it and grew it back in from the
+            // corner.)
+            navController.currentDestination?.route == route -> Unit
             // Home tapped: back to the Home page (a playlist/artist opened from Home
             // sits on top of it).
             route == Routes.HOME -> {
