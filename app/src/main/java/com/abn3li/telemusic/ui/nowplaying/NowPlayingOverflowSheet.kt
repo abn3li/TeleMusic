@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationSource
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,16 +46,13 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,8 +68,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -89,6 +90,8 @@ import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.playback.SleepTimer
 import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.CalmSpinner
+import com.abn3li.telemusic.ui.library.InAppSheet
+import com.abn3li.telemusic.ui.library.rememberInAppSheetState
 import kotlinx.coroutines.launch
 
 private val SheetColor = Color(0xFF1C1C1E)
@@ -113,7 +116,7 @@ private enum class MenuPage { Menu, Timer, Info, Search, Source, Timing }
  * artist or album page, or once a lyrics search starts. [song] is a snapshot taken when the sheet opened,
  * so the header doesn't change under the user if the track advances while it's open.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NowPlayingOverflowSheet(
     song: SongEntity,
@@ -128,7 +131,7 @@ internal fun NowPlayingOverflowSheet(
     val app = context.applicationContext as com.abn3li.telemusic.TgMusicApp
     val flac by app.flacUpgradeStore.activeFlac.collectAsState()
     val hasActiveFlac = flac?.songId == song.telegramMessageId.toString()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberInAppSheetState()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     // The lyrics pages act on the song playing now, which may have moved on since the menu opened.
@@ -143,12 +146,11 @@ internal fun NowPlayingOverflowSheet(
     var page by remember { mutableStateOf(MenuPage.Menu) }
     val back = { page = MenuPage.Menu }
 
-    ModalBottomSheet(
+    InAppSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // Down under the navigation bar (its rows stay above it); the dim is the player's own -
-        // see NowPlayingScreen - so it reaches the status bar too.
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
+        // see NowPlayingScreen.
         scrimColor = Color.Transparent,
         containerColor = SheetColor,
         contentColor = Color.White,
@@ -160,14 +162,44 @@ internal fun NowPlayingOverflowSheet(
         }
     ) {
         // One height for every page, so moving between them never grows or shrinks the sheet.
-        // Only while the keyboard is up does Search shrink to what it shows: the sheet's window
-        // already rises above the keyboard, and the fixed height would push the top off screen.
-        val typing = page == MenuPage.Search && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        // Only as the keyboard comes up over Search does it shrink to what Search shows (the sheet
+        // rises above the keyboard, and the fixed height would push the top off screen) - in step
+        // with the keyboard, so the top moves smoothly. (Switching at once dropped the whole sheet
+        // as the keyboard started, and threw it back up after the keyboard had gone.)
+        val searching = page == MenuPage.Search
+        val ime = WindowInsets.ime
+        val imeFrom = WindowInsets.imeAnimationSource
+        val imeTo = WindowInsets.imeAnimationTarget
+        val density = LocalDensity.current
+        // The keyboard on its way up or up: Search's page then takes only its own height.
+        val typing by remember(searching, density) { derivedStateOf { searching && ime.getBottom(density) > 0 } }
         Column(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .then(if (typing) Modifier.padding(bottom = 16.dp) else Modifier.height(PAGE_HEIGHT))
+                .layout { measurable, constraints ->
+                    val fixed = PAGE_HEIGHT.roundToPx().coerceIn(constraints.minHeight, constraints.maxHeight)
+                    // How far up the keyboard is, 0 to 1 - read here, so following it only lays
+                    // the sheet out again.
+                    val from = imeFrom.getBottom(this)
+                    val to = imeTo.getBottom(this)
+                    val up = when {
+                        !searching -> 0f
+                        // Up already and only changing size (letters to emoji): it stays up.
+                        from > 0 && to > 0 -> 1f
+                        from + to > 0 -> (ime.getBottom(this).toFloat() / maxOf(from, to)).coerceIn(0f, 1f)
+                        else -> 0f
+                    }
+                    if (up == 0f) {
+                        val placeable = measurable.measure(constraints.copy(minHeight = fixed, maxHeight = fixed))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    } else {
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = fixed))
+                        val short = minOf(placeable.height + 16.dp.roundToPx(), fixed)
+                        val height = (fixed + (short - fixed) * up).toInt().coerceIn(short, fixed)
+                        layout(placeable.width, height) { placeable.place(0, 0) }
+                    }
+                }
                 .padding(horizontal = 16.dp)
         ) {
             // On a page, back (the gesture too) returns to the menu instead of closing it.

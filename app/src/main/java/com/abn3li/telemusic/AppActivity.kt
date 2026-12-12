@@ -74,6 +74,7 @@ class AppActivity : ComponentActivity() {
             // the dark theme as well.
             val playerBars = SystemBarsState.playerOpen
             val menuOpen = SystemBarsState.menuOpen
+            val layerDim = SystemBarsState.layerDim
             SideEffect {
                 WindowCompat.getInsetsController(window, view).apply {
                     isAppearanceLightStatusBars = lightStatusIcons
@@ -82,8 +83,9 @@ class AppActivity : ComponentActivity() {
                 val bar = if (lightBars) android.graphics.Color.WHITE else android.graphics.Color.BLACK
                 window.decorView.setBackgroundColor(bar)
                 // A see-through bar already shows the menu's dim drawn under it.
-                fun withMenuDim(color: Int) = if (menuOpen && color != android.graphics.Color.TRANSPARENT)
-                    androidx.core.graphics.ColorUtils.blendARGB(color, android.graphics.Color.BLACK, MENU_DIM) else color
+                val barDim = 1f - (1f - (if (menuOpen) MENU_DIM else 0f)) * (1f - layerDim)
+                fun withMenuDim(color: Int) = if (barDim > 0f && color != android.graphics.Color.TRANSPARENT)
+                    androidx.core.graphics.ColorUtils.blendARGB(color, android.graphics.Color.BLACK, barDim) else color
                 // The open player shows through both bars: its cover at the top, its colours below.
                 @Suppress("DEPRECATION")
                 window.statusBarColor = withMenuDim(when {

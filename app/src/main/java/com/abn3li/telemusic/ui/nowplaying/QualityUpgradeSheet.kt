@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.quality.*
+import com.abn3li.telemusic.ui.library.InAppSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -163,7 +164,6 @@ private fun QualityBars(moving: Boolean) {
 }
 
 /** Live transfer details belong to this song, without sending the listener away from playback. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
     val status = qualityStatus(song, active = true)
@@ -198,11 +198,10 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
         else -> "Original · Telegram"
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    InAppSheet(onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         containerColor = Color(0xFF1C1C1E), contentColor = Color.White,
-        contentWindowInsets = { WindowInsets(0) }, dragHandle = null) {
+        dragHandle = null) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(32.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f)))

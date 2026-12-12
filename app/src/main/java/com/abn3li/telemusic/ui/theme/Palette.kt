@@ -2,6 +2,7 @@ package com.abn3li.telemusic.ui.theme
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -93,6 +94,8 @@ object SystemBarsState {
     var playerOpen by mutableStateOf(false)
     // A long-press menu is up: the bars darken with the page behind it.
     var menuOpen by mutableStateOf(false)
+    // An alert's dim over the app, 0 to 1 as it fades: the bars darken with it.
+    var layerDim by mutableFloatStateOf(0f)
     var onboardingOpen by mutableStateOf(false)
     // Settings-style pages on screen (a page fading out and the next fading in can overlap).
     var groupedPages by mutableIntStateOf(0)

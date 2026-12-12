@@ -890,8 +890,7 @@ private fun NowPlayingContent(
             }
         }
 
-        // The ••• menu's dim, drawn here over the whole player - up through the status bar, which
-        // the menu's own window doesn't reach (its dim stopped short, leaving a bright strip).
+        // The ••• menu's dim, drawn here over the whole player - up through the status bar.
         val menuDim by animateFloatAsState(if (overflowSong != null) 0.32f else 0f, tween(250), label = "menuDim")
         if (menuDim > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = menuDim) })
 

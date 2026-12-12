@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,10 +24,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -39,8 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
 
 // Centered alert, used for every confirmation/input dialog in the app.
 internal val AlertColor: Color
@@ -69,10 +83,9 @@ internal fun AppAlert(
     message: String? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // Opened from a list row, the window would inherit that row's pin: a focused field here
-        // pins the row, and closing the window releases it twice and crashes. Keep it unpinned.
-        CompositionLocalProvider(LocalPinnableContainer provides null) {
+    // Drawn in the app's own window: a window of its own cost a stutter on every open and close.
+    ContextMenuLayer(onDismissRequest = onDismiss, motion = AlertMotion) {
+        AlertLayer(onDismiss) {
         Column(
             Modifier
                 .width(290.dp)
@@ -111,13 +124,62 @@ internal fun AppAlert(
     }
 }
 
+private class AlertPlace {
+    var card: LayoutCoordinates? = null
+    var bounds = Rect.Zero
+}
+
+/**
+ * Centres [card] between the system bars, like the alert window it replaces: a tap outside it
+ * dismisses, and nothing under it takes touches. When the keyboard would cover the field being
+ * typed in, the card moves up just enough to show it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlertLayer(onDismiss: () -> Unit, card: @Composable () -> Unit) {
+    val leaving = LocalLayerLeaving.current
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val ime = WindowInsets.ime
+    val bars = WindowInsets.systemBars
+    val place = remember { AlertPlace() }
+    var focused by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Layout(
+        content = {
+            Box(Modifier.onPlaced { place.card = it }.onFocusedBoundsChanged { focused = it }) { card() }
+        },
+        modifier = Modifier.fillMaxSize().then(
+            if (leaving) Modifier
+            else Modifier.pointerInput(Unit) {
+                detectTapGestures { if (!place.bounds.contains(it)) latestDismiss() }
+            }
+        )
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val top = bars.getTop(this@Layout)
+            val bottom = constraints.maxHeight - bars.getBottom(this@Layout)
+            var y = top + (bottom - top - placeable.height) / 2
+            val field = focused
+            val inCard = place.card
+            if (field != null && inCard != null && field.isAttached && inCard.isAttached) {
+                val fieldBottom = y + inCard.localBoundingBoxOf(field, clipBounds = false).bottom.roundToInt()
+                val visible = constraints.maxHeight - ime.getBottom(this@Layout)
+                if (fieldBottom > visible) y -= fieldBottom - visible
+            }
+            val x = (constraints.maxWidth - placeable.width) / 2
+            place.bounds = Rect(x.toFloat(), y.toFloat(), (x + placeable.width).toFloat(), (y + placeable.height).toFloat())
+            placeable.place(x, y)
+        }
+    }
+}
+
 @Composable
 private fun AlertButton(action: AlertAction, modifier: Modifier) {
     val color = if (action.destructive) DestructiveRed else AppAccent
     Box(
         modifier
             .height(46.dp)
-            .clickable(enabled = action.enabled && !action.loading, onClick = action.onClick)
+            .clickable(enabled = action.enabled && !action.loading && !LocalLayerLeaving.current, onClick = action.onClick)
             .alpha(if (action.enabled) 1f else 0.35f),
         contentAlignment = Alignment.Center
     ) {
