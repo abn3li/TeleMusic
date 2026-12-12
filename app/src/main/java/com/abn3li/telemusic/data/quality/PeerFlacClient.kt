@@ -230,8 +230,7 @@ internal class PeerFlacClient(
                             candidateUpdates.trySend(Unit)
                             candidateVersion.value += 1
                             // Start quickly, while the same bounded search still gathers backups.
-                            if ((recordingMatches(candidate.filename, recording) && candidate.duration > 0 &&
-                                kotlin.math.abs(candidate.duration * 1000L - recording.durationMs) <= 2500) ||
+                            if (StrongFlacMatch.of(candidate, recording) ||
                                 (System.nanoTime() - searchStartedAt) / 1_000_000 >= searchWindowMs) {
                                 chooseFirstUploader()
                             }
@@ -282,8 +281,7 @@ internal class PeerFlacClient(
     }
 
     private fun candidateOrder(recording: FlacTarget) = compareByDescending<FlacCandidate> {
-        recordingMatches(it.filename, recording) && it.duration > 0 &&
-            kotlin.math.abs(it.duration * 1000L - recording.durationMs) <= 2500
+        StrongFlacMatch.of(it, recording)
     }.thenByDescending { it.speed }.thenBy { it.queueLength > 0 }.thenBy { it.size }
 
     private fun orderedCandidates(recording: FlacTarget) = candidates.values.sortedWith(candidateOrder(recording))

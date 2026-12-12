@@ -2,11 +2,10 @@ package com.abn3li.telemusic.playback
 
 import com.abn3li.telemusic.data.quality.FlacCandidate
 import com.abn3li.telemusic.data.quality.FlacTarget
-import com.abn3li.telemusic.data.quality.recordingMatches
+import com.abn3li.telemusic.data.quality.StrongFlacMatch
 
 private fun strongFlacBackup(candidate: FlacCandidate, target: FlacTarget): Boolean =
-    recordingMatches(candidate.filename, target) && candidate.duration > 0 &&
-        kotlin.math.abs(candidate.duration * 1000L - target.durationMs) <= 2500
+    StrongFlacMatch.of(candidate, target)
 
 /** A ranking estimate only. The existing verified frame coverage still owns the switch. */
 internal fun estimatedFlacBufferSeconds(candidate: FlacCandidate, target: FlacTarget,

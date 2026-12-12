@@ -293,3 +293,21 @@ internal fun verifiedRecording(header: FlacHeader, target: FlacTarget, path: Str
         else containsWords(artist, artistWords(target.artist))
     return titleMatches && artistMatches && creditsMatch(title, target, artist)
 }
+
+/**
+ * Whether [candidate] is this exact recording at the right length. Name matching is slow text
+ * work and the results are ranked many times a second while a FLAC downloads, so each file is
+ * checked once per song and remembered.
+ */
+internal object StrongFlacMatch {
+    private var target: FlacTarget? = null
+    private val known = HashMap<String, Boolean>()
+
+    @Synchronized fun of(candidate: FlacCandidate, recording: FlacTarget): Boolean {
+        if (target != recording || known.size > 4000) { target = recording; known.clear() }
+        return known.getOrPut(candidate.filename + '\u0000' + candidate.duration) {
+            recordingMatches(candidate.filename, recording) && candidate.duration > 0 &&
+                kotlin.math.abs(candidate.duration * 1000L - recording.durationMs) <= 2500
+        }
+    }
+}
