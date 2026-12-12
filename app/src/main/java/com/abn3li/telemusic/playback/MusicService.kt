@@ -88,12 +88,17 @@ class MusicService : MediaLibraryService() {
 
         val defaultSources = DefaultMediaSourceFactory(dataSourceFactory,
             FlacStreamingExtractorsFactory(extractorsFactory))
-        // An addon's HLS link may not end in .m3u8, so the player is told what it is.
+        // An addon's HLS or DASH link may not end in .m3u8 or .mpd, so the player is told what it is.
         val mediaSourceFactory = object : androidx.media3.exoplayer.source.MediaSource.Factory by defaultSources {
             override fun createMediaSource(mediaItem: MediaItem): androidx.media3.exoplayer.source.MediaSource {
                 val config = mediaItem.localConfiguration
-                val item = if (config != null && config.mimeType == null && AddonStreams.isHls(config.uri))
-                    mediaItem.buildUpon().setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8).build() else mediaItem
+                val type = when {
+                    config == null || config.mimeType != null -> null
+                    AddonStreams.isHls(config.uri) -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                    AddonStreams.isDash(config.uri) -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+                    else -> null
+                }
+                val item = if (type != null) mediaItem.buildUpon().setMimeType(type).build() else mediaItem
                 return defaultSources.createMediaSource(item)
             }
         }

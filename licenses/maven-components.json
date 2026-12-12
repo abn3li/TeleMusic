@@ -756,6 +756,20 @@
     "empty_artifact": false
   },
   {
+    "coordinate": "androidx.media3:media3-exoplayer-dash:1.4.0",
+    "artifact_sha256": "3940c66935d718d07abaae05b11ab89751b300b7cee4b8ada1ba9510e7362759",
+    "license": "Apache-2.0",
+    "declared_licenses": [
+      "The Apache Software License, Version 2.0"
+    ],
+    "notice": "licenses/maven/androidx.media3-media3-exoplayer-dash-1.4.0.txt",
+    "notice_sha256": "b466a4bd103c2e3fb33af52e3cc587c8b5d09e123723e413e654c69f8a4d78fe",
+    "source_url": "https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-dash/1.4.0/media3-exoplayer-dash-1.4.0-sources.jar",
+    "source_sha256": "64417bdc5597043621ad689117b18f76515426c31bd6e0b4dd4815a47041565e",
+    "source_file": "build/licensing/sources/androidx.media3-media3-exoplayer-dash-1.4.0-sources.jar",
+    "empty_artifact": false
+  },
+  {
     "coordinate": "androidx.media3:media3-exoplayer-hls:1.4.0",
     "artifact_sha256": "43546b6b2ef0c2816f5d3af181c2179a5c1bddb9df85b7b84b3428cd37c887de",
     "license": "Apache-2.0",

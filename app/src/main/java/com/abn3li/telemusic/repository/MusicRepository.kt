@@ -909,7 +909,7 @@ class MusicRepository(
                 !addon.enabled -> PlaybackResolution.Unplayable("${addon.manifest.name} is turned off in Settings > Addons")
                 else -> PlaybackResolution.Unplayable("${addon.manifest.name} didn't give a link to play")
             }
-        com.abn3li.telemusic.playback.AddonStreams.register(stream.url, stream.hls)
+        com.abn3li.telemusic.playback.AddonStreams.register(stream.url, stream.hls, stream.dash)
         return PlaybackResolution.Playable(Uri.parse(stream.url))
     }
 

@@ -12,9 +12,11 @@ object AddonStreams {
     private val links = Collections.synchronizedSet(LinkedHashSet<String>())
     private val hlsLinks = Collections.synchronizedSet(LinkedHashSet<String>())
     private val hlsHosts = Collections.synchronizedSet(HashSet<String>())
+    private val dashLinks = Collections.synchronizedSet(LinkedHashSet<String>())
 
-    fun register(url: String, hls: Boolean) {
+    fun register(url: String, hls: Boolean, dash: Boolean = false) {
         trim(links); links.add(url)
+        if (dash) { trim(dashLinks); dashLinks.add(url) }
         if (hls) {
             trim(hlsLinks); hlsLinks.add(url)
             Uri.parse(url).host?.let(hlsHosts::add)
@@ -28,6 +30,9 @@ object AddonStreams {
 
     /** An HLS playlist: the player needs telling, as its link may not end in .m3u8. */
     fun isHls(uri: Uri): Boolean = hlsLinks.isNotEmpty() && uri.toString() in hlsLinks
+
+    /** A DASH manifest (.mpd): the player needs telling, as its link may not end in .mpd. */
+    fun isDash(uri: Uri): Boolean = dashLinks.isNotEmpty() && uri.toString() in dashLinks
 
     private fun trim(set: MutableSet<String>) {
         if (set.size < MAX) return
