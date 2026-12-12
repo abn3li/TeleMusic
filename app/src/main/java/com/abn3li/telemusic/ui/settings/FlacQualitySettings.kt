@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.settings
 
+import androidx.compose.ui.draw.alpha
 import com.abn3li.telemusic.ui.theme.appFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -42,14 +43,19 @@ internal fun FlacQualitySettingsGroup(showHeader: Boolean = true, builtIn: Boole
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     if (!builtIn) { if (showHeader) GroupHeader("Audio Quality") else GroupHeader("Downloads") }
-    GroupCard {
+    // Off, and greyed, while External Addons is on.
+    val external by app.addons.upgradeEnabled.collectAsState()
+    val resting = builtIn && external
+    GroupCard(Modifier.alpha(if (resting) 0.4f else 1f)) {
         GroupRow(title = if (builtIn) "FLAC Upgrade" else "Automatic FLAC Upgrade",
             desc = if (builtIn) "No Debrid required" else if (showHeader) null else "Uses a lot of data",
             badge = if (builtIn) "Built-in" else null,
             icon = { GroupIcon(Icons.Rounded.GraphicEq, Color(0xFF30D158)) },
             trailing = {
-                GroupSwitch(preferences.enabled, { enabled ->
-                    if (enabled && !preferences.hasAccount) { username = ""; password = ""; error = null; accountOpen = true }
+                // The whole card is already greyed while it rests, so the switch isn't dimmed twice.
+                GroupSwitch(preferences.enabled && !resting, onCheckedChange = { enabled ->
+                    if (resting) Unit
+                    else if (enabled && !preferences.hasAccount) { username = ""; password = ""; error = null; accountOpen = true }
                     else scope.launch { withContext(Dispatchers.IO) { app.flacUpgradeStore.setEnabled(enabled) } }
                 })
             })
@@ -57,9 +63,10 @@ internal fun FlacQualitySettingsGroup(showHeader: Boolean = true, builtIn: Boole
         GroupRow(title = "Soulseek Account",
             icon = { GroupIcon(Icons.Rounded.Person, Color(0xFF0A84FF)) },
             trailing = { GroupValue(preferences.username.ifBlank { "Set Up" }) },
-            onClick = { username = preferences.username; password = ""; error = null; accountOpen = true })
+            onClick = { if (!resting) { username = preferences.username; password = ""; error = null; accountOpen = true } })
     }
-    if (builtIn) GroupFooter("Uses a lot of data. Wi-Fi recommended.")
+    if (builtIn) GroupFooter(if (resting) "Off while External Addons is on. FLAC copies already saved still play."
+        else "Uses a lot of data. Wi-Fi recommended.")
     else if (showHeader) SettingsNote("Quality upgrades use a lot of mobile data. Wi-Fi is recommended.")
     if (accountOpen) AppAlert(
         title = "Soulseek Account",

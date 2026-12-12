@@ -38,6 +38,8 @@ internal class FlacUpgradeController(
     private var addonInfo: AddonCopyInfo? = null
     // Addons are asked only when some are installed and their switch is on.
     private val addonsOn get() = app.addons.hasAddons && app.addons.upgradeEnabled.value
+    // Soulseek rests while External Addons is on: no sign-in, no searches, no connection kept.
+    private val soulseekOn get() = store.preferences.value.enabled && !app.addons.upgradeEnabled.value
 
     /** The song plays from its upgrade now: a FLAC stream or an addon's copy. */
     private fun upgradedUri(uri: Uri?) = uri?.scheme == "quality" || (addonUri != null && uri?.toString() == addonUri)
@@ -58,18 +60,19 @@ internal class FlacUpgradeController(
     init {
         store.addonsActive = { addonsOn }
         scope.launch {
-            store.preferences.collect {
-                android.util.Log.i("FlacTransfer", "Upgrade settings; enabled=${it.enabled}; hasAccount=${it.hasAccount}")
-                if (!it.enabled || clientUser != null && clientUser != it.username) {
-                    // An addon's copy isn't Soulseek's to undo.
-                    if (addonUri == null) fallback()
+            kotlinx.coroutines.flow.combine(store.preferences, app.addons.upgradeEnabled) { p, external -> p to external }.collect { (it, external) ->
+                val on = it.enabled && !external
+                android.util.Log.i("FlacTransfer", "Upgrade settings; enabled=${it.enabled}; external=$external; hasAccount=${it.hasAccount}")
+                if (!on || clientUser != null && clientUser != it.username) {
+                    // An addon's copy isn't Soulseek's to undo; nor is a FLAC kept on the phone.
+                    if (addonUri == null && (!it.enabled || cachedKey == null)) fallback()
                     stopRequest()
                     withContext(Dispatchers.IO) { client?.close() }
                     client = null
                     clientUser = null
                     attempted = null
                 }
-                if (it.enabled) onPlayerEvent()
+                if (on || addonsOn) onPlayerEvent()
             }
         }
         // A crashed process can leave only this private temporary directory behind.
@@ -175,7 +178,6 @@ internal class FlacUpgradeController(
             })
             return
         }
-        val soulseekOn = store.preferences.value.enabled
         val youtube = librarySong.youtubeVideoId != null
         if (librarySong.sourceMime?.contains("flac", ignoreCase = true) == true) {
             store.status(item.mediaId, FlacUpgradeStage.LOSSLESS, "Already playing FLAC.")
@@ -191,7 +193,8 @@ internal class FlacUpgradeController(
         val target = FlacTarget(title, artist, librarySong.album, durationMs)
         val cacheToken = withContext(Dispatchers.IO) { app.flacCache.token() }
         // A FLAC kept from an earlier upgrade plays first: it needs no internet.
-        val cached = if (!soulseekOn || !youtube) null else withContext(NonCancellable + Dispatchers.IO) {
+        // Kept FLACs still play while External Addons is on: they need no Soulseek.
+        val cached = if (!store.preferences.value.enabled || !youtube) null else withContext(NonCancellable + Dispatchers.IO) {
             app.flacCache.acquire(item.mediaId, target) {
                 app.workScope.launch(Dispatchers.IO) { app.musicRepository.enforceCacheLimit() }
             }
@@ -378,7 +381,7 @@ internal class FlacUpgradeController(
                 if (otherLength) item.mediaId.toLongOrNull()?.let(app.addons::markMiss)
                 android.util.Log.i("FlacTransfer", if (otherLength) "Addon copy has a different length" else "Addon copy couldn't be downloaded")
                 // Soulseek still gets its turn when it can take this song.
-                if (store.preferences.value.enabled && song.youtubeVideoId != null) return false
+                if (soulseekOn && song.youtubeVideoId != null) return false
                 store.status(item.mediaId, FlacUpgradeStage.UNAVAILABLE,
                     if (otherLength) "${info.name}'s copy is a different length." else "${info.name}'s copy couldn't be downloaded.", addon = info)
                 return true
@@ -398,7 +401,7 @@ internal class FlacUpgradeController(
             withContext(Dispatchers.IO) { app.addons.copies.remove(item.mediaId) }
             item.mediaId.toLongOrNull()?.let { app.addons.forgetMatch(it); app.addons.markMiss(it) }
             app.musicRepository.cacheChanged()
-            if (store.preferences.value.enabled && song.youtubeVideoId != null) return false
+            if (soulseekOn && song.youtubeVideoId != null) return false
             store.status(item.mediaId, FlacUpgradeStage.UNAVAILABLE, "${info.name}'s copy is a different length.", addon = info)
             return true
         }

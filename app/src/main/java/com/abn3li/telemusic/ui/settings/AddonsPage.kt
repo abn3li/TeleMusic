@@ -89,7 +89,7 @@ internal fun AddonsPage(app: TgMusicApp, onBack: () -> Unit) {
                     GroupRow(title = "Telegram songs", trailing = { GroupSwitch(upgradeTelegram, repo::setUpgradeTelegram) })
                 }
             }
-            GroupFooter("Addons have priority over Soulseek when both are on.")
+            GroupFooter(if (upgrade) "Songs no addon has keep their original audio." else "Turning this on turns FLAC Upgrade off.")
         }
         // Offered once External Addons is on, until it's installed.
         if (upgrade && addons.none { RECOMMENDED_HOST in it.host }) item("recommended") {
