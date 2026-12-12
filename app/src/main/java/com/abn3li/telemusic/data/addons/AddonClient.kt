@@ -107,6 +107,8 @@ class AddonClient(
         val url = endpoint(addon.baseUrl, path, addon.query(cellular()) + query) ?: return null
         val (code, json) = get(url, REPLY_LIMIT)
         AddonNotice.parse(json)?.let { onNotice(addon.manifest, it) }
+        // Busy or broken isn't "I don't have it": the song is asked again later.
+        if (code == 429 || code >= 500) throw AddonException("The addon is busy right now.")
         return json.takeIf { code in 200..299 }
     }
 

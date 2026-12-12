@@ -350,7 +350,7 @@ class AddonRepository(context: Context) {
 
     // ---- Failures stay contained ----
 
-    private class Failures(var count: Int, var pausedUntil: Long)
+    private class Failures(var count: Int, var pausedUntil: Long, var slow: Int = 0)
     private val failures = ConcurrentHashMap<String, Failures>()
 
     /** An addon that couldn't be reached several times in a row is left alone for a while. */
@@ -363,11 +363,12 @@ class AddonRepository(context: Context) {
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             onFail()
-            // Slow on one song isn't down: only a server that can't be reached is paused.
-            if ((e as? AddonException)?.unreachable == true) {
-                val f = failures.getOrPut(addon.id) { Failures(0, 0) }
-                f.count++
-                if (f.count >= PAUSE_AFTER_FAILURES) { f.pausedUntil = System.currentTimeMillis() + PAUSE_MS; f.count = 0 }
+            // A server that can't be reached is paused soon; one that's slow or busy only after
+            // many misses in a row, so a single slow song doesn't stop the rest.
+            val f = failures.getOrPut(addon.id) { Failures(0, 0) }
+            if ((e as? AddonException)?.unreachable == true) f.count++ else f.slow++
+            if (f.count >= PAUSE_AFTER_FAILURES || f.slow >= PAUSE_AFTER_SLOW) {
+                f.pausedUntil = System.currentTimeMillis() + PAUSE_MS; f.count = 0; f.slow = 0
             }
             null
         }
@@ -397,6 +398,7 @@ class AddonRepository(context: Context) {
         // A song waiting to start can't wait as long as one already playing.
         private const val PLAY_BUDGET_MS = 25_000L
         private const val PAUSE_AFTER_FAILURES = 4
+        private const val PAUSE_AFTER_SLOW = 8
         private const val PAUSE_MS = 3 * 60 * 1000L
         private const val MISS_MEMORY_MS = 60 * 60 * 1000L
         private val SYNCED_LINE = Regex("\\[\\d+:\\d+(\\.\\d+)?]")
