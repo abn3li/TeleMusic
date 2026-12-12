@@ -8,6 +8,7 @@ import com.abn3li.telemusic.data.settings.ThemeMode
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -60,43 +61,7 @@ class AppActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> true
                 ThemeMode.SYSTEM -> !isSystemInDarkTheme()
             }
-            // Status and navigation bar icons: dark on the light theme, light on the dark one.
-            val view = LocalView.current
-            // Read here, not inside the effect, so opening or closing the player re-runs it.
-            // The open player and the welcome pages are always dark, so the bars around them are too.
-            val heroPage = SystemBarsState.heroPages > 0
-            val frostedHeaderPage = SystemBarsState.frostedHeaderPages > 0
-            val lightBars = light && !SystemBarsState.playerOpen && !SystemBarsState.onboardingOpen
-            // An artist's photo under the status bar keeps its icons light, in either theme.
-            val lightStatusIcons = lightBars && !(heroPage && SystemBarsState.heroesOverPhoto.isNotEmpty())
-            val groupedPage = SystemBarsState.groupedPages > 0
-            // Read here too (not only inside the effect), so opening the player re-runs it in
-            // the dark theme as well.
-            val playerBars = SystemBarsState.playerOpen
-            val menuOpen = SystemBarsState.menuOpen
-            val layerDim = SystemBarsState.layerDim
-            SideEffect {
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = lightStatusIcons
-                    isAppearanceLightNavigationBars = lightBars
-                }
-                val bar = if (lightBars) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                window.decorView.setBackgroundColor(bar)
-                // A see-through bar already shows the menu's dim drawn under it.
-                val barDim = 1f - (1f - (if (menuOpen) MENU_DIM else 0f)) * (1f - layerDim)
-                fun withMenuDim(color: Int) = if (barDim > 0f && color != android.graphics.Color.TRANSPARENT)
-                    androidx.core.graphics.ColorUtils.blendARGB(color, android.graphics.Color.BLACK, barDim) else color
-                // The open player shows through both bars: its cover at the top, its colours below.
-                @Suppress("DEPRECATION")
-                window.statusBarColor = withMenuDim(when {
-                    playerBars || heroPage || frostedHeaderPage -> android.graphics.Color.TRANSPARENT
-                    lightBars && groupedPage -> LightPalette.groupedBackground.toArgb()
-                    else -> bar
-                })
-                @Suppress("DEPRECATION")
-                // See-through everywhere: the pages and the open player run under the navigation bar.
-                window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            }
+            SystemBarColors(light)
             TgMusicTheme(light = light) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     TgMusicNavGraph()
@@ -104,6 +69,50 @@ class AppActivity : ComponentActivity() {
                 StartupUpdatePrompt()
                 com.abn3li.telemusic.ui.library.SameSongPrompt(app)
             }
+        }
+    }
+
+    /** The system bars' colours and icons, following the theme, the player, the page and any dim
+     * over the app. A composable of its own, so following an alert's dim as it fades re-runs only
+     * this, not the root of the whole app. */
+    @Composable
+    private fun SystemBarColors(light: Boolean) {
+        // Status and navigation bar icons: dark on the light theme, light on the dark one.
+        val view = LocalView.current
+        // Read here, not inside the effect, so opening or closing the player re-runs it.
+        // The open player and the welcome pages are always dark, so the bars around them are too.
+        val heroPage = SystemBarsState.heroPages > 0
+        val frostedHeaderPage = SystemBarsState.frostedHeaderPages > 0
+        val lightBars = light && !SystemBarsState.playerOpen && !SystemBarsState.onboardingOpen
+        // An artist's photo under the status bar keeps its icons light, in either theme.
+        val lightStatusIcons = lightBars && !(heroPage && SystemBarsState.heroesOverPhoto.isNotEmpty())
+        val groupedPage = SystemBarsState.groupedPages > 0
+        // Read here too (not only inside the effect), so opening the player re-runs it in
+        // the dark theme as well.
+        val playerBars = SystemBarsState.playerOpen
+        val menuOpen = SystemBarsState.menuOpen
+        val layerDim = SystemBarsState.layerDim
+        SideEffect {
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = lightStatusIcons
+                isAppearanceLightNavigationBars = lightBars
+            }
+            val bar = if (lightBars) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+            window.decorView.setBackgroundColor(bar)
+            // A see-through bar already shows the menu's dim drawn under it.
+            val barDim = 1f - (1f - (if (menuOpen) MENU_DIM else 0f)) * (1f - layerDim)
+            fun withMenuDim(color: Int) = if (barDim > 0f && color != android.graphics.Color.TRANSPARENT)
+                androidx.core.graphics.ColorUtils.blendARGB(color, android.graphics.Color.BLACK, barDim) else color
+            // The open player shows through both bars: its cover at the top, its colours below.
+            @Suppress("DEPRECATION")
+            window.statusBarColor = withMenuDim(when {
+                playerBars || heroPage || frostedHeaderPage -> android.graphics.Color.TRANSPARENT
+                lightBars && groupedPage -> LightPalette.groupedBackground.toArgb()
+                else -> bar
+            })
+            @Suppress("DEPRECATION")
+            // See-through everywhere: the pages and the open player run under the navigation bar.
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
     }
 
