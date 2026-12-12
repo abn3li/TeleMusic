@@ -73,11 +73,13 @@ internal fun QualityUpgradeButton(song: SongEntity, active: Boolean, onClick: ()
     held[0] = nextHeld
     // An addon's copy that isn't lossless is named by its addon instead.
     val label = status.addon?.takeIf { status.stage == FlacUpgradeStage.LOSSLESS && !it.lossless }?.name ?: steady
-    // An addon's copy downloading has no percentage, but it's upgrading all the same.
-    val upgrading = label.startsWith("Upgrading") || status.addon != null &&
+    // An addon's copy downloading has no percentage; it's an upgrade only when the copy is lossless.
+    val addonCopying = status.addon != null &&
         (status.stage == FlacUpgradeStage.BUFFERING || status.stage == FlacUpgradeStage.PREPARING)
+    val lossyCopy = addonCopying && status.addon?.lossless == false
+    val upgrading = !lossyCopy && (label.startsWith("Upgrading") || addonCopying)
     val lossless = status.stage == FlacUpgradeStage.LOSSLESS && label == "Lossless"
-    val shown = if (upgrading) "Upgrading Quality" else label
+    val shown = if (upgrading) "Upgrading Quality" else if (lossyCopy) "Switching\u2026" else label
     // Moves only while the player is open and a copy is on its way; still once it's lossless.
     val moving = active && upgrading
     // One glint when the switch lands while you watch, not when the player opens on it.
