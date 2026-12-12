@@ -31,6 +31,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.border
 import com.abn3li.telemusic.data.local.displayArtwork
 import androidx.compose.ui.graphics.Brush
@@ -303,7 +307,8 @@ fun HomeScreen(
                         ) {
                             ArtistAvatar(artist.albumArtUrl, 84, Modifier.feedArtworkBorder(CircleShape))
                             Spacer(Modifier.height(8.dp))
-                            Text(artist.artist, color = ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(artist.artist, color = ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.oneLine(LocalTextStyle.current.lineHeight, 13.sp))
                         }
                     }
                 }
@@ -652,6 +657,7 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
         if (atStart) rowState.scrollToItem(0)
     }
     val playback = LocalCollectionPlayback.current
+    val captionLine = LocalTextStyle.current.lineHeight
     LazyRow(state = rowState, modifier = ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         itemsIndexed(songs, key = { _, s -> s.telegramMessageId }) { index, song ->
             val current = playback.isCurrent(song.telegramMessageId, null)
@@ -661,8 +667,10 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
                     if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(6.dp))
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(song.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.oneLine(captionLine, 13.sp))
+                Text(song.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.oneLine(captionLine, 13.sp))
             }
         }
     }
@@ -1020,10 +1028,27 @@ private data class HomeCoverEntry(val artwork: String?, val title: String, val s
 @Composable
 private fun CoverCaption(entry: HomeCoverEntry, current: Boolean, top: Dp) {
     Text(entry.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, lineHeight = 17.sp,
-        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = top))
+        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = top).oneLine(17.sp, 13.sp))
     if (!entry.subtitle.isNullOrBlank()) Text(entry.subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f),
-        fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.oneLine(16.sp, 13.sp))
 }
+
+/**
+ * Keeps a one-line name at the height of its [lineHeight] line whatever script it's in. A font
+ * taller than the line (Arabic) gets room added above and below so its letters aren't cut,
+ * which made the whole row taller - and moved every shelf under it - each time such a name
+ * scrolled into view. Here the name draws centred over the same line instead.
+ */
+private fun Modifier.oneLine(lineHeight: TextUnit, fontSize: TextUnit): Modifier =
+    if (!lineHeight.isSp || !fontSize.isSp) this else layout { measurable, constraints ->
+        // The line as Text works it out: with a large font size set on the phone, the line keeps
+        // its proportion to the text instead of scaling on its own.
+        val linePx = if (fontScale > 1.05f) lineHeight.value / fontSize.value * fontSize.toPx() else lineHeight.toPx()
+        val line = kotlin.math.ceil(linePx).toInt()
+        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val height = minOf(placeable.height, line)
+        layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+    }
 
 /** A mixed YouTube shelf: one row of covers; songs play and collections open in place. */
 @Composable
