@@ -1183,9 +1183,11 @@ private fun TranslationLine(text: String, isActive: Boolean, distance: Int, blur
         style = TranslationStyle.copy(fontFamily = appFontFamily),
         modifier = Modifier
             .fillMaxWidth()
+            // Moved up before the fade's layer, so the layer moves with it: inside the layer, the
+            // top of the line went past its edge and was cut off - the tops of Arabic letters.
+            .offset(y = (-6).dp)
             .graphicsLayer { this.alpha = alpha }
             .padding(start = LINE_PADDING_H, end = LINE_PADDING_H, bottom = LINE_PADDING_V)
-            .offset(y = (-6).dp)
             .then(if (blurRadius > 0.2.dp) Modifier.blur(blurRadius, BlurredEdgeTreatment.Unbounded) else Modifier)
     )
 }
