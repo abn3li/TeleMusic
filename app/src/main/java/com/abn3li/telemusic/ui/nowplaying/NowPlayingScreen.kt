@@ -56,6 +56,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreHoriz
+import com.abn3li.telemusic.ui.library.LibraryMenuDivider
+import com.abn3li.telemusic.ui.library.LibraryMenuItem
+import com.abn3li.telemusic.ui.library.LibraryFloatingMenu
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Star
@@ -781,6 +786,8 @@ private fun NowPlayingContent(
                     onOpenManualSearch = { showManualLyricsDialog = true },
                     onOpenLyricsSource = { showLyricsSourceDialog = true },
                     onCollapse = onCollapse,
+                    onOpenArtist = onOpenArtist,
+                    onOpenAlbum = onOpenAlbum,
                     onClipShowing = { clipShowing = it },
                     coverHidden = coverFlying,
                     onCoverHeight = onCoverHeight,
@@ -964,6 +971,8 @@ private fun PlayerPageArea(
     onOpenLyricsSource: () -> Unit,
     // Closes the player before a suggestion's menu opens an artist or album page.
     onCollapse: () -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenAlbum: (String) -> Unit,
     onClipShowing: (Boolean) -> Unit,
     // The player is growing out of the mini player with its own flying copy of the cover.
     coverHidden: () -> Boolean,
@@ -1089,14 +1098,7 @@ private fun PlayerPageArea(
                     modifier = if (isExpanded && visualsActive) Modifier.softEdgedMarquee() else Modifier
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = song?.artist ?: "",
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 18.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    ArtistNameButton(song?.artist.orEmpty(), song?.album, 18.sp, onOpenArtist, onOpenAlbum, Modifier.weight(1f))
                 }
                 state.errorMessage?.let { error ->
                     Text(
@@ -1167,13 +1169,7 @@ private fun PlayerPageArea(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = song?.artist ?: "",
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 14.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                ArtistNameButton(song?.artist.orEmpty(), song?.album, 14.5.sp, onOpenArtist, onOpenAlbum)
             }
             PlayerActionButtons(
                 isFavorite = song?.isFavorite == true,
@@ -1326,6 +1322,64 @@ private fun PlayerPageArea(
                     modifier = Modifier.fillMaxSize(),
                     onError = { coverFailures++ }
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The artist's name under the title: a tap opens a small menu under it, to go to the artist's
+ * page (the first one named, when there are several) or the album's.
+ */
+@Composable
+private fun ArtistNameButton(
+    artist: String,
+    album: String?,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    onOpenArtist: (String) -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var open by remember { mutableStateOf(false) }
+    var heightPx by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+    val highlight by animateFloatAsState(if (open) 0.12f else 0f, tween(160), label = "artistHighlight")
+    Box(modifier) {
+        Text(
+            text = artist,
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = fontSize,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                // The tap area and highlight reach 6dp past the name; the name itself stays put.
+                .offset(x = (-6).dp)
+                .clip(RoundedCornerShape(7.dp))
+                .drawBehind { if (highlight > 0f) drawRect(Color.White, alpha = highlight) }
+                .clickable(
+                    enabled = artist.isNotBlank(),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { open = true }
+                .padding(horizontal = 6.dp)
+                .onSizeChanged { heightPx = it.height }
+        )
+        LibraryFloatingMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            alignStart = true,
+            offsetYPx = heightPx + with(density) { 6.dp.roundToPx() }
+        ) {
+            LibraryMenuItem("Go to Artist", Icons.Rounded.Person) {
+                open = false
+                onOpenArtist(artist.split(',', '&', ';').first().trim().ifEmpty { artist })
+            }
+            album?.takeIf { it.isNotBlank() }?.let { name ->
+                LibraryMenuDivider()
+                LibraryMenuItem("Go to Album", Icons.Rounded.Album) {
+                    open = false
+                    onOpenAlbum(name)
+                }
             }
         }
     }
