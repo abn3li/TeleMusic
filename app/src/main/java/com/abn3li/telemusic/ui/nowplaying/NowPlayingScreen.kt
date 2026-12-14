@@ -134,6 +134,10 @@ private fun lerpFloat(start: Float, stop: Float, fraction: Float) = start + (sto
  * over the same stretch). */
 const val CARD_BLEND = 0.12f
 
+/** With an animated cover playing, the moving still cover fades in over it from here to fully
+ * open, instead of replacing it in one frame (the clip and the still picture differ). */
+private const val CLIP_HANDOFF = 0.85f
+
 /** Below this share of the movement the dock is drawn over the card, the mini player fading in
  * over it (from here down to [CARD_BLEND]) as the card shrinks underneath. */
 const val DOCK_OVER_CARD = 0.3f
@@ -422,6 +426,10 @@ fun PlayerSheetOverlay(
     // Only the cover travels: it grows out of the mini player's thumbnail into the open player's
     // cover as the card grows. The title, artist and buttons just crossfade with the card.
     val coverFlying = { growing() && onCoverPage && flyingReady }
+    // An animated cover playing on the open player: it stays in view near the open end while the
+    // still cover fades in over it.
+    var clipOnCover by remember { mutableStateOf(false) }
+    val ownCoverHidden = { coverFlying() && !(clipOnCover && expansionFraction.value > CLIP_HANDOFF) }
     val textFlying = { false }
     val miniBusy = stableState.isBuffering || stableState.loadingSongId == stableState.song?.telegramMessageId
     val latestBusy by rememberUpdatedState(miniBusy)
@@ -451,8 +459,9 @@ fun PlayerSheetOverlay(
         onOpenArtist = { artist -> collapse(); onOpenArtist(artist) },
         onOpenAlbum = { album -> collapse(); onOpenAlbum(album) },
         growing = growing,
-        coverFlying = coverFlying,
+        coverFlying = ownCoverHidden,
         onCoverPage = { onCoverPage = it },
+        onClipOnCover = { clipOnCover = it },
         onCoverHeight = { transition.coverHeightPx = it },
         modifier = Modifier
             // Above the dock once it has grown past the mini player; below it near the mini
@@ -543,7 +552,8 @@ fun PlayerSheetOverlay(
                     val top = cardTop + lerpFloat((mini.height - miniArtSide) / 2f, 0f, a)
                     val height = minOf(lerpFloat(miniArtSide, size.height, a), cardBottom - top)
                     val scale = width / size.width
-                    alpha = (e / CARD_BLEND).coerceIn(0f, 1f)
+                    alpha = (e / CARD_BLEND).coerceIn(0f, 1f) *
+                        (if (clipOnCover) ((1f - e) / (1f - CLIP_HANDOFF)).coerceIn(0f, 1f) else 1f)
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = scale
                     scaleY = scale
@@ -635,6 +645,7 @@ private fun NowPlayingContent(
     growing: () -> Boolean,
     coverFlying: () -> Boolean,
     onCoverPage: (Boolean) -> Unit,
+    onClipOnCover: (Boolean) -> Unit,
     onCoverHeight: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -655,6 +666,7 @@ private fun NowPlayingContent(
     val visualsActive = playerVisible
     // The moving background rests while a clip plays: two moving layers would cost twice.
     var clipShowing by remember { mutableStateOf(false) }
+    SideEffect { onClipOnCover(clipShowing && page == PlayerPage.ARTWORK) }
 
     LaunchedEffect(state.song?.telegramMessageId) { showQuality = false }
 
