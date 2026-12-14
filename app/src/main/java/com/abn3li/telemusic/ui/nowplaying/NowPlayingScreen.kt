@@ -263,12 +263,12 @@ private fun FlyingPlayerParts(
         val miniPlay = transition.miniPlay
         val bigPlay = transition.playerPlay
         if (!miniPlay.isEmpty && !bigPlay.isEmpty) {
-            val icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+            val playIcon = if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play
             val side = with(density) { PLAYER_PLAY_DP.dp.toPx() }
             // One copy per look, both centred on the same moving point.
             for (asPlayer in listOf(false, true)) {
                 Icon(
-                    icon, contentDescription = null,
+                    playIcon, contentDescription = null,
                     tint = if (asPlayer) Color.White else ink,
                     modifier = Modifier
                         .size(PLAYER_PLAY_DP.dp)
@@ -1409,7 +1409,7 @@ private fun PlayerActionButtons(
             }
         )
         CircleActionButton(
-            icon = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            icon = if (isFavorite) PlayerIcons.StarFilled else PlayerIcons.Star,
             contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
             inverted = false,
             plain = plain,
@@ -1419,7 +1419,7 @@ private fun PlayerActionButtons(
             }
         )
         CircleActionButton(
-            icon = Icons.Rounded.MoreHoriz,
+            icon = PlayerIcons.More,
             contentDescription = "More options",
             inverted = overflowOpen,
             plain = plain,

@@ -145,14 +145,14 @@ internal fun QueuePage(
                 )
             }
             QueueModeToggle(
-                icon = Icons.Rounded.Shuffle,
+                icon = PlayerIcons.Shuffle,
                 contentDescription = "Shuffle",
                 active = state.isShuffleEnabled,
                 onClick = { viewModel.toggleShuffle() }
             )
             Spacer(Modifier.width(10.dp))
             QueueModeToggle(
-                icon = if (state.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                icon = if (state.repeatMode == RepeatMode.ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
                 contentDescription = "Repeat",
                 active = state.repeatMode != RepeatMode.OFF,
                 onClick = { viewModel.toggleRepeat() }
@@ -633,7 +633,7 @@ private fun QueueRow(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Rounded.DragHandle,
+                        PlayerIcons.DragHandle,
                         contentDescription = "Reorder",
                         tint = Color.White.copy(alpha = 0.34f),
                         modifier = Modifier.size(24.dp)

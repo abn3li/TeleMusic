@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -443,14 +444,14 @@ private fun ClassicMiniPlayer(
             // Pause remains usable during buffering, including a quality upgrade.
             if (state.isBuffering || state.loadingSongId == song.telegramMessageId) {
                 CalmSpinner(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            } else Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            } else Icon(if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
                 if (state.isPlaying) "Pause" else "Play", tint = ink, modifier = Modifier.size(32.dp))
         }
         if (!compact) Spacer(Modifier.width(8.dp))
         if (!compact) Box(Modifier.size(40.dp)
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = state.hasNext,
                 onClick = onNext), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.SkipNext, "Next", tint = ink.copy(alpha = if (state.hasNext) 1f else 0.35f),
+            Icon(PlayerIcons.Next, "Next", tint = ink.copy(alpha = if (state.hasNext) 1f else 0.35f),
                 modifier = Modifier.size(32.dp))
         }
     }

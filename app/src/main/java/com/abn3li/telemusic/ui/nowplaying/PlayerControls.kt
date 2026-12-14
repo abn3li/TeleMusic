@@ -260,14 +260,14 @@ internal fun TransportRow(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TransportButton(Icons.Rounded.FastRewind, "Previous", 44.dp, state.hasPrevious, onPrevious)
+        TransportButton(PlayerIcons.Previous, "Previous", 44.dp, state.hasPrevious, onPrevious)
         Spacer(Modifier.width(34.dp))
         val loading = visualsActive && (state.isBuffering || state.loadingSongId != null)
         // Where the play button rests, for the copy that flies here from the mini player (and
         // hidden while it does).
         val morph = LocalPlayerTransition.current
         TransportButton(
-            icon = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            icon = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
             contentDescription = if (state.isPlaying) "Pause" else "Play",
             iconSize = 54.dp,
             enabled = true,
@@ -279,7 +279,7 @@ internal fun TransportRow(
                 .graphicsLayer { alpha = if (morph?.playFlying?.invoke() == true) 0f else 1f }
         )
         Spacer(Modifier.width(34.dp))
-        TransportButton(Icons.Rounded.FastForward, "Next", 44.dp, state.hasNext, onNext)
+        TransportButton(PlayerIcons.Next, "Next", 44.dp, state.hasNext, onNext)
     }
 }
 
@@ -366,7 +366,7 @@ internal fun VolumeRow(onInteraction: () -> Unit, modifier: Modifier = Modifier)
     }
 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.AutoMirrored.Rounded.VolumeDown, null, tint = Color.White.copy(alpha = 0.45f), modifier = Modifier.size(20.dp))
+        Icon(PlayerIcons.VolumeDown, null, tint = Color.White.copy(alpha = 0.45f), modifier = Modifier.size(20.dp))
         FlatSlider(
             value = volume,
             onValueChange = { fraction ->
@@ -378,7 +378,7 @@ internal fun VolumeRow(onInteraction: () -> Unit, modifier: Modifier = Modifier)
             onInteraction = onInteraction,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
         )
-        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.45f), modifier = Modifier.size(20.dp))
+        Icon(PlayerIcons.VolumeUp, null, tint = Color.White.copy(alpha = 0.45f), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -400,16 +400,16 @@ internal fun CompactControlsRow(
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BottomRowButton(
-            icon = if (page == PlayerPage.LYRICS) Icons.Rounded.ChatBubble else Icons.Outlined.ChatBubbleOutline,
+            icon = PlayerIcons.Lyrics,
             contentDescription = "Lyrics",
             active = page == PlayerPage.LYRICS,
             onClick = onLyrics
         )
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            TransportButton(Icons.Rounded.FastRewind, "Previous", 34.dp, state.hasPrevious, onPrevious)
+            TransportButton(PlayerIcons.Previous, "Previous", 34.dp, state.hasPrevious, onPrevious)
             Spacer(Modifier.width(22.dp))
             TransportButton(
-                icon = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                icon = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
                 contentDescription = if (state.isPlaying) "Pause" else "Play",
                 iconSize = 42.dp,
                 enabled = true,
@@ -418,10 +418,10 @@ internal fun CompactControlsRow(
                 loading = visualsActive && (state.isBuffering || state.loadingSongId != null)
             )
             Spacer(Modifier.width(22.dp))
-            TransportButton(Icons.Rounded.FastForward, "Next", 34.dp, state.hasNext, onNext)
+            TransportButton(PlayerIcons.Next, "Next", 34.dp, state.hasNext, onNext)
         }
         BottomRowButton(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            icon = PlayerIcons.Queue,
             contentDescription = "Queue",
             active = page == PlayerPage.QUEUE,
             onClick = onQueue
@@ -441,7 +441,7 @@ internal fun PlayerBottomRow(
     val outputName = rememberExternalOutputName()
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BottomRowButton(
-            icon = if (page == PlayerPage.LYRICS) Icons.Rounded.ChatBubble else Icons.Outlined.ChatBubbleOutline,
+            icon = PlayerIcons.Lyrics,
             contentDescription = "Lyrics",
             active = page == PlayerPage.LYRICS,
             onClick = onLyrics,
@@ -455,7 +455,7 @@ internal fun PlayerBottomRow(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                if (outputName != null) Icons.Rounded.Headphones else Icons.Rounded.Airplay,
+                if (outputName != null) PlayerIcons.Headphones else PlayerIcons.Cast,
                 contentDescription = "Audio output",
                 tint = Color.White.copy(alpha = if (outputName != null) 1f else 0.85f),
                 modifier = Modifier.size(26.dp)
@@ -471,7 +471,7 @@ internal fun PlayerBottomRow(
             }
         }
         BottomRowButton(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            icon = PlayerIcons.Queue,
             contentDescription = "Queue",
             active = page == PlayerPage.QUEUE,
             onClick = onQueue,

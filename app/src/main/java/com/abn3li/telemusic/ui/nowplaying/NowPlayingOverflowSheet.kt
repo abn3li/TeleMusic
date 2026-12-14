@@ -303,7 +303,7 @@ private fun MenuHome(
             if (!isRealLocalImport) {
                 val downloaded = song.isExplicitDownload && (!hasActiveFlac || song.sourceMime == "audio/flac")
                 Tile(
-                    icon = if (downloaded) Icons.Rounded.CheckCircle else Icons.Rounded.Download,
+                    icon = if (downloaded) PlayerIcons.Downloaded else PlayerIcons.Download,
                     label = when { downloaded -> "Downloaded"; isDownloading -> "Downloading"; else -> "Download" },
                     lit = downloaded || isDownloading,
                     busy = isDownloading,
@@ -314,11 +314,11 @@ private fun MenuHome(
             }
             // Only a YouTube song has a link to send; Telegram and local songs have none.
             song.youtubeVideoId?.takeIf { it.isNotBlank() }?.let { videoId ->
-                Tile(icon = Icons.Rounded.IosShare, label = "Share", onClick = { onShare(videoId) })
+                Tile(icon = PlayerIcons.Share, label = "Share", onClick = { onShare(videoId) })
             }
             val timer = timerState
             Tile(
-                icon = Icons.Rounded.Bedtime,
+                icon = PlayerIcons.SleepTimer,
                 label = when (timer) {
                     is SleepTimer.State.At -> "${app.sleepTimer.minutesLeft()} min"
                     SleepTimer.State.EndOfSong -> "End of song"
@@ -332,7 +332,7 @@ private fun MenuHome(
         Spacer(Modifier.height(16.dp))
 
         Group {
-            MenuRow("Search Lyrics", icon = Icons.Rounded.Search) { onPage(MenuPage.Search) }
+            MenuRow("Search Lyrics", icon = PlayerIcons.Search) { onPage(MenuPage.Search) }
             RowDivider()
             MenuRow("Lyrics Source", value = source.current?.label, chevron = true) { onPage(MenuPage.Source) }
             RowDivider()
@@ -358,7 +358,7 @@ private fun HeaderLink(text: String, alpha: Float, onClick: () -> Unit) {
     ) {
         Text(text, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = alpha * 0.6f), modifier = Modifier.size(14.dp))
+        Icon(PlayerIcons.ChevronSmall, null, tint = Color.White.copy(alpha = alpha * 0.6f), modifier = Modifier.size(14.dp))
     }
 }
 
@@ -424,7 +424,7 @@ private fun MenuRow(
         Text(label, fontSize = 17.sp, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
         value?.let { Text(it, fontSize = 15.sp, color = Color.White.copy(alpha = 0.5f), maxLines = 1, modifier = Modifier.padding(start = 8.dp)) }
         if (icon != null) Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(start = 8.dp).size(22.dp))
-        if (chevron) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.3f), modifier = Modifier.padding(start = 4.dp).size(22.dp))
+        if (chevron) Icon(PlayerIcons.Chevron, null, tint = Color.White.copy(alpha = 0.3f), modifier = Modifier.padding(start = 4.dp).size(22.dp))
     }
 }
 
@@ -437,8 +437,8 @@ internal fun MenuPageTop(title: String, subtitle: String?, onBack: () -> Unit) {
                 Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, contentDescription = "Back", tint = Color.White,
-                    modifier = Modifier.padding(start = 5.dp).size(16.dp))
+                Icon(PlayerIcons.Back, contentDescription = "Back", tint = Color.White,
+                    modifier = Modifier.size(16.dp))
             }
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Center))
         }

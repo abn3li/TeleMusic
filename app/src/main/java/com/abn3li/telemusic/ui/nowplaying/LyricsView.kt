@@ -264,7 +264,7 @@ internal fun LyricsPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.ChatBubbleOutline, contentDescription = null,
+                Icon(PlayerIcons.NoLyrics, contentDescription = null,
                     tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(14.dp))
                 Text("No lyrics for this song", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -284,7 +284,7 @@ internal fun LyricsPage(
                             contentColor = Color.White
                         )
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(PlayerIcons.Retry, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Retry")
                     }
@@ -292,7 +292,7 @@ internal fun LyricsPage(
                         onClick = onOpenManualSearch,
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(PlayerIcons.SearchSmall, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Search")
                     }
@@ -347,7 +347,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ShareSelectionBar(count:
                 .clickable(onClick = onShare).padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.IosShare, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+            Icon(PlayerIcons.ShareSmall, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(if (count == 1) "Share 1 Line" else "Share $count Lines", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -380,7 +380,7 @@ private fun TranslateButton(on: Boolean, loading: Boolean, onClick: () -> Unit, 
     ) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
             if (loading) CalmSpinner(Modifier.size(15.dp), color = ink, strokeWidth = 2.dp)
-            else Icon(Icons.Rounded.Translate, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+            else Icon(PlayerIcons.Translate, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -682,7 +682,7 @@ private fun LyricsSourceButton(onClick: () -> Unit, modifier: Modifier = Modifie
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+        Icon(PlayerIcons.SwapSource, contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text("Change lyrics source", color = Color.White.copy(alpha = 0.55f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
