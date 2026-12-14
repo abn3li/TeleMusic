@@ -11,6 +11,7 @@
 #include <linux/usb/ch9.h>
 #include <sys/ioctl.h>
 #include <sys/resource.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <unistd.h>
 #include <memory>
@@ -335,6 +336,34 @@ aaudio_data_callback_result_t aaudioCallback(AAudioStream*, void* user, void* au
 
 Stream* fromHandle(jlong h) { return reinterpret_cast<Stream*>(h); }
 
+// What the hardware itself runs at (Android 14 and later; looked up at run time, as the NDK
+// this builds with doesn't declare them). Null below Android 14.
+using HardwareInt = int32_t (*)(AAudioStream*);
+struct HardwareQueries {
+    HardwareInt rate = nullptr, channels = nullptr, format = nullptr;
+    HardwareQueries() {
+        if (android_get_device_api_level() < 34) return;
+        rate = (HardwareInt) dlsym(RTLD_DEFAULT, "AAudioStream_getHardwareSampleRate");
+        channels = (HardwareInt) dlsym(RTLD_DEFAULT, "AAudioStream_getHardwareChannelCount");
+        format = (HardwareInt) dlsym(RTLD_DEFAULT, "AAudioStream_getHardwareFormat");
+    }
+};
+
+// True when Android would change the audio between this stream and the hardware: another rate
+// (resampled), another channel count, or another sample format. The stream then reports what was
+// asked for, not what reaches the hardware, so it isn't bit-perfect. Unknown (before Android 14,
+// or a hardware format AAudio can't name) counts as unchanged.
+bool convertedOnTheWay(AAudioStream* stream, int rate, int channels, aaudio_format_t format) {
+    static const HardwareQueries q;
+    if (q.rate && q.rate(stream) != rate) return true;
+    if (q.channels && q.channels(stream) != channels) return true;
+    if (q.format) {
+        auto hw = (aaudio_format_t) q.format(stream);
+        if (hw != AAUDIO_FORMAT_INVALID && hw != format) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 extern "C" {
@@ -426,6 +455,15 @@ Java_com_abn3li_telemusic_playback_bitperfect_NativeBitPerfect_openAAudio(
             AAudioStream_getFormat(stream) != t.format ||
             (deviceId != 0 && AAudioStream_getDeviceId(stream) != deviceId)) {
             LOGI("AAudio format %d not exclusive at %d Hz", (int) t.format, rate);
+            AAudioStream_close(stream);
+            delete s;
+            continue;
+        }
+        // Exclusive but converted before the hardware (a 44.1 kHz song on hardware fixed at
+        // 48 kHz): try the next format; if none reaches the hardware unchanged, the song plays
+        // the normal way instead of being called bit-perfect.
+        if (convertedOnTheWay(stream, rate, channels, t.format)) {
+            LOGI("AAudio format %d at %d Hz is converted before the hardware", (int) t.format, rate);
             AAudioStream_close(stream);
             delete s;
             continue;
