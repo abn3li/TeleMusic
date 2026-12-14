@@ -6,7 +6,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -16,7 +20,8 @@ class AddonException(message: String, val unreachable: Boolean = false) : Except
 /**
  * Talks to addon servers: plain GETs, JSON back. Its own client, so no cookie, token or header
  * the app uses for YouTube, Spotify or Telegram ever reaches an addon. Every reply is capped in
- * size and time, and links in it are only taken when they're https.
+ * size and time, and links in it are only taken when they're web links (https, or plain
+ * http for an addon run at home).
  */
 class AddonClient(
     private val onNotice: (AddonManifest, AddonNotice) -> Unit = { _, _ -> },
@@ -28,17 +33,24 @@ class AddonClient(
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(45, TimeUnit.SECONDS)
-        .followRedirects(true).followSslRedirects(false)
+        .followRedirects(false).followSslRedirects(false) // followed by getSafely
         .build()
 
     /** The addon's manifest, from a pasted link (with or without /manifest.json). */
     suspend fun fetchManifest(link: String): Pair<String, AddonManifest> {
-        val base = normalizeBase(link) ?: throw AddonException("That isn't an https link.")
-        val url = endpoint(base, listOf("manifest.json"), emptyMap()) ?: throw AddonException("That isn't an https link.")
-        val (code, json) = get(url, MANIFEST_LIMIT)
+        val base = normalizeBase(link) ?: throw AddonException("That isn't a web link.")
+        val url = endpoint(base, listOf("manifest.json"), emptyMap()) ?: throw AddonException("That isn't a web link.")
+        val reply = getWithRetryAfter(url, MANIFEST_LIMIT)
+        val (code, json) = reply.code to reply.json
         if (code !in 200..299 || json == null) throw AddonException("No addon at that link (HTTP $code).")
         val manifest = AddonManifest.parse(json) ?: throw AddonException("The addon's manifest is missing its id or name.")
-        return base to manifest
+        // An http link its own server sends on to https is kept as https: otherwise every request,
+        // keys included, would go out unencrypted first.
+        val reached = reply.url
+        val secured = base.takeIf { url.isHttps || !reached.isHttps || reached.host != url.host }
+            ?: base.toHttpUrlOrNull()?.newBuilder()?.scheme("https")?.port(reached.port)?.build()?.let { normalizeBase(it.toString()) }
+            ?: base
+        return secured to manifest
     }
 
     suspend fun search(addon: InstalledAddon, query: String, limit: Int): AddonSearchResult? =
@@ -112,15 +124,15 @@ class AddonClient(
         return json.takeIf { code in 200..299 }
     }
 
-    private class Reply(val code: Int, val json: JSONObject?, val retryAfterSeconds: Int)
+    /** [url]: where the answer came from, after any redirects. */
+    private class Reply(val code: Int, val json: JSONObject?, val retryAfterSeconds: Int, val url: HttpUrl)
 
     private suspend fun get(url: HttpUrl, limit: Long): Pair<Int, JSONObject?> =
         getWithRetryAfter(url, limit).let { it.code to it.json }
 
     private suspend fun getWithRetryAfter(url: HttpUrl, limit: Long = REPLY_LIMIT): Reply = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).header("Accept", "application/json").header("User-Agent", USER_AGENT).build()
         try {
-            http.newCall(request).execute().use { response ->
+            http.getSafely(url) { header("Accept", "application/json").header("User-Agent", USER_AGENT) }.use { response ->
                 val body = response.body
                 val text = if (body == null) null else {
                     val source = body.source()
@@ -128,7 +140,7 @@ class AddonClient(
                     else throw AddonException("The addon's reply is too big.")
                 }
                 val json = text?.trim()?.takeIf { it.startsWith("{") }?.let { runCatching { JSONObject(it) }.getOrNull() }
-                Reply(response.code, json, response.header("Retry-After")?.trim()?.toIntOrNull() ?: 5)
+                Reply(response.code, json, response.header("Retry-After")?.trim()?.toIntOrNull() ?: 5, response.request.url)
             }
         } catch (e: AddonException) { throw e }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -142,10 +154,10 @@ class AddonClient(
         private const val REPLY_LIMIT = 3L * 1024 * 1024
         private const val STREAM_TRIES = 4
 
-        /** The addon's base link: https only, without a trailing /manifest.json or slash. Its
+        /** The addon's base link (https or http), without a trailing /manifest.json or slash. Its
          * query (some addons keep options there) stays. */
         fun normalizeBase(link: String): String? {
-            val url = link.trim().toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return null
+            val url = link.trim().toHttpUrlOrNull() ?: return null
             val segments = url.pathSegments.filter { it.isNotEmpty() }.toMutableList()
             if (segments.lastOrNull().equals("manifest.json", true)) segments.removeAt(segments.lastIndex)
             val builder = url.newBuilder().encodedPath("/").fragment(null)
@@ -155,11 +167,54 @@ class AddonClient(
 
         /** [base] plus [path] (each piece encoded) plus [query], the base's own query kept. */
         fun endpoint(base: String, path: List<String>, query: Map<String, String>): HttpUrl? {
-            val url = base.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return null
+            val url = base.toHttpUrlOrNull() ?: return null
             val builder = url.newBuilder()
             path.forEach { builder.addPathSegment(it) }
             query.forEach { (k, v) -> builder.setQueryParameter(k, v) }
             return builder.build()
         }
     }
+}
+
+private const val MAX_REDIRECTS = 5
+
+/**
+ * For a client that follows redirects on its own (the player's): a redirect from https to plain
+ * http is stopped before the http request goes out. As a network interceptor it sees every hop.
+ */
+internal object NoHttpsDowngrade : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val from = chain.request().url
+        val response = chain.proceed(chain.request())
+        if (from.isHttps && response.isRedirect) {
+            val to = response.header("Location")?.let { from.resolve(it) }
+            if (to != null && !to.isHttps) {
+                response.close()
+                throw IOException("A secure link sent on to plain http")
+            }
+        }
+        return response
+    }
+}
+
+/**
+ * A GET that follows redirects itself (the client must have its own following off): from http on
+ * to https is fine, but a link that started on https never drops back to plain http, where what it
+ * carries could be read on the network.
+ */
+internal fun OkHttpClient.getSafely(url: HttpUrl, headers: Request.Builder.() -> Unit = {}): Response {
+    var current = url
+    // Once on https, it stays there.
+    var secure = url.isHttps
+    repeat(MAX_REDIRECTS + 1) {
+        val response = newCall(Request.Builder().url(current).apply(headers).build()).execute()
+        if (!response.isRedirect) return response
+        val next = response.header("Location")?.let { current.resolve(it) }
+        response.close()
+        if (next == null) throw IOException("A redirect without a place to go")
+        if (secure && !next.isHttps) throw IOException("A secure link sent on to plain http")
+        secure = secure || next.isHttps
+        current = next
+    }
+    throw IOException("Too many redirects")
 }

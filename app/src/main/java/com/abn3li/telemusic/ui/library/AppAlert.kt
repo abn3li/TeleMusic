@@ -213,7 +213,11 @@ internal fun AlertTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
-    isError: Boolean = false
+    isError: Boolean = false,
+    /** A key or password: shown as dots, and the keyboard neither corrects nor learns it. */
+    secret: Boolean = false,
+    /** Text the keyboard shouldn't correct (a link, which may carry a key). */
+    noCorrection: Boolean = secret
 ) {
     Box(
         modifier
@@ -233,7 +237,12 @@ internal fun AlertTextField(
             singleLine = true,
             textStyle = TextStyle(color = ink, fontSize = 15.sp, fontFamily = appFontFamily),
             cursorBrush = SolidColor(AppAccent),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (!secret) keyboardType else if (keyboardType == KeyboardType.Number) KeyboardType.NumberPassword else KeyboardType.Password,
+                autoCorrectEnabled = !noCorrection
+            ),
+            visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation()
+                else androidx.compose.ui.text.input.VisualTransformation.None,
             modifier = Modifier.fillMaxWidth()
         )
     }

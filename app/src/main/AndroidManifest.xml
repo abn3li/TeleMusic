@@ -22,7 +22,10 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.TgMusic"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true">
+        <!-- Plain http is allowed for external addons, which may run at home or on a local
+             network without https. -->
 
         <activity
             android:name=".AppActivity"

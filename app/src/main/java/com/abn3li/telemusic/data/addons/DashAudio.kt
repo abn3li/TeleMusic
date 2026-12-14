@@ -9,13 +9,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * A DASH link (.mpd): the song comes in pieces. The best audio in it is downloaded piece by piece
@@ -63,7 +64,7 @@ internal object DashAudio {
         val flac = "flac" in best.codecs
         if (template == null) {
             // One whole file, named by its BaseURL.
-            if (best.rep.child("BaseURL") == null || !isHttps(repBase)) return null
+            if (best.rep.child("BaseURL") == null || !isWebLink(repBase)) return null
             return Plan(null, listOf(repBase), flac = false, totalSamples = 0)
         }
         val id = best.rep.attrs["id"].orEmpty()
@@ -97,8 +98,8 @@ internal object DashAudio {
             for (i in 0 until count) urls += expand(media, start + i, i * d)
             samples = end
         }
-        if (urls.isEmpty() || urls.any { !isHttps(it) }) return null
-        val init = template.attrs["initialization"]?.let { expand(it, start, 0) }?.takeIf(::isHttps)
+        if (urls.isEmpty() || urls.any { !isWebLink(it) }) return null
+        val init = template.attrs["initialization"]?.let { expand(it, start, 0) }?.takeIf(::isWebLink)
         if (flac && init == null) return null
         val rate = (best.rep.attrs["audioSamplingRate"] ?: best.set.attrs["audioSamplingRate"])?.toLongOrNull()
         return Plan(init, urls, flac, if (rate == timescale) samples else 0L)
@@ -108,15 +109,17 @@ internal object DashAudio {
      * Downloads [plan]'s pieces (a few at a time) and writes the joined file to [out]. A FLAC is
      * rebuilt as a plain FLAC: its header from the first piece, then the audio of every piece.
      */
-    suspend fun download(http: OkHttpClient, plan: Plan, out: File, pieces: File) = withContext(Dispatchers.IO) {
+    suspend fun download(http: OkHttpClient, plan: Plan, out: File, pieces: File, maxBytes: Long) = withContext(Dispatchers.IO) {
         pieces.deleteRecursively()
         pieces.mkdirs()
         try {
             val all = listOfNotNull(plan.initUrl) + plan.segmentUrls
             val gate = Semaphore(PARALLEL)
+            // Every piece together is held to [maxBytes]: a server that never stops can't fill the phone.
+            val total = AtomicLong()
             coroutineScope {
                 all.mapIndexed { i, url ->
-                    async { gate.withPermit { fetch(http, url, File(pieces, i.toString())) } }
+                    async { gate.withPermit { fetch(http, url, File(pieces, i.toString()), total, maxBytes) } }
                 }.awaitAll()
             }
             out.outputStream().buffered(256 * 1024).use { output ->
@@ -138,20 +141,38 @@ internal object DashAudio {
         }
     }
 
-    private suspend fun fetch(http: OkHttpClient, url: String, to: File) {
+    private suspend fun fetch(http: OkHttpClient, url: String, to: File, total: AtomicLong, maxBytes: Long) {
+        val link = url.toHttpUrlOrNull() ?: throw IOException("A piece of the song has no usable link")
         repeat(TRIES) { attempt ->
             currentCoroutineContext().ensureActive()
-            val ok = runCatching {
-                http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            var got = 0L
+            val result = runCatching {
+                http.getSafely(link).use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                     val body = response.body ?: throw IOException("No body")
-                    to.outputStream().use { body.byteStream().copyTo(it, 64 * 1024) }
+                    to.outputStream().use { output ->
+                        body.byteStream().use { input ->
+                            val chunk = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(chunk)
+                                if (read < 0) break
+                                got += read
+                                if (total.addAndGet(read.toLong()) > maxBytes) throw TooBig()
+                                output.write(chunk, 0, read)
+                            }
+                        }
+                    }
                 }
-            }.isSuccess
-            if (ok) return
+            }
+            if (result.isSuccess) return
+            // A failed try's bytes are gone again.
+            total.addAndGet(-got)
+            if (result.exceptionOrNull() is TooBig) throw IOException("The song is bigger than it can be")
             if (attempt == TRIES - 1) throw IOException("A piece of the song couldn't be downloaded")
         }
     }
+
+    private class TooBig : IOException()
 
     /** "fLaC" and the metadata blocks kept in the first piece's dfLa box (STREAMINFO first). */
     private fun flacHeader(init: ByteArray, totalSamples: Long): ByteArray {
@@ -209,7 +230,9 @@ internal object DashAudio {
     }
 
     /** The contents (start, end) of the first [type] box, looking inside the boxes that hold others. */
-    private fun findBox(bytes: ByteArray, type: String, from: Int = 0, to: Int = bytes.size): Pair<Int, Int>? {
+    private fun findBox(bytes: ByteArray, type: String, from: Int = 0, to: Int = bytes.size, depth: Int = 0): Pair<Int, Int>? {
+        // Real files nest these boxes six deep at most; a deeper pile isn't a song.
+        if (depth > MAX_BOX_DEPTH) return null
         var at = from
         while (at + 8 <= to) {
             val size = u32(bytes, at).toInt()
@@ -222,7 +245,7 @@ internal object DashAudio {
                 "fLaC" -> at + 36 // the audio sample entry's own fields
                 else -> -1
             }
-            if (inner >= 0) findBox(bytes, type, inner, at + size)?.let { return it }
+            if (inner >= 0) findBox(bytes, type, inner, at + size, depth + 1)?.let { return it }
             at += size
         }
         return null
@@ -293,4 +316,5 @@ internal object DashAudio {
     private const val PARALLEL = 6
     private const val TRIES = 3
     private const val MAX_PIECES = 5000
+    private const val MAX_BOX_DEPTH = 12
 }

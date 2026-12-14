@@ -140,7 +140,8 @@ internal fun AddonsPage(app: TgMusicApp, onBack: () -> Unit) {
                 }
             )
         ) {
-            AlertTextField(link, { link = it; error = null }, "https://…/manifest.json", keyboardType = KeyboardType.Uri, isError = error != null)
+            AlertTextField(link, { link = it; error = null }, "https://…/manifest.json", keyboardType = KeyboardType.Uri, isError = error != null,
+                noCorrection = true)
             error?.let { Text(it, color = DestructiveRed, fontSize = 13.sp, modifier = Modifier) }
         }
     }
@@ -151,6 +152,9 @@ internal fun AddonsPage(app: TgMusicApp, onBack: () -> Unit) {
             message = listOfNotNull(
                 addon.manifest.description,
                 "From ${addon.host}.",
+                // A plain http link isn't encrypted: say so before anything is sent to it again.
+                "This link isn't encrypted (http): anyone on the same network can see what's sent to it, keys included."
+                    .takeIf { addon.baseUrl.startsWith("http://", ignoreCase = true) },
                 addon.manifest.abilities().takeIf { it.isNotEmpty() }?.let { "It can: ${it.joinToString(", ")}." },
                 "What it offers is up to the people who run it, not TeleMusic."
             ).joinToString("\n\n"),
@@ -219,8 +223,9 @@ private fun AddonDetailPage(app: TgMusicApp, addon: InstalledAddon, onBack: () -
                     } else {
                         val shown = when {
                             value.isNullOrEmpty() -> "Not Set"
-                            field.isSecret -> "••••••"
+                            // A choice from its list isn't a secret, whatever it's called.
                             field.type == "select" -> field.options.firstOrNull { it.first == value }?.second ?: value
+                            field.isSecret -> "••••••"
                             else -> value
                         }
                         GroupRow(title = field.label, desc = field.help, onClick = { editing = field },
@@ -279,7 +284,7 @@ private fun AddonDetailPage(app: TgMusicApp, addon: InstalledAddon, onBack: () -
                 }
             } else {
                 AlertTextField(text, { text = it }, field.placeholder ?: field.label,
-                    keyboardType = when { field.type == "number" -> KeyboardType.Number; field.isSecret -> KeyboardType.Password; else -> KeyboardType.Text })
+                    keyboardType = if (field.type == "number") KeyboardType.Number else KeyboardType.Text, secret = field.isSecret)
             }
         }
     }

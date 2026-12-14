@@ -5,4 +5,6 @@
     <exclude domain="sharedpref" path="youtube_account.xml" />
     <exclude domain="sharedpref" path="spotify_account.xml" />
     <exclude domain="sharedpref" path="telegram_credentials.xml" />
+    <!-- Addon links and keys: encrypted with a key that stays on this phone, so a copy restored elsewhere can't be read. -->
+    <exclude domain="sharedpref" path="addons.xml" />
 </full-backup-content>

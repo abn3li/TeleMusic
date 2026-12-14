@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -25,7 +25,11 @@ class AddonCopyCache(private val directory: File) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.SECONDS)
+        .followRedirects(false).followSslRedirects(false) // followed by getSafely
         .build()
+
+    /** The most one copy may take: a song's size at most, and never the phone's last free space. */
+    private fun room(): Long = minOf(MAX_COPY_BYTES, (directory.usableSpace - KEEP_FREE_BYTES).coerceAtLeast(0))
 
     private fun info(songId: String) = File(directory, "$songId.json")
 
@@ -56,21 +60,29 @@ class AddonCopyCache(private val directory: File) {
         onProgress: suspend (FlacStreamBuffer) -> Unit = {}): File? = withContext(Dispatchers.IO) {
         directory.mkdirs()
         val part = File(directory, "$songId.part")
+        val limit = room()
         try {
-            if (dash) return@withContext dash(songId, url, info, part)
-            http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (dash) return@withContext dash(songId, url, info, part, limit)
+            val link = url.toHttpUrlOrNull() ?: return@withContext null
+            http.getSafely(link).use { response ->
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body ?: return@withContext null
                 val type = body.contentType()?.subtype.orEmpty()
                 val size = body.contentLength()
+                // Bigger than any song, or than the room left: not started at all.
+                if (size > limit) return@withContext null
                 body.byteStream().use { input ->
                     val chunk = ByteArray(64 * 1024)
                     var read = input.read(chunk)
                     val flac = read >= 4 && chunk[0] == 'f'.code.toByte() && chunk[1] == 'L'.code.toByte() &&
                         chunk[2] == 'a'.code.toByte() && chunk[3] == 'C'.code.toByte()
                     if (flac && size > 0) return@withContext live(songId, size, chunk, read, input, info, onProgress)
+                    var written = 0L
                     part.outputStream().use { output ->
                         while (read >= 0) {
+                            written += read
+                            // A size it didn't say up front is held to the same limit.
+                            if (written > limit) return@withContext null
                             output.write(chunk, 0, read)
                             currentCoroutineContext().ensureActive()
                             read = input.read(chunk)
@@ -86,15 +98,17 @@ class AddonCopyCache(private val directory: File) {
     }
 
     /** A song in DASH pieces, joined into one file (see [DashAudio]). */
-    private suspend fun dash(songId: String, url: String, info: AddonCopyInfo, part: File): File? {
-        val xml = http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+    private suspend fun dash(songId: String, url: String, info: AddonCopyInfo, part: File, limit: Long): File? {
+        val link = url.toHttpUrlOrNull() ?: return null
+        val xml = http.getSafely(link).use { response ->
             if (!response.isSuccessful) return null
             val body = response.body ?: return null
             if (body.contentLength() > MANIFEST_LIMIT) return null
             body.byteStream().use { String(it.readNBytesCompat(MANIFEST_LIMIT), Charsets.UTF_8) }
         }
         val plan = DashAudio.plan(xml, url, flacWanted = info.lossless) ?: return null
-        DashAudio.download(http, plan, part, File(directory, "$songId.pieces"))
+        // The pieces and the joined file are both on the phone for a moment: half the room each.
+        DashAudio.download(http, plan, part, File(directory, "$songId.pieces"), maxBytes = limit / 2)
         if (part.length() == 0L) return null
         return keep(songId, part, if (plan.flac) "flac" else "m4a", info)
     }
@@ -171,6 +185,9 @@ class AddonCopyCache(private val directory: File) {
         const val PUBLISH_INTERVAL_NS = 150_000_000L
         const val LEFTOVER_MS = 5 * 60 * 1000L
         const val MANIFEST_LIMIT = 2 * 1024 * 1024
+        // More than a long hi-res song needs (an hour of 24-bit/96 kHz FLAC is about 2 GB).
+        const val MAX_COPY_BYTES = 3L * 1024 * 1024 * 1024
+        const val KEEP_FREE_BYTES = 1L * 1024 * 1024 * 1024
     }
 
     private fun extension(format: String?, type: String, url: String): String {

@@ -21,7 +21,7 @@ data class AddonSettingField(
     val perNetwork: Boolean = false
 ) {
     /** A value that may be a key or a password: kept out of sight and out of logs. */
-    val isSecret get() = type == "password" || key.contains("key", true) || key.contains("token", true) || key.contains("secret", true)
+    val isSecret get() = type == "password" || SECRET_NAME.containsMatchIn(key) || SECRET_NAME.containsMatchIn(label)
 }
 
 data class AddonManifest(
@@ -62,7 +62,7 @@ data class AddonManifest(
             return AddonManifest(
                 id = id, name = name, version = version,
                 description = o.text("description", 300),
-                icon = o.text("icon", 2000)?.takeIf(::isHttps),
+                icon = o.text("icon", 2000)?.takeIf(::isWebLink),
                 resources = o.optJSONArray("resources").strings().map { it.lowercase() }.toSet(),
                 types = o.optJSONArray("types").strings().map { it.lowercase() }.toSet().ifEmpty { setOf("track") },
                 settings = o.optJSONArray("settings").objects().mapNotNull { f ->
@@ -121,7 +121,7 @@ data class AddonTrack(
                 durationSeconds = seconds.coerceIn(0, 24 * 3600),
                 artworkUrl = artwork(o),
                 isrc = o.text("isrc", 20)?.uppercase(),
-                streamUrl = (o.text("streamURL", 4000) ?: o.text("url", 4000))?.takeIf(::isHttps),
+                streamUrl = (o.text("streamURL", 4000) ?: o.text("url", 4000))?.takeIf(::isWebLink),
                 format = o.text("format", 20)?.lowercase(),
                 infoText = (o.text("infoText", 24) ?: o.text("infotext", 24)),
                 hiRes = o.optBoolean("hiRes", false)
@@ -247,7 +247,7 @@ data class AddonStream(
         quality?.let { it.contains("lossless", true) || it.contains("hi-res", true) || it.contains("hires", true) } == true
 
     companion object {
-        /** Null for a link the app can't play: encrypted, or not https. */
+        /** Null for a link the app can't play: encrypted, or not a web link. */
         fun parse(o: JSONObject): AddonStream? {
             if (o.optBoolean("encrypted", false)) return null
             val manifest = o.text("manifest", 4000)
@@ -261,7 +261,7 @@ data class AddonStream(
                 hlsLink != null -> hlsLink
                 isDash -> dashLink ?: url
                 else -> url
-            }?.takeIf(::isHttps) ?: return null
+            }?.takeIf(::isWebLink) ?: return null
             val expires = (o.opt("expiresAt") as? Number)?.toLong()?.let { if (it < 10_000_000_000L) it * 1000 else it }
             return AddonStream(chosen, format ?: o.text("codec", 20)?.lowercase(), o.text("quality", 40), expires,
                 hls = hlsLink != null || format == "hls" || container == "hls",
@@ -282,10 +282,15 @@ data class AddonNotice(val id: String?, val title: String?, val message: String)
     }
 }
 
+// Names that mark a setting as a key, password or login (a Deezer ARL, a session cookie...).
+// ARL on its own or as a part of a name ("deezerArl"), not inside a word like "Carl".
+private val SECRET_NAME = Regex("(?i:key|token|secret|pass|pwd|cookie|session|auth(?!or)|credential|bearer|(^|[^a-z])arl($|[^a-z]))|Arl|ARL")
+
 internal const val MAX_ITEMS = 50
 internal const val MAX_COLLECTION_TRACKS = 500
 
-internal fun isHttps(url: String) = url.startsWith("https://", ignoreCase = true)
+/** A web link: https, or plain http (an addon run at home or on a local network). */
+internal fun isWebLink(url: String) = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
 
 /** A string field, trimmed, capped at [max] characters; null when missing or blank. */
 internal fun JSONObject.text(name: String, max: Int): String? {
@@ -303,4 +308,4 @@ internal fun JSONArray?.objects(): List<JSONObject> =
 private val ARTWORK_KEYS = listOf("artworkURL", "artworkUrl", "albumCover", "coverUrl", "coverURL", "cover", "image", "thumbnail", "thumbnailUrl", "artworkUrl100")
 
 internal fun artwork(o: JSONObject): String? =
-    ARTWORK_KEYS.firstNotNullOfOrNull { o.text(it, 2000) }?.takeIf(::isHttps)
+    ARTWORK_KEYS.firstNotNullOfOrNull { o.text(it, 2000) }?.takeIf(::isWebLink)

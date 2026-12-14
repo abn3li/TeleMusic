@@ -66,13 +66,24 @@ class AddonRepository(context: Context) {
 
     // Opened the first time addons are used, not at app start: setting it up costs CPU.
     private val prefs by lazy {
-        EncryptedSharedPreferences.create(
-            appContext, "addons",
-            MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+        runCatching { openPrefs() }.recoverCatching {
+            // The phone's key store can be busy for a moment: asked once more before anything else.
+            Thread.sleep(300)
+            openPrefs()
+        }.getOrElse {
+            // Its key is gone (the file came from another phone, or the key was reset): what's in it
+            // can't be read again, so it starts empty instead of failing every time.
+            appContext.deleteSharedPreferences(PREFS)
+            openPrefs()
+        }
     }
+
+    private fun openPrefs() = EncryptedSharedPreferences.create(
+        appContext, PREFS,
+        MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
     // Which addon copy each song played from last time (song id -> addon id + track id): not a
     // secret, so plain storage. Read once, written when a copy is found.
     private val matchPrefs by lazy { appContext.getSharedPreferences("addon_matches", Context.MODE_PRIVATE) }
@@ -387,12 +398,21 @@ class AddonRepository(context: Context) {
         val now = System.currentTimeMillis()
         val last = shownNotices[key]
         if (last != null && (notice.id != null || now - last < 60_000)) return
+        // One message at a time from each addon, however many different ones it sends.
+        val lastFromAddon = shownNotices[ADDON_PREFIX + manifest.id]
+        if (lastFromAddon != null && now - lastFromAddon < NOTICE_GAP_MS) return
+        if (shownNotices.size > 500) shownNotices.clear()
         shownNotices[key] = now
+        shownNotices[ADDON_PREFIX + manifest.id] = now
         val text = listOfNotNull(notice.title ?: manifest.name, notice.message).joinToString(": ")
         main.post { Toast.makeText(appContext, text, Toast.LENGTH_LONG).show() }
     }
 
     companion object {
+        // The encrypted storage's name (left out of backups: see backup_rules.xml).
+        private const val PREFS = "addons"
+        private const val ADDON_PREFIX = "\u0000addon:"
+        private const val NOTICE_GAP_MS = 30_000L
         // Looking for one song's copy: the right one comes first, and fewer results answer faster.
         private const val MATCH_LIMIT = 3
         private const val DEFAULT_LINK_LIFE_MS = 30 * 60 * 1000L

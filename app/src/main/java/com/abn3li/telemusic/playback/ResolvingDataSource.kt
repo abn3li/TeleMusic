@@ -66,11 +66,16 @@ class ResolvingDataSource(
     override fun close() = active.close()
 
     private companion object {
-        // The app's own name, nothing borrowed from YouTube's requests; https stays https.
-        val ADDON_HTTP: DataSource.Factory = DefaultHttpDataSource.Factory()
-            .setUserAgent("TeleMusic")
-            .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000)
-            .setAllowCrossProtocolRedirects(false)
+        // The app's own name, nothing borrowed from YouTube's requests. An http link may move on to
+        // https (a home server that forwards to its secure address), but https never drops to http.
+        val ADDON_HTTP: DataSource.Factory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(
+            com.abn3li.telemusic.data.network.AppHttp.client.newBuilder()
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .followRedirects(true).followSslRedirects(true)
+                .addNetworkInterceptor(com.abn3li.telemusic.data.addons.NoHttpsDowngrade)
+                .build()
+        ).setUserAgent("TeleMusic")
     }
 
     class Factory(private val tdlibManager: TdlibManager, private val youtubeAudioCache: YouTubeAudioCache) : DataSource.Factory {
