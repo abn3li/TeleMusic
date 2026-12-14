@@ -4,6 +4,11 @@ import com.abn3li.telemusic.data.network.AppHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -13,6 +18,7 @@ import okhttp3.Response
 import java.io.IOException
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** [unreachable]: the server couldn't be reached at all, not just slow to answer. */
 class AddonException(message: String, val unreachable: Boolean = false) : Exception(message)
@@ -131,8 +137,13 @@ class AddonClient(
         getWithRetryAfter(url, limit).let { it.code to it.json }
 
     private suspend fun getWithRetryAfter(url: HttpUrl, limit: Long = REPLY_LIMIT): Reply = withContext(Dispatchers.IO) {
+        // A skipped song stops its request at once, instead of leaving it to run to its time limit.
+        val live = AtomicReference<Call?>()
+        val stopper = launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { live.get()?.cancel() }
+        }
         try {
-            http.getSafely(url) { header("Accept", "application/json").header("User-Agent", USER_AGENT) }.use { response ->
+            http.getSafely(url, live::set) { header("Accept", "application/json").header("User-Agent", USER_AGENT) }.use { response ->
                 val body = response.body
                 val text = if (body == null) null else {
                     val source = body.source()
@@ -144,8 +155,10 @@ class AddonClient(
             }
         } catch (e: AddonException) { throw e }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: java.io.InterruptedIOException) { throw AddonException("The addon took too long to answer.") }
-        catch (e: Exception) { throw AddonException("The addon didn't answer.", unreachable = true) }
+        // Stopped for a skip: not the addon's fault, so not counted against it.
+        catch (e: java.io.InterruptedIOException) { ensureActive(); throw AddonException("The addon took too long to answer.") }
+        catch (e: Exception) { ensureActive(); throw AddonException("The addon didn't answer.", unreachable = true) }
+        finally { stopper.cancel() }
     }
 
     companion object {
@@ -202,12 +215,12 @@ internal object NoHttpsDowngrade : Interceptor {
  * to https is fine, but a link that started on https never drops back to plain http, where what it
  * carries could be read on the network.
  */
-internal fun OkHttpClient.getSafely(url: HttpUrl, headers: Request.Builder.() -> Unit = {}): Response {
+internal fun OkHttpClient.getSafely(url: HttpUrl, onCall: (Call) -> Unit = {}, headers: Request.Builder.() -> Unit = {}): Response {
     var current = url
     // Once on https, it stays there.
     var secure = url.isHttps
     repeat(MAX_REDIRECTS + 1) {
-        val response = newCall(Request.Builder().url(current).apply(headers).build()).execute()
+        val response = newCall(Request.Builder().url(current).apply(headers).build()).also(onCall).execute()
         if (!response.isRedirect) return response
         val next = response.header("Location")?.let { current.resolve(it) }
         response.close()

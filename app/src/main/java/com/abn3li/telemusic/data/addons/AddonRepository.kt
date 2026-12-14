@@ -264,6 +264,11 @@ class AddonRepository(context: Context) {
         return stream
     }
 
+    /** [stream] for a song waiting to start: an addon still preparing its file isn't waited on
+     * for minutes; after [PLAY_BUDGET_MS] the other addons are asked instead. */
+    suspend fun streamToPlay(addonId: String, trackId: String): AddonStream? =
+        withTimeoutOrNull(PLAY_BUDGET_MS) { stream(addonId, trackId) }
+
     /**
      * The first enabled addon (in the user's order) with a copy of [song], and a link to play it:
      * by ISRC first, then by name. A copy found before is asked first. Null when none has it, or

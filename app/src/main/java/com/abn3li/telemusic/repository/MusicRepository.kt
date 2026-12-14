@@ -901,7 +901,7 @@ class MusicRepository(
         if (appContext.internet() == Internet.NONE) return PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
         // Its own addon first; when that one is gone, off or has no link, the other addons in the
         // user's order, by ISRC and then by name.
-        val stream = addon?.takeIf { it.enabled }?.let { addons.stream(addonId, trackId) }
+        val stream = addon?.takeIf { it.enabled }?.let { addons.streamToPlay(addonId, trackId) }
             ?: addons.copyElsewhere(song, song.isrc ?: if (addons.wantsIsrc()) isrcOf(song) else null)?.stream
             ?: return when {
                 appContext.internet() != Internet.OK -> PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
