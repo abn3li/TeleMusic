@@ -44,6 +44,29 @@ data class InstalledAddon(
     }
     /** Where it lives, for showing: the host only, so a key in the link stays out of sight. */
     val host: String get() = runCatching { java.net.URI(baseUrl).host }.getOrNull() ?: ""
+
+    /** Whether a link it sent may be opened: an addon on the internet can't point the phone at
+     * a device at home (the router, a printer); one that runs at home can. */
+    fun mayOpen(url: String): Boolean =
+        isHomeAddress(host) || !isHomeAddress(runCatching { java.net.URI(url).host }.getOrNull() ?: return false)
+}
+
+/** A name or address that only means something on this network: localhost, a private IP, a
+ * .local/.lan name. Judged from the text alone; no lookup is made. */
+internal fun isHomeAddress(host: String): Boolean {
+    val h = host.lowercase().trim('[', ']').removeSuffix(".")
+    if (h.isEmpty()) return false
+    if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan") ||
+        h.endsWith(".home") || h.endsWith(".internal") || h.endsWith(".home.arpa") || !h.contains('.') && !h.contains(':')) return true
+    if (h.contains(':')) {
+        // IPv6: loopback, link-local, unique-local, or an IPv4 address written as IPv6.
+        return h == "::1" || h == "::" || h.startsWith("fe8") || h.startsWith("fe9") || h.startsWith("fea") || h.startsWith("feb") ||
+            h.startsWith("fc") || h.startsWith("fd") || h.startsWith("::ffff:") && isHomeAddress(h.substringAfterLast(':'))
+    }
+    val p = h.split('.').map { it.toIntOrNull() ?: return false }
+    if (p.size != 4) return false
+    return p[0] == 10 || p[0] == 127 || p[0] == 0 || p[0] == 169 && p[1] == 254 || p[0] == 172 && p[1] in 16..31 ||
+        p[0] == 192 && p[1] == 168 || p[0] == 100 && p[1] in 64..127
 }
 
 /** A copy of a song found on an addon, with the link to play it. */
@@ -236,9 +259,7 @@ class AddonRepository(context: Context) {
         for (addon in enabled().filter { it.id != song.addonId && it.manifest.canFindCopies && it.manifest.canStream }) {
             if (paused(addon.id)) continue
             val track = runCatching { copyOn(addon, song, isrc, booleanArrayOf(false)) }.getOrElse { e -> if (e is CancellationException) throw e; null } ?: continue
-            val stream = track.streamUrl?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null,
-                dash = url.substringBefore('?').endsWith(".mpd", true)) }
-                ?: stream(addon.id, track.id) ?: continue
+            val stream = directStream(addon, track) ?: stream(addon.id, track.id) ?: continue
             return@withTimeoutOrNull AddonCopy(addon, track, stream)
         }
         null
@@ -259,7 +280,7 @@ class AddonRepository(context: Context) {
     suspend fun stream(addonId: String, trackId: String): AddonStream? {
         streams["$addonId\n$trackId"]?.takeIf { it.until > System.currentTimeMillis() }?.let { return it.stream }
         val addon = find(addonId) ?: return null
-        val stream = guarded(addon) { client.stream(addon, trackId) } ?: return null
+        val stream = guarded(addon) { client.stream(addon, trackId) }?.takeIf { addon.mayOpen(it.url) } ?: return null
         rememberStream(addonId, trackId, stream)
         return stream
     }
@@ -268,6 +289,11 @@ class AddonRepository(context: Context) {
      * for minutes; after [PLAY_BUDGET_MS] the other addons are asked instead. */
     suspend fun streamToPlay(addonId: String, trackId: String): AddonStream? =
         withTimeoutOrNull(PLAY_BUDGET_MS) { stream(addonId, trackId) }
+
+    /** A link straight in a track: kept only when [mayOpen] allows it. */
+    private fun directStream(addon: InstalledAddon, track: AddonTrack): AddonStream? =
+        track.streamUrl?.takeIf { addon.mayOpen(it) }?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null,
+            dash = url.substringBefore('?').endsWith(".mpd", true)) }
 
     /**
      * The first enabled addon (in the user's order) with a copy of [song], and a link to play it:
@@ -292,9 +318,7 @@ class AddonRepository(context: Context) {
         for (addon in candidates) {
             if (paused(addon.id)) { trouble[0] = true; continue }
             val track = runCatching { copyOn(addon, song, isrc, trouble) }.getOrElse { e -> if (e is CancellationException) throw e; trouble[0] = true; null } ?: continue
-            val stream = track.streamUrl?.let { url -> AddonStream(url, track.format, null, null, url.substringBefore('?').endsWith(".m3u8", true), null, null,
-                dash = url.substringBefore('?').endsWith(".mpd", true)) }
-                ?: stream(addon.id, track.id) ?: continue
+            val stream = directStream(addon, track) ?: stream(addon.id, track.id) ?: continue
             withMatches { it.putString(song.telegramMessageId.toString(), "${addon.id}\n${track.id}") }
             misses.remove(missKey)
             return@withTimeoutOrNull AddonCopy(addon, track, stream)
@@ -409,7 +433,8 @@ class AddonRepository(context: Context) {
         if (shownNotices.size > 500) shownNotices.clear()
         shownNotices[key] = now
         shownNotices[ADDON_PREFIX + manifest.id] = now
-        val text = listOfNotNull(notice.title ?: manifest.name, notice.message).joinToString(": ")
+        // Always led by the addon's own name, so a message can't pass for the app's or Telegram's.
+        val text = listOfNotNull(manifest.name, notice.title?.takeIf { !it.equals(manifest.name, true) }, notice.message).joinToString(": ")
         main.post { Toast.makeText(appContext, text, Toast.LENGTH_LONG).show() }
     }
 

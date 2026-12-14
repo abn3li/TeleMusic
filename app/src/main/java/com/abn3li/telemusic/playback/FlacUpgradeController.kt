@@ -218,9 +218,11 @@ internal class FlacUpgradeController(
         // Then the addons, in the user's order, for the kinds of songs chosen in Settings > Addons;
         // Soulseek is asked only when none has the song.
         val addonsHere = addonsOn && (if (youtube) app.addons.upgradeYouTube.value else app.addons.upgradeTelegram.value)
+        addonsWaitForWifi = false
         if (addonsHere && !librarySong.isExplicitDownload && tryAddons(item, librarySong)) return
         if (!soulseekOn) {
-            skip(item, if (addonsHere) "None of your addons has this song."
+            skip(item, if (addonsHere && addonsWaitForWifi) "On mobile data: addon copies download on Wi-Fi."
+                else if (addonsHere) "None of your addons has this song."
                 else if (addonsOn) "Addons don't look for better copies of ${if (youtube) "YouTube" else "Telegram"} songs."
                 else "Automatic upgrade is off.")
             return
@@ -306,6 +308,13 @@ internal class FlacUpgradeController(
         }
     }
 
+    // The last song's addon copy wasn't looked for because the phone is on mobile data.
+    private var addonsWaitForWifi = false
+
+    private fun onMeteredNetwork(): Boolean = runCatching {
+        app.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
+    }.getOrDefault(false)
+
     /** Asks the addons for this recording and switches to the first copy found. True when it switched. */
     private suspend fun tryAddons(item: MediaItem, song: com.abn3li.telemusic.data.local.SongEntity): Boolean {
         // A copy downloaded on an earlier play switches in at once, without internet.
@@ -314,6 +323,9 @@ internal class FlacUpgradeController(
         // Clear Cache leaves the copy this song uses alone, while it downloads or plays.
         fun release() { if (app.addons.copies.inUse == item.mediaId) app.addons.copies.inUse = null }
         if (saved != null) app.addons.copies.inUse = item.mediaId
+        // A new copy (tens of MB) is only downloaded on Wi-Fi; on mobile data the song plays as it is.
+        addonsWaitForWifi = saved == null && onMeteredNetwork()
+        if (addonsWaitForWifi) return false
         val (file, info) = if (saved != null) saved.file to saved.info else {
             store.status(item.mediaId, FlacUpgradeStage.SEARCHING, "Looking for this song in your addons.")
             val isrc = if (app.addons.wantsIsrc()) app.musicRepository.isrcOf(song) else song.isrc
