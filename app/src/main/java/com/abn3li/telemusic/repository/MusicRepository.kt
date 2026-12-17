@@ -41,6 +41,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.filterNotNull
@@ -159,13 +162,21 @@ class MusicRepository(
         return withContext(Dispatchers.IO) { mediaFolderExporter.export(source, folderUri, displayName) }
     }
     // ---- Tracks / Favourites, metadata-driven sort ----
+    // The whole songs table is read once per change and shared by every library page, the
+    // smart playlists and the player, instead of each running its own full read. The copy is
+    // dropped as soon as nothing watches, so a later one-off read never gets an old list.
+    private val libraryScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    private val librarySongs: Flow<List<SongEntity>> = songDao.observeAll()
+        .conflate()
+        .shareIn(libraryScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
+
     fun observeLibrary(sortField: SortField, ascending: Boolean): Flow<List<SongEntity>> =
-        songDao.observeAll().map { it.sortedForLibrary(sortField, ascending) }
+        librarySongs.map { it.sortedForLibrary(sortField, ascending) }
             .flowOn(Dispatchers.Default)
 
     // Playback needs an ID lookup, not an alphabetically sorted library. Both indexing and
     // library sorting stay off the UI thread when a like, play or download updates Room.
-    fun observeLibraryIndex(): Flow<Map<Long, SongEntity>> = songDao.observeAll()
+    fun observeLibraryIndex(): Flow<Map<Long, SongEntity>> = librarySongs
         .map { songs -> songs.associateBy { it.telegramMessageId } }
         .flowOn(Dispatchers.Default)
 
@@ -395,7 +406,7 @@ class MusicRepository(
             .sortedByDescending { it.lastPlayedAtMillis }.distinctBy { it.telegramMessageId }.take(limit)
 
     fun observeFavorites(sortField: SortField, ascending: Boolean): Flow<List<SongEntity>> =
-        songDao.observeFavorites().map { it.sortedForLibrary(sortField, ascending) }
+        librarySongs.map { songs -> songs.filter { it.isFavorite }.sortedForLibrary(sortField, ascending) }
             .flowOn(Dispatchers.Default)
 
     suspend fun likedYouTubeIds(): List<String> = songDao.likedYouTubeIds().distinct()
@@ -417,11 +428,11 @@ class MusicRepository(
     fun observeTelegramCovers(): Flow<List<String>> = songDao.observeTelegramCovers()
 
     fun observeTelegramSongs(sortField: SortField, ascending: Boolean): Flow<List<SongEntity>> =
-        songDao.observeTelegramSongs().map { it.sortedForLibrary(sortField, ascending) }
+        librarySongs.map { songs -> songs.filter { it.telegramFileId != 0 }.sortedForLibrary(sortField, ascending) }
             .flowOn(Dispatchers.Default)
 
     fun observeDownloadedSongs(sortField: SortField, ascending: Boolean): Flow<List<SongEntity>> =
-        songDao.observeDownloaded().map { it.sortedForLibrary(sortField, ascending) }
+        librarySongs.map { songs -> songs.filter { it.isExplicitDownload }.sortedForLibrary(sortField, ascending) }
             .flowOn(Dispatchers.Default)
 
     /** Songs kept as they played: [songs] the one played last first, [sizes] by song id, and
