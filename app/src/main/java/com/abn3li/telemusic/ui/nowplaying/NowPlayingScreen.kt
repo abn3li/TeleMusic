@@ -655,7 +655,9 @@ private fun NowPlayingContent(
 
     val playerVisible by remember { derivedStateOf { expansionFraction.value > 0.001f } }
     var page by rememberSaveable { mutableStateOf(PlayerPage.ARTWORK) }
-    SideEffect { onCoverPage(page == PlayerPage.ARTWORK) }
+    // The record page has no square cover for the mini player's cover to fly into.
+    val vinyl = effects.vinylPlayer && page == PlayerPage.ARTWORK
+    SideEffect { onCoverPage(page == PlayerPage.ARTWORK && !effects.vinylPlayer) }
     var showControls by remember { mutableStateOf(true) }
     var lastInteractionMs by remember { mutableLongStateOf(0L) }
     var showManualLyricsDialog by remember { mutableStateOf(false) }
@@ -667,6 +669,8 @@ private fun NowPlayingContent(
     // The moving background rests while a clip plays: two moving layers would cost twice.
     var clipShowing by remember { mutableStateOf(false) }
     SideEffect { onClipOnCover(clipShowing && page == PlayerPage.ARTWORK) }
+    // The record shows no clip; one that was playing on the cover is gone with it.
+    LaunchedEffect(vinyl) { if (vinyl) clipShowing = false }
 
     LaunchedEffect(state.song?.telegramMessageId) { showQuality = false }
 
@@ -781,6 +785,30 @@ private fun NowPlayingContent(
                     )
                 }
 
+                if (vinyl) {
+                    VinylPlayerPage(
+                        state = state,
+                        viewModel = viewModel,
+                        active = isExpanded && visualsActive,
+                        overflowOpen = overflowSong != null,
+                        coveredBySheet = overflowSong != null || showQuality ||
+                            showLyricsSourceDialog || showManualLyricsDialog,
+                        dismissDrag = dismissDrag,
+                        onInteraction = onInteraction,
+                        onOpenOverflow = { overflowSong = state.song },
+                        onLyrics = { onInteraction(); page = PlayerPage.LYRICS },
+                        onQueue = { onInteraction(); page = PlayerPage.QUEUE },
+                        onOpenArtist = onOpenArtist,
+                        onOpenAlbum = onOpenAlbum,
+                        qualityStatus = {
+                            state.song?.let { song ->
+                                QualityUpgradeButton(song, active = isExpanded && visualsActive,
+                                    onClick = { onInteraction(); showQuality = true })
+                            }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
+                } else {
                 PlayerPageArea(
                     state = state,
                     viewModel = viewModel,
@@ -905,6 +933,7 @@ private fun NowPlayingContent(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -1344,7 +1373,7 @@ private fun PlayerPageArea(
  * page (the first one named, when there are several) or the album's.
  */
 @Composable
-private fun ArtistNameButton(
+internal fun ArtistNameButton(
     artist: String,
     album: String?,
     fontSize: androidx.compose.ui.unit.TextUnit,

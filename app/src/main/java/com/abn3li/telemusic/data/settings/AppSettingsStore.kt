@@ -41,7 +41,9 @@ data class PlayerEffects(
     val lyricsWordMotion: Boolean = true,
     val animatedBackground: Boolean = true,
     val animatedCovers: Boolean = true,
-    val animatedCoversOnMobileData: Boolean = false
+    val animatedCoversOnMobileData: Boolean = false,
+    // Experimental: the cover page shows the song on a spinning record.
+    val vinylPlayer: Boolean = false
 )
 
 /** How songs leave the player untouched. Off plays through Android's mixer as usual. */
@@ -348,7 +350,8 @@ class AppSettingsStore(context: Context) {
             lyricsWordMotion = prefs.getBoolean(KEY_LYRICS_WORD_MOTION, true),
             animatedBackground = prefs.getBoolean(KEY_ANIMATED_BACKGROUND, true),
             animatedCovers = prefs.getBoolean(KEY_ANIMATED_COVERS, true),
-            animatedCoversOnMobileData = prefs.getBoolean(KEY_ANIMATED_COVERS_MOBILE, false)
+            animatedCoversOnMobileData = prefs.getBoolean(KEY_ANIMATED_COVERS_MOBILE, false),
+            vinylPlayer = prefs.getBoolean(KEY_VINYL_PLAYER, false)
         )
     )
     val playerEffects: StateFlow<PlayerEffects> = _playerEffects
@@ -361,6 +364,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean(KEY_ANIMATED_BACKGROUND, updated.animatedBackground)
             .putBoolean(KEY_ANIMATED_COVERS, updated.animatedCovers)
             .putBoolean(KEY_ANIMATED_COVERS_MOBILE, updated.animatedCoversOnMobileData)
+            .putBoolean(KEY_VINYL_PLAYER, updated.vinylPlayer)
             .apply()
         _playerEffects.value = updated
     }
@@ -462,6 +466,7 @@ class AppSettingsStore(context: Context) {
         private const val KEY_ANIMATED_BACKGROUND = "player_animated_background"
         private const val KEY_ANIMATED_COVERS = "player_animated_covers"
         private const val KEY_ANIMATED_COVERS_MOBILE = "player_animated_covers_mobile"
+        private const val KEY_VINYL_PLAYER = "player_vinyl"
         private const val KEY_DNS_RESOLVER = "dns_resolver"
         private const val KEY_CUSTOM_DNS_IPS = "custom_dns_ips"
         private const val KEY_DNS_RESET_DONE = "dns_reset_to_system_v1"

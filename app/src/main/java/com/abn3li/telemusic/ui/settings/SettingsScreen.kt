@@ -474,6 +474,17 @@ fun SettingsScreen(
                     }
                     SettingsNote("The song is looked up on Apple Music, Tidal and a community list. Effects use more battery.")
                 }
+                item("experimental") {
+                    GroupHeader("Experimental")
+                    GroupCard {
+                        GroupRow(
+                            title = "Vinyl Player",
+                            icon = { GroupIcon(Icons.Rounded.Album, TileGrey) },
+                            trailing = { GroupSwitch(playerEffects.vinylPlayer, { on -> app.settingsStore.updatePlayerEffects { it.copy(vinylPlayer = on) } }) }
+                        )
+                    }
+                    SettingsNote("The song plays on a spinning record. Still being worked on, so it may change.")
+                }
             }
             SettingsPage.LYRICS -> LargeTitleList(title = "Lyrics", onBack = ::closePage, grouped = true) {
                 item("lyrics") {
