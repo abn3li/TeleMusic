@@ -9,6 +9,7 @@ interface SongDao {
     suspend fun setAlbumPosition(id: Long, disc: Int, track: Int)
 
 
+    @Transaction
     @Query("SELECT * FROM songs ORDER BY addedAtMillis DESC")
     fun observeAll(): Flow<List<SongEntity>>
 
@@ -33,9 +34,11 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE telegramFileId != 0 AND LOWER(TRIM(title)) = LOWER(TRIM(:title)) AND ABS(durationSeconds - :duration) <= 2 LIMIT 1")
     suspend fun findTelegramByTitleAndDuration(title: String, duration: Int): SongEntity?
 
+    @Transaction
     @Query("SELECT * FROM songs WHERE metadataEnriched = 0")
     suspend fun getUnenriched(): List<SongEntity>
 
+    @Transaction
     @Query("SELECT * FROM songs WHERE albumArtUrl IS NOT NULL AND albumArtUrl != '' AND (thumbnailPath IS NULL OR thumbnailPath = '')")
     suspend fun getSongsMissingThumbnail(): List<SongEntity>
 
@@ -69,6 +72,7 @@ interface SongDao {
     suspend fun getLibraryAlbums(): List<com.abn3li.telemusic.repository.LibraryAlbumMatcher.LibraryAlbum>
 
     /** YouTube songs in the library with no album yet. */
+    @Transaction
     @Query("SELECT * FROM songs WHERE youtubeVideoId IS NOT NULL AND isLocalImport = 0 AND telegramFileId = 0 AND (album IS NULL OR album = '')")
     suspend fun getYouTubeSongsWithoutAlbum(): List<SongEntity>
 
@@ -76,6 +80,7 @@ interface SongDao {
     @Query("UPDATE songs SET album = :album WHERE telegramMessageId = :id AND (album IS NULL OR album = '')")
     suspend fun setAlbumIfMissing(id: Long, album: String)
 
+    @Transaction
     @Query("SELECT * FROM songs WHERE title LIKE '%' || :query || '%' OR artist LIKE '%' || :query || '%'")
     fun search(query: String): Flow<List<SongEntity>>
 
@@ -83,6 +88,7 @@ interface SongDao {
     @Query("SELECT youtubeVideoId FROM songs WHERE isFavorite = 1 AND youtubeVideoId IS NOT NULL AND youtubeVideoId != ''")
     suspend fun likedYouTubeIds(): List<String>
 
+    @Transaction
     @Query("SELECT * FROM songs WHERE isFavorite = 1")
     fun observeFavorites(): Flow<List<SongEntity>>
 
@@ -150,6 +156,7 @@ interface SongDao {
     // A real Telegram-synced row always has a non-zero telegramFileId - both a YouTube download
     // and a local import use 0 there (see SongEntity's own doc), so this is the same check the
     // rest of the app already relies on to tell a Telegram row apart from the other two sources.
+    @Transaction
     @Query("SELECT * FROM songs WHERE telegramFileId != 0")
     fun observeTelegramSongs(): Flow<List<SongEntity>>
 
@@ -168,6 +175,7 @@ interface SongDao {
 
     // Only ever true for a song the user explicitly tapped Download on (YouTube or a re-download
     // of a Telegram track) - never a plain streaming cache hit, see isExplicitDownload's own doc.
+    @Transaction
     @Query("SELECT * FROM songs WHERE isExplicitDownload = 1")
     fun observeDownloaded(): Flow<List<SongEntity>>
 
@@ -189,6 +197,7 @@ interface SongDao {
     )
     fun observeAlbums(): Flow<List<AlbumSummary>>
 
+    @Transaction
     @Query("SELECT * FROM songs WHERE COALESCE(NULLIF(album, ''), 'Unknown Album') = :album ORDER BY title ASC")
     fun observeSongsByAlbum(album: String): Flow<List<SongEntity>>
 
@@ -206,15 +215,18 @@ interface SongDao {
     @Query("UPDATE songs SET artist = :newArtist WHERE artist = :oldArtist")
     suspend fun renameArtist(oldArtist: String, newArtist: String)
 
+    @Transaction
     @Query("SELECT * FROM songs WHERE artist = :artist ORDER BY title ASC")
     fun observeSongsByArtist(artist: String): Flow<List<SongEntity>>
 
     // --- Cache management: only ever touches the auto-cache, never explicit downloads or a
     // local import (isLocalImport's localFilePath is the user's OWN file, never safe to delete) ---
+    @Transaction
     @Query("SELECT * FROM songs WHERE localFilePath IS NOT NULL AND isExplicitDownload = 0 AND isLocalImport = 0 ORDER BY lastPlayedAtMillis ASC")
     suspend fun getAutoCachedSongsOldestFirst(): List<SongEntity>
 
     /** The same songs, as they change (Downloads' Cached tab). */
+    @Transaction
     @Query("SELECT * FROM songs WHERE localFilePath IS NOT NULL AND isExplicitDownload = 0 AND isLocalImport = 0")
     fun observeAutoCached(): Flow<List<SongEntity>>
 
@@ -261,6 +273,7 @@ interface SongDao {
     suspend fun markCompleteSongsEnriched()
 
     // For a library backup (see LibraryBackup).
+    @Transaction
     @Query("SELECT * FROM songs")
     suspend fun getAll(): List<SongEntity>
 
