@@ -8,6 +8,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.quality.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -67,18 +69,40 @@ internal class FlacUpgradeController(
                     // An addon's copy isn't Soulseek's to undo; nor is a FLAC kept on the phone.
                     if (addonUri == null && (!it.enabled || cachedKey == null)) fallback()
                     stopRequest()
-                    withContext(Dispatchers.IO) { client?.close() }
+                    // Forgotten before the wait: a song started meanwhile keeps its own search.
+                    attempted = null
+                    val old = client
                     client = null
                     clientUser = null
-                    attempted = null
+                    withContext(Dispatchers.IO) { old?.close() }
                 }
                 if (on || addonsOn) onPlayerEvent()
             }
+        }
+        // Which songs the addons are asked about, which addons, and their settings: when one changes,
+        // the song playing is looked for again at once, not only after a pause or at a later song.
+        // Adding an addon, or turning External Addons off again, counts too.
+        scope.launch {
+            kotlinx.coroutines.flow.combine(app.addons.upgradeEnabled, app.addons.upgradeYouTube,
+                app.addons.upgradeTelegram, app.addons.addons) { external, youtube, telegram, installed ->
+                if (!external) null
+                else Triple(youtube, telegram, installed.filter { it.enabled }.map { Triple(it.id, it.baseUrl, it.settings) })
+            }.distinctUntilChanged().drop(1).collect { lookAgain() }
         }
         // A crashed process can leave only this private temporary directory behind.
         scope.launch(Dispatchers.IO) {
             File(app.cacheDir, "quality_streams").listFiles()?.forEach { it.delete() }
         }
+    }
+
+    /** Starts the playing song's search over, with the settings as they are now. A song already
+     * playing from a better copy keeps it. */
+    private fun lookAgain() {
+        if (original != null) return
+        stopRequest()
+        attempted = null
+        lastSkip = null
+        onPlayerEvent()
     }
 
     fun onPlayerEvent() {
@@ -250,11 +274,19 @@ internal class FlacUpgradeController(
                 client?.close()
                 client = null
                 clientUser = null
-                if (System.currentTimeMillis() < nextLoginAt) throw IllegalStateException("Connection cooling down")
+                val wait = nextLoginAt - System.currentTimeMillis()
+                if (wait > SKIPPED_LOGIN_WAIT_MS) throw IllegalStateException("Connection cooling down")
+                if (wait > 0) delay(wait)
                 nextLoginAt = System.currentTimeMillis() + 30000
                 PeerFlacClient(credentials.first, credentials.second).also { connecting ->
                     try { connecting.connect() }
-                    catch (e: Exception) { connecting.close(); throw e }
+                    catch (e: Exception) {
+                        connecting.close()
+                        // Skipped while signing in, which isn't a failed sign-in: the next song
+                        // signs in a moment later instead of going without for 30 seconds.
+                        if (e is CancellationException) nextLoginAt = System.currentTimeMillis() + SKIPPED_LOGIN_WAIT_MS
+                        throw e
+                    }
                     nextLoginAt = 0L
                     client = connecting
                     clientUser = credentials.first
@@ -581,6 +613,8 @@ internal class FlacUpgradeController(
 
     private companion object {
         const val SEARCH_SETTLE_MS = 400L
+        // Between a sign-in cut short by a skip and the next one.
+        const val SKIPPED_LOGIN_WAIT_MS = 2_000L
         const val ADDON_PREPARE_MS = 10_000L
         // How much of an addon's FLAC must be ahead of the playing position before it switches in.
         const val ADDON_AHEAD_MS = 15_000L

@@ -4,9 +4,12 @@ import com.abn3li.telemusic.data.network.AppHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.HttpUrl
@@ -207,6 +210,27 @@ internal object NoHttpsDowngrade : Interceptor {
             }
         }
         return response
+    }
+}
+
+/**
+ * Runs a blocking download that stops at once when its song is skipped, instead of sitting on a
+ * slow answer until its time limit (the next song's own search waits for it to end). [block] hands
+ * each request it makes to the function it's given.
+ */
+internal suspend fun <T> stoppable(block: suspend CoroutineScope.((Call) -> Unit) -> T): T = coroutineScope {
+    val live = AtomicReference<Call?>()
+    val stopper = launch(start = CoroutineStart.UNDISPATCHED) {
+        try { awaitCancellation() } finally { live.get()?.cancel() }
+    }
+    try {
+        block { call -> live.set(call); if (!isActive) call.cancel() }
+    } catch (e: IOException) {
+        // Stopped for a skip, not a failed download.
+        ensureActive()
+        throw e
+    } finally {
+        stopper.cancel()
     }
 }
 

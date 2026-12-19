@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.io.File
@@ -62,50 +63,56 @@ class AddonCopyCache(private val directory: File) {
         val part = File(directory, "$songId.part")
         val limit = room()
         try {
-            if (dash) return@withContext dash(songId, url, info, part, limit)
-            val link = url.toHttpUrlOrNull() ?: return@withContext null
-            http.getSafely(link).use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val body = response.body ?: return@withContext null
-                val type = body.contentType()?.subtype.orEmpty()
-                val size = body.contentLength()
-                // Bigger than any song, or than the room left: not started at all.
-                if (size > limit) return@withContext null
-                body.byteStream().use { input ->
-                    val chunk = ByteArray(64 * 1024)
-                    var read = input.read(chunk)
-                    val flac = read >= 4 && chunk[0] == 'f'.code.toByte() && chunk[1] == 'L'.code.toByte() &&
-                        chunk[2] == 'a'.code.toByte() && chunk[3] == 'C'.code.toByte()
-                    if (flac && size > 0) return@withContext live(songId, size, chunk, read, input, info, onProgress)
-                    var written = 0L
-                    part.outputStream().use { output ->
-                        while (read >= 0) {
-                            written += read
-                            // A size it didn't say up front is held to the same limit.
-                            if (written > limit) return@withContext null
-                            output.write(chunk, 0, read)
-                            currentCoroutineContext().ensureActive()
-                            read = input.read(chunk)
-                        }
-                    }
-                }
-                if (part.length() == 0L) return@withContext null
-                keep(songId, part, extension(format, type, url), info)
-            }
+            if (dash) dash(songId, url, info, part, limit)
+            else stoppable { onCall -> whole(songId, url, format, info, part, limit, onCall, onProgress) }
         } finally {
             part.delete()
+        }
+    }
+
+    /** A song in one file. */
+    private suspend fun whole(songId: String, url: String, format: String?, info: AddonCopyInfo, part: File, limit: Long,
+        onCall: (Call) -> Unit, onProgress: suspend (FlacStreamBuffer) -> Unit): File? {
+        val link = url.toHttpUrlOrNull() ?: return null
+        http.getSafely(link, onCall).use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body ?: return null
+            val type = body.contentType()?.subtype.orEmpty()
+            val size = body.contentLength()
+            // Bigger than any song, or than the room left: not started at all.
+            if (size > limit) return null
+            body.byteStream().use { input ->
+                val chunk = ByteArray(64 * 1024)
+                var read = input.read(chunk)
+                val flac = read >= 4 && chunk[0] == 'f'.code.toByte() && chunk[1] == 'L'.code.toByte() &&
+                    chunk[2] == 'a'.code.toByte() && chunk[3] == 'C'.code.toByte()
+                if (flac && size > 0) return live(songId, size, chunk, read, input, info, onProgress)
+                var written = 0L
+                part.outputStream().use { output ->
+                    while (read >= 0) {
+                        written += read
+                        // A size it didn't say up front is held to the same limit.
+                        if (written > limit) return null
+                        output.write(chunk, 0, read)
+                        currentCoroutineContext().ensureActive()
+                        read = input.read(chunk)
+                    }
+                }
+            }
+            if (part.length() == 0L) return null
+            return keep(songId, part, extension(format, type, url), info)
         }
     }
 
     /** A song in DASH pieces, joined into one file (see [DashAudio]). */
     private suspend fun dash(songId: String, url: String, info: AddonCopyInfo, part: File, limit: Long): File? {
         val link = url.toHttpUrlOrNull() ?: return null
-        val xml = http.getSafely(link).use { response ->
-            if (!response.isSuccessful) return null
-            val body = response.body ?: return null
-            if (body.contentLength() > MANIFEST_LIMIT) return null
-            body.byteStream().use { String(it.readNBytesCompat(MANIFEST_LIMIT), Charsets.UTF_8) }
-        }
+        val xml = stoppable { onCall ->
+            http.getSafely(link, onCall).use { response ->
+                val body = response.body?.takeIf { response.isSuccessful && it.contentLength() <= MANIFEST_LIMIT }
+                body?.byteStream()?.use { String(it.readNBytesCompat(MANIFEST_LIMIT), Charsets.UTF_8) }
+            }
+        } ?: return null
         val plan = DashAudio.plan(xml, url, flacWanted = info.lossless) ?: return null
         // The pieces and the joined file are both on the phone for a moment: half the room each.
         DashAudio.download(http, plan, part, File(directory, "$songId.pieces"), maxBytes = limit / 2)

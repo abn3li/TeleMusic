@@ -141,13 +141,13 @@ internal object DashAudio {
         }
     }
 
-    private suspend fun fetch(http: OkHttpClient, url: String, to: File, total: AtomicLong, maxBytes: Long) {
+    private suspend fun fetch(http: OkHttpClient, url: String, to: File, total: AtomicLong, maxBytes: Long) = stoppable { onCall ->
         val link = url.toHttpUrlOrNull() ?: throw IOException("A piece of the song has no usable link")
         repeat(TRIES) { attempt ->
             currentCoroutineContext().ensureActive()
             var got = 0L
             val result = runCatching {
-                http.getSafely(link).use { response ->
+                http.getSafely(link, onCall).use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                     val body = response.body ?: throw IOException("No body")
                     to.outputStream().use { output ->
@@ -164,7 +164,7 @@ internal object DashAudio {
                     }
                 }
             }
-            if (result.isSuccess) return
+            if (result.isSuccess) return@stoppable
             // A failed try's bytes are gone again.
             total.addAndGet(-got)
             if (result.exceptionOrNull() is TooBig) throw IOException("The song is bigger than it can be")
