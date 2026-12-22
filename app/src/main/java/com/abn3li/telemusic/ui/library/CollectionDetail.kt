@@ -359,7 +359,6 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
         val visible = if (searching) shown else shown.take(5)
         itemsIndexed(visible, key = { _, s -> s.telegramMessageId }, contentType = { _, _ -> "song" }) { index, song ->
             LibrarySongRow(song = song, actions = actions, onClick = { callbacks.onPlay(shownIds, index) })
-            if (index < visible.lastIndex) LibraryDivider(start = 88.dp)
         }
         if (!searching && artistAlbums.isNotEmpty()) {
             item("albums_header") { SectionHeader("Albums", null) }
@@ -937,7 +936,6 @@ private fun PlaylistLikePage(
             Column(librarySongPlacement(song.telegramMessageId).rowEntrance(index)) {
             LibrarySongRow(song = song, actions = actions, onClick = { if (onPickSong != null) onPickSong(song) else callbacks.onPlay(ids, index) },
                 subtitle = songSubtitle?.invoke(song) ?: song.artist)
-            if (index < shown.lastIndex) LibraryDivider(start = 88.dp)
             }
         }
     }

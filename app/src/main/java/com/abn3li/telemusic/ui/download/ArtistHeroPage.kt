@@ -219,7 +219,6 @@ internal fun ArtistHeroPage(
                         horizontalPadding = 18.dp, showDownloadMark = false, likeTrackRows = true
                     )
                     }
-                    if (index < minOf(kept.size, 5) - 1) com.abn3li.telemusic.ui.library.LibraryDivider(start = 88.dp)
                 }
             }
         }

@@ -581,12 +581,11 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
             is YtDlpSearchResult -> YoutubeSongRow(value, state, "Song · ", play, playNext, download)
             is BrowseCollection -> CollectionRow(value, open)
         }
-        if (index < top.lastIndex) LibraryDivider(80.dp)
     }
     if (state.results.isNotEmpty()) {
         item("songs_header") { Header("Songs", { show(ResultSection.SONGS) }) }
         itemsIndexed(state.results.take(4), key = { index, it -> "song_preview_${index}_${it.videoId}" }) { index, song ->
-            YoutubeSongRow(song, state, "", play, playNext, download); if (index < state.results.take(4).lastIndex) LibraryDivider(80.dp)
+            YoutubeSongRow(song, state, "", play, playNext, download)
         }
     }
     youtubeShelf("Albums", ResultSection.ALBUMS, state.albums, show, open)
@@ -601,9 +600,9 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
         item("section_title") { Header(section.title(), compact = true) }
         when (section) {
             ResultSection.SONGS -> librarySongs(data.songs, actions, callbacks)
-            ResultSection.ALBUMS -> { savedRows(data.saved(BrowseKind.ALBUM), data.albums.isNotEmpty(), openSaved); itemsIndexed(data.albums) { i, a -> CollectionRow(a.album, "Album · ${a.artist}", false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) }; if (i < data.albums.lastIndex) LibraryDivider(80.dp) } }
-            ResultSection.ARTISTS -> { savedRows(data.saved(BrowseKind.ARTIST), data.artists.isNotEmpty(), openSaved); itemsIndexed(data.artists) { i, a -> CollectionRow(a.artist, "Artist · ${a.songCount} songs", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) }; if (i < data.artists.lastIndex) LibraryDivider(80.dp) } }
-            ResultSection.PLAYLISTS -> { savedRows(data.saved(BrowseKind.PLAYLIST), data.playlists.isNotEmpty(), openSaved); itemsIndexed(data.playlists) { i, p -> CollectionRow(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) }; if (i < data.playlists.lastIndex) LibraryDivider(80.dp) } }
+            ResultSection.ALBUMS -> { savedRows(data.saved(BrowseKind.ALBUM), openSaved); itemsIndexed(data.albums) { i, a -> CollectionRow(a.album, "Album · ${a.artist}", false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) } } }
+            ResultSection.ARTISTS -> { savedRows(data.saved(BrowseKind.ARTIST), openSaved); itemsIndexed(data.artists) { i, a -> CollectionRow(a.artist, "Artist · ${a.songCount} songs", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) } } }
+            ResultSection.PLAYLISTS -> { savedRows(data.saved(BrowseKind.PLAYLIST), openSaved); itemsIndexed(data.playlists) { i, p -> CollectionRow(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) } } }
             else -> Unit
         }; return
     }
@@ -621,14 +620,13 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
             is ArtistSummary -> CollectionRow(value.artist, "Artist · ${value.songCount} songs", true, value.albumArtUrl) { callbacks.onOpenArtist(value.artist) }
             is PlaylistSummary -> CollectionRow(value.name, "Playlist", false, null, covers = value.covers) { openPlaylist(value.id, value.name) }
             is BrowseCollection -> CollectionRow(value, openSaved)
-        }; if (index < top.lastIndex) LibraryDivider(80.dp)
+        }
     }
     if (data.songs.isNotEmpty()) {
         item("songs_header") { Header("Songs", { show(ResultSection.SONGS) }) }
         val ids = data.songs.map { it.telegramMessageId }
         itemsIndexed(data.songs.take(4), key = { _, it -> it.telegramMessageId }) { i, song ->
             LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 18.dp)
-            if (i < data.songs.take(4).lastIndex) LibraryDivider(80.dp)
         }
     }
     val savedCard: @Composable (Any) -> Unit = { c -> if (c is BrowseCollection) MediaCard(c.title, c.subtitle?.substringAfter(" • ", c.kind.label()) ?: c.kind.label(), c.kind == BrowseKind.ARTIST, c.thumbnailUrl) { openSaved(c) } }
@@ -640,26 +638,26 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
 private fun LazyListScope.songRows(songs: List<YtDlpSearchResult>, state: YouTubeDownloadUiState,
     play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
     if (songs.isEmpty()) item("no_songs") { CenteredMessage("No songs found") }
-    itemsIndexed(songs, key = { index, it -> "song_${index}_${it.videoId}" }) { i, song -> YoutubeSongRow(song, state, "", play, playNext, download); if (i < songs.lastIndex) LibraryDivider(80.dp) }
+    itemsIndexed(songs, key = { index, it -> "song_${index}_${it.videoId}" }) { i, song -> YoutubeSongRow(song, state, "", play, playNext, download) }
 }
 
 private fun LazyListScope.librarySongs(songs: List<SongEntity>, actions: LibrarySongActions, callbacks: LibraryCallbacks) {
     if (songs.isEmpty()) item("no_songs") { CenteredMessage("No songs found") }
     val ids = songs.map { it.telegramMessageId }
     itemsIndexed(songs, key = { _, it -> it.telegramMessageId }) { i, song ->
-        LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 18.dp); if (i < songs.lastIndex) LibraryDivider(80.dp)
+        LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 18.dp)
     }
 }
 
-private fun LazyListScope.savedRows(values: List<BrowseCollection>, more: Boolean, open: (BrowseCollection) -> Unit) {
+private fun LazyListScope.savedRows(values: List<BrowseCollection>, open: (BrowseCollection) -> Unit) {
     itemsIndexed(values, key = { index, it -> "saved_${index}_${it.title}" }) { i, value ->
-        CollectionRow(value, open); if (i < values.lastIndex || more) LibraryDivider(80.dp)
+        CollectionRow(value, open)
     }
 }
 
 private fun LazyListScope.collectionRows(values: List<BrowseCollection>, empty: String, open: (BrowseCollection) -> Unit) {
     if (values.isEmpty()) item("no_collections") { CenteredMessage(empty) }
-    itemsIndexed(values, key = { index, it -> "collection_${index}_${it.browseId}" }) { i, value -> CollectionRow(value, open); if (i < values.lastIndex) LibraryDivider(80.dp) }
+    itemsIndexed(values, key = { index, it -> "collection_${index}_${it.browseId}" }) { i, value -> CollectionRow(value, open) }
 }
 
 private fun LazyListScope.youtubeShelf(title: String, section: ResultSection, values: List<BrowseCollection>,

@@ -553,7 +553,8 @@ internal fun LazyListScope.trackRows(
             onPlayNext = { onPlayNext(track) },
             number = if (numbered) index + 1 else null
         )
-        if (index < tracks.lastIndex) LibraryDivider(start = if (numbered) 56.dp else 88.dp)
+        // Covers keep songs apart; an album's numbered list has none, so it has lines.
+        if (numbered && index < tracks.lastIndex) LibraryDivider(start = 56.dp)
         }
     }
 }
