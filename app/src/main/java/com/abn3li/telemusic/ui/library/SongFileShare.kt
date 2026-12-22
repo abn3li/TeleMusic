@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
-import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.abn3li.telemusic.data.local.SongEntity
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** Outlives the context card, which closes as soon as the item is tapped. */
 private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -33,7 +33,7 @@ internal fun shareSongFile(context: Context, song: SongEntity) {
     shareScope.launch {
         val uri = runCatching { withContext(Dispatchers.IO) { prepareShareCopy(context.applicationContext, song, path) } }.getOrNull()
         if (uri == null) {
-            Toast.makeText(context, "Couldn't find the song file", Toast.LENGTH_SHORT).show()
+            AppMessages.show(context, "Couldn't find the song file")
             return@launch
         }
         val extension = uri.lastPathSegment?.substringAfterLast('.', "").orEmpty()
@@ -44,7 +44,7 @@ internal fun shareSongFile(context: Context, song: SongEntity) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runCatching { context.startActivity(Intent.createChooser(send, null)) }
-            .onFailure { Toast.makeText(context, "No app to share with", Toast.LENGTH_SHORT).show() }
+            .onFailure { AppMessages.show(context, "No app to share with") }
     }
 }
 

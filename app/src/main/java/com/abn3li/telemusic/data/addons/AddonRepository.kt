@@ -3,7 +3,6 @@ package com.abn3li.telemusic.data.addons
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.abn3li.telemusic.data.local.SongEntity
@@ -18,6 +17,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** An addon the user installed: where it lives, what it said it can do, and its settings. */
 data class InstalledAddon(
@@ -435,7 +435,7 @@ class AddonRepository(context: Context) {
         shownNotices[ADDON_PREFIX + manifest.id] = now
         // Always led by the addon's own name, so a message can't pass for the app's or Telegram's.
         val text = listOfNotNull(manifest.name, notice.title?.takeIf { !it.equals(manifest.name, true) }, notice.message).joinToString(": ")
-        main.post { Toast.makeText(appContext, text, Toast.LENGTH_LONG).show() }
+        main.post { AppMessages.show(appContext, text, long = true) }
     }
 
     companion object {

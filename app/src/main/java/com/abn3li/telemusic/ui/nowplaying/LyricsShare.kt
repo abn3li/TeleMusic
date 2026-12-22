@@ -73,6 +73,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 /** Lines picked on the lyrics page, with their translations when shown, and the song they're from. */
 internal class LyricsShareCard(
@@ -117,7 +119,7 @@ internal fun LyricsShareDialog(card: LyricsShareCard, onDismiss: () -> Unit) {
         scope.launch {
             val uri = runCatching { withContext(Dispatchers.IO) { writeShareFile(context, image) } }.getOrNull()
             if (uri == null) {
-                android.widget.Toast.makeText(context, "Couldn't prepare the picture", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, "Couldn't prepare the picture")
                 return@launch
             }
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -130,7 +132,7 @@ internal fun LyricsShareDialog(card: LyricsShareCard, onDismiss: () -> Unit) {
             runCatching {
                 context.startActivity(if (packageName != null) send else Intent.createChooser(send, null))
             }.onFailure {
-                android.widget.Toast.makeText(context, "No app to share with", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, "No app to share with")
             }
         }
     }
@@ -139,8 +141,7 @@ internal fun LyricsShareDialog(card: LyricsShareCard, onDismiss: () -> Unit) {
         val image = bitmap ?: return
         scope.launch {
             val saved = runCatching { withContext(Dispatchers.IO) { saveToPhotos(context, image, card.title) } }.isSuccess
-            android.widget.Toast.makeText(context, if (saved) "Saved to Photos" else "Couldn't save the picture",
-                android.widget.Toast.LENGTH_SHORT).show()
+            AppMessages.show(context, if (saved) "Saved to Photos" else "Couldn't save the picture")
         }
     }
 
@@ -151,6 +152,8 @@ internal fun LyricsShareDialog(card: LyricsShareCard, onDismiss: () -> Unit) {
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp).clip(CircleShape)
                     .clickable(onClick = onDismiss).padding(12.dp)
             )
+            // Over the page's own, which this window covers.
+            com.abn3li.telemusic.ui.message.AppMessageHost(bottom = 120.dp)
             Column(
                 Modifier.fillMaxSize().padding(top = 64.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

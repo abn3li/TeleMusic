@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /**
  * The fields the position ticker updates every tick. Split out of [NowPlayingUiState] into its
@@ -163,7 +164,7 @@ class NowPlayingViewModel(
 
     fun downloadRelated(track: BrowseTrack) {
         if (!relatedDownloads.add(track.videoId)) return
-        android.widget.Toast.makeText(context, "Downloading ${track.title}", android.widget.Toast.LENGTH_SHORT).show()
+        AppMessages.show(context, "Downloading ${track.title}")
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -171,11 +172,11 @@ class NowPlayingViewModel(
                     val song = repository.getSongById(id) ?: error("Song not found")
                     if (!song.isExplicitDownload) repository.downloadExplicitly(song)
                 }
-                android.widget.Toast.makeText(context, "Downloaded ${track.title}", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, "Downloaded ${track.title}")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Couldn't download this song", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, "Couldn't download this song")
             } finally {
                 relatedDownloads.remove(track.videoId)
             }

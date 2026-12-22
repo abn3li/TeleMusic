@@ -119,6 +119,8 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 private val LyricEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 // Lines after the one being moved to start a little later, up to this many steps.
@@ -165,7 +167,7 @@ internal fun LyricsPage(
         }
     }
     LaunchedEffect(translation.failed) {
-        if (translation.failed) android.widget.Toast.makeText(context, "Couldn't translate the lyrics", android.widget.Toast.LENGTH_SHORT).show()
+        if (translation.failed) AppMessages.show(context, "Couldn't translate the lyrics")
     }
     val translations = translation.lines.takeIf { translation.on }.orEmpty()
     val hasLyrics = !state.isFetchingLyrics && (state.lyricLines.isNotEmpty() || !song?.lyricsPlain.isNullOrBlank())
@@ -189,7 +191,7 @@ internal fun LyricsPage(
         val next = when {
             index in current -> current - index
             current.size >= LYRICS_SHARE_MAX_LINES -> {
-                android.widget.Toast.makeText(context, "Up to $LYRICS_SHARE_MAX_LINES lines", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, "Up to $LYRICS_SHARE_MAX_LINES lines")
                 current
             }
             else -> current + index

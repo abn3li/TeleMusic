@@ -1,7 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,7 @@ import com.abn3li.telemusic.data.settings.OfflineMode
 import com.abn3li.telemusic.repository.MusicRepository
 import com.abn3li.telemusic.ui.theme.MenuIcons
 import com.abn3li.telemusic.ui.theme.ink
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** The songs that play in Offline Mode; null while it's off, when they all do. */
 internal val LocalKeptSongs = staticCompositionLocalOf<MusicRepository.KeptSongs?> { null }
@@ -32,7 +32,7 @@ internal val LocalKeptSongs = staticCompositionLocalOf<MusicRepository.KeptSongs
 /** How a song that needs the internet looks in Offline Mode. */
 internal const val NotKeptAlpha = 0.35f
 
-internal fun Context.sayNotKept() = Toast.makeText(this, "Offline Mode is on. This song isn't on your phone", Toast.LENGTH_SHORT).show()
+internal fun Context.sayNotKept() = AppMessages.show(this, "Offline Mode is on. This song isn't on your phone")
 
 /** Says Offline Mode is on, at the top of Library, and turns it off. */
 @Composable

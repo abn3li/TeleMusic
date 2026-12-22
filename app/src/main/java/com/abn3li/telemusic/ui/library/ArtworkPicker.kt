@@ -1,6 +1,5 @@
 package com.abn3li.telemusic.ui.library
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -59,6 +58,10 @@ import com.abn3li.telemusic.repository.ArtworkChoice
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.ink
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** The Artwork page's work: the covers for a title/artist (the song's album helps while the names
  * are unchanged), then saving the one picked (or a photo from the phone), for the song or its
@@ -167,7 +170,7 @@ internal fun ArtworkPickerPage(
         scope.launch {
             val ok = finder.usePhoto(song, uri, forAlbum)
             saving = false
-            if (ok) onDismiss() else Toast.makeText(context, "Couldn't use that photo", Toast.LENGTH_SHORT).show()
+            if (ok) onDismiss() else AppMessages.show(context, "Couldn't use that photo")
         }
     }
 

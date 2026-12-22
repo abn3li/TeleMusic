@@ -76,11 +76,6 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import android.widget.Toast
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.material.icons.rounded.Search
@@ -130,6 +125,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 /** Navigation and playback hooks every detail page needs. */
 class LibraryCallbacks(
@@ -434,7 +431,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val appContext = context.applicationContext
         if (uri != null) viewModel.setPlaylistCoverPhoto(playlistId, uri) {
-            Toast.makeText(appContext, "Couldn't use that photo", Toast.LENGTH_SHORT).show()
+            AppMessages.show(appContext, "Couldn't use that photo")
         }
     }
     BackHandler(pickingCoverSong) { pickingCoverSong = false }
@@ -678,7 +675,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
     val pinned = smartPinKey(kind) in pinnedKeys
     var confirmClear by remember { mutableStateOf(false) }
     fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
-    fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+    fun toast(text: String) = AppMessages.show(context, text)
 
     val sourceMark: ((SongEntity) -> List<Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color>>)? =
         if (kind != SmartPlaylistKind.LIKED) null else { song ->

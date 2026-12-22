@@ -1,7 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
@@ -15,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.message.AppMessages
 
 @Composable
 fun LibraryRecentlyAddedScreen(viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
@@ -54,7 +54,7 @@ fun LibraryLocalMusicScreen(viewModel: LibraryViewModel, callbacks: LibraryCallb
                     throw cancelled
                 } catch (_: Exception) {
                     showImport = false
-                    Toast.makeText(context, "Couldn't read this folder. Try another folder.", Toast.LENGTH_LONG).show()
+                    AppMessages.show(context, "Couldn't read this folder. Try another folder.", long = true)
                 } finally {
                     scanning = false
                 }

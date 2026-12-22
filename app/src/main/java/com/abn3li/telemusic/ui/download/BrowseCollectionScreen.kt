@@ -313,7 +313,7 @@ fun BrowseCollectionScreen(
             LibraryMenuDivider()
             LibraryMenuItem("Copy Link", SmallIcons.Link) {
                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
-                android.widget.Toast.makeText(context, "Link copied", android.widget.Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, "Link copied")
                 close()
             }
             LibraryMenuDivider()

@@ -81,6 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.abn3li.telemusic.ui.theme.MenuIcons
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** A SAF tree URI's own document id looks like "primary:Music/TeleMusic" - the part after the
  * last "/" is the folder name the user actually picked. */
@@ -780,7 +781,7 @@ fun SettingsScreen(
                             !result.localDataRemoved -> "Logged out, but some Telegram files couldn't be deleted from this phone. Reset Library or reinstalling removes them."
                             else -> null
                         }
-                        problem?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                        problem?.let { AppMessages.show(context, it, long = true) }
                         onLoggedOut()
                     }
                 }

@@ -140,8 +140,6 @@ import com.abn3li.telemusic.ui.library.LargeTitleList
 import com.abn3li.telemusic.ui.library.LibraryCallbacks
 import com.abn3li.telemusic.ui.library.LibraryDivider
 import com.abn3li.telemusic.ui.library.LibraryFieldColor
-import android.widget.Toast
-import androidx.compose.material.icons.rounded.QueuePlayNext
 import com.abn3li.telemusic.ui.library.SwipeToPlayNext
 import com.abn3li.telemusic.ui.library.LibrarySongActions
 import com.abn3li.telemusic.ui.library.LibrarySongRow
@@ -292,7 +290,7 @@ fun SearchScreen(
         { result ->
             callbacks.onPlayNext(app.musicRepository.queueIdsForStreams(listOf(
                 BrowseTrack(result.videoId, result.title, result.artist, result.thumbnailUrl, result.durationSeconds))).first())
-            Toast.makeText(app, "Playing next", Toast.LENGTH_SHORT).show()
+            AppMessages.show(app, "Playing next")
         },
         { result -> app.downloadGate.run { search.onDownloadIconClick(result) } },
         focusResultsField,

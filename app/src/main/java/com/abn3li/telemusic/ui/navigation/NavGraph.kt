@@ -33,7 +33,6 @@ import com.abn3li.telemusic.ui.library.AppAlert
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
@@ -97,6 +96,7 @@ import com.abn3li.telemusic.ui.nowplaying.NowPlayingViewModel
 import com.abn3li.telemusic.ui.nowplaying.PlayerSheetOverlay
 import com.abn3li.telemusic.ui.settings.SettingsScreen
 import com.abn3li.telemusic.ui.theme.LocalPalette
+import com.abn3li.telemusic.ui.message.AppMessages
 
 private val LibraryRoutes = setOf(
     Routes.LIBRARY, Routes.LIBRARY_SONGS, Routes.LIBRARY_ALBUMS, Routes.LIBRARY_ARTISTS, Routes.LIBRARY_PLAYLISTS,
@@ -235,7 +235,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     val toastContext = LocalContext.current
     LaunchedEffect(playerState.errorMessage) {
         val message = playerState.errorMessage ?: return@LaunchedEffect
-        if (!SystemBarsState.playerOpen) Toast.makeText(toastContext, message, Toast.LENGTH_SHORT).show()
+        if (!SystemBarsState.playerOpen) AppMessages.show(toastContext, message)
     }
     val playingFrom by playerViewModel.playingFrom.collectAsState()
     val collectionPlayback = remember(playingFrom, playerState.song, playerState.isPlaying, playerState.isShuffleEnabled) {
@@ -344,6 +344,8 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
     val miniPlayerInset = if (showBottomBar) {
         (if (playerState.song != null) ClassicDockInset else ClassicTabsInset) + floatingInsetExtra
     } else if (playerState.song != null) ClassicMiniPlayerInset + floatingInsetExtra else 0.dp
+
+    androidx.compose.runtime.SideEffect { AppMessages.dockHeight = miniPlayerInset }
 
     // The pages and the tab bar stay clear of the system bars; only the player (below) draws
     // behind them.
@@ -527,7 +529,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                         onPlayTracks = playStreams,
                         onPlayNext = { track ->
                             playerViewModel.playNext(app.musicRepository.queueIdsForStreams(listOf(track)).first())
-                            Toast.makeText(app, "Playing next", Toast.LENGTH_SHORT).show()
+                            AppMessages.show(app, "Playing next")
                         },
                         libraryViewModel = libraryViewModel,
                         libraryCallbacks = libraryCallbacks

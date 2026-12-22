@@ -1,7 +1,6 @@
 package com.abn3li.telemusic.ui.download
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.message.AppMessages
 
 private data class YouTubeMenuRequest(val track: BrowseTrack?, val collection: BrowseCollection?,
     val anchor: Float, val play: () -> Unit, val download: (() -> Unit)? = null,
@@ -191,7 +191,7 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
         if (track != null) song = repository.getSongById(ytDlpStableSongId(track.videoId))
         loaded = true
     }
-    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    fun toast(message: String) = AppMessages.show(context, message)
     fun work(action: suspend () -> Unit) {
         app.workScope.launch {
             try { action() }

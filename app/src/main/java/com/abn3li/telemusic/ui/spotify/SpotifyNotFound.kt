@@ -1,6 +1,5 @@
 package com.abn3li.telemusic.ui.spotify
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,8 @@ import com.abn3li.telemusic.ui.library.AppAlert
 import com.abn3li.telemusic.ui.theme.ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 /** Under a playlist's Play / Shuffle: how many songs its Spotify import couldn't find. */
 @Composable
@@ -128,8 +129,8 @@ private fun FindSong(row: SpotifyMissingEntity, onDone: () -> Unit) {
                             adding = true
                             scope.launch {
                                 runCatching { app.spotifyImporter.resolveMissing(row, track) }
-                                    .onSuccess { Toast.makeText(context, "Added \"${row.title}\"", Toast.LENGTH_SHORT).show(); onDone() }
-                                    .onFailure { adding = false; Toast.makeText(context, "Couldn't add it - try again", Toast.LENGTH_SHORT).show() }
+                                    .onSuccess { AppMessages.show(context, "Added \"${row.title}\""); onDone() }
+                                    .onFailure { adding = false; AppMessages.show(context, "Couldn't add it - try again") }
                             }
                         }.padding(vertical = 8.dp)) {
                             Text(track.title, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

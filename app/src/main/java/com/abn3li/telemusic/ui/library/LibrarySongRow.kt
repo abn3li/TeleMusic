@@ -9,7 +9,6 @@ import com.abn3li.telemusic.ui.theme.MENU_DIM
 import com.abn3li.telemusic.ui.theme.SystemBarsState
 import com.abn3li.telemusic.data.local.listArtwork
 import com.abn3li.telemusic.data.local.displayArtwork
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -123,6 +122,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** Everything a song row's swipe and long-press card can do, bound once per screen. */
 @Stable
@@ -236,7 +238,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
         enabled = !editing,
         onPlayNext = {
             actions.onPlayNext(song)
-            Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+            AppMessages.show(context, "Playing next")
         },
         modifier = Modifier.onPlaced { coordinates[0] = it }
     ) { swipeModifier ->
@@ -440,7 +442,7 @@ internal fun SongContextMenu(song: SongEntity, actions: LibrarySongActions, anch
     LibraryContextMenu(anchorTopPx, onDismiss, button = button) { maxHeight, onAction ->
         SongContextCard(song, actions, maxHeight, onAction,
             onFindArtwork = onFindArtwork,
-            onToast = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() })
+            onToast = { AppMessages.show(context, it) })
     }
 }
 

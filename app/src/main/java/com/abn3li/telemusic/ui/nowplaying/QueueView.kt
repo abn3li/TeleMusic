@@ -2,8 +2,6 @@ package com.abn3li.telemusic.ui.nowplaying
 
 import com.abn3li.telemusic.ui.theme.SoftTextButton as TextButton
 
-import android.widget.Toast
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +93,8 @@ import com.abn3li.telemusic.playback.RepeatMode
 import com.abn3li.telemusic.ui.library.AppAccent
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 
 private val QueueRowHeight = 64.dp
@@ -343,7 +343,7 @@ private fun SuggestionsList(state: NowPlayingUiState, viewModel: NowPlayingViewM
                                 .size(42.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     viewModel.queueRelated(track)
-                                    Toast.makeText(context, "Added to Next in Queue", Toast.LENGTH_SHORT).show()
+                                    AppMessages.show(context, "Added to Next in Queue")
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -579,7 +579,7 @@ private fun QueueRow(
                             }
                             current >= trigger && trigger > 0f && onMoveToNextInQueue != null -> {
                                 if (onMoveToNextInQueue()) {
-                                    Toast.makeText(context, "Added to Next in Queue", Toast.LENGTH_SHORT).show()
+                                    AppMessages.show(context, "Added to Next in Queue")
                                 }
                                 swipe.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
                             }

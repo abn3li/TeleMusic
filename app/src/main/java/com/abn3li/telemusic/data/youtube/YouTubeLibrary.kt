@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.widget.Toast
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.browse.BrowseCollection
 import com.abn3li.telemusic.data.browse.BrowseKind
@@ -26,6 +25,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** A song for a YouTube playlist: one that's on YouTube, or a Telegram song to find there first. */
 data class PlaylistSong(val videoId: String?, val song: SongEntity? = null)
@@ -51,11 +51,7 @@ class YouTubeLibrary internal constructor(private val app: TgMusicApp, private v
         return InnertubeBrowseClient(auth = { app.youtubeAccount.authHeadersForSession(session) }, webScope = { web }, client = http)
     }
 
-    private var toast: Toast? = null
-    private suspend fun say(message: String) = withContext(Dispatchers.Main) {
-        toast?.cancel()
-        toast = Toast.makeText(app, message, Toast.LENGTH_SHORT).also { it.show() }
-    }
+    private fun say(message: String) = AppMessages.show(app, message)
 
     private fun sayLater(message: String) { scope.launch { say(message) } }
 

@@ -2,7 +2,6 @@ package com.abn3li.telemusic.repository
 
 import android.content.Context
 import android.util.Log
-import android.widget.Toast
 import com.abn3li.telemusic.data.browse.BrowseParser
 import com.abn3li.telemusic.data.browse.BrowseTrack
 import com.abn3li.telemusic.data.browse.InnertubeBrowseClient
@@ -30,6 +29,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** Where a Spotify import is at, for the Import Playlist dialog and Home. */
 sealed interface SpotifyImportState {
@@ -302,7 +302,7 @@ class SpotifyImporter(
     }
 
     private fun toast(message: String) {
-        scope.launch(Dispatchers.Main) { Toast.makeText(appContext, message, Toast.LENGTH_LONG).show() }
+        scope.launch(Dispatchers.Main) { AppMessages.show(appContext, message, long = true) }
     }
 
     // ---- Public links (embed page) ----

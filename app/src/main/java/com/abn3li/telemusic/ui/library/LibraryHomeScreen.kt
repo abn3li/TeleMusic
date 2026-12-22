@@ -41,6 +41,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.abn3li.telemusic.ui.theme.ink
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 /** What the Library's list holds: a playlist (the built-in ones too), an artist or an album. */
 private enum class EntryKind { PLAYLIST, ARTIST, ALBUM, PAGE }
@@ -172,7 +175,7 @@ fun LibraryHomeScreen(
         scope.launch {
             val page = runCatching { app.discoveryRepository.browse(p.browseId, p.params) }.getOrNull()
             if (page == null || (page.tracks.isEmpty() && page.header == null)) {
-                android.widget.Toast.makeText(context, "Needs internet", android.widget.Toast.LENGTH_SHORT).show(); return@launch
+                AppMessages.show(context, "Needs internet"); return@launch
             }
             then(PlaylistTarget(p.title, null, p.browseId, p, own = page.account?.own != false))
         }
@@ -216,7 +219,7 @@ fun LibraryHomeScreen(
                     onRename = if (sync.playlistsEditable) { {
                         checkOwn(p) { t ->
                             if (t.own) renaming = t
-                            else android.widget.Toast.makeText(context, "Only your own playlists can be renamed", android.widget.Toast.LENGTH_SHORT).show()
+                            else AppMessages.show(context, "Only your own playlists can be renamed")
                         }
                     } } else null,
                     onDelete = if (sync.playlistsEditable) { { checkOwn(p) { deleting = it } } } else null))
@@ -225,7 +228,7 @@ fun LibraryHomeScreen(
             // part lists the songs kept here); one added from the Library's own page is looked up
             // the first time. Without internet, or with nothing found, the Library's page opens if
             // songs of it are kept, else a note says it needs internet.
-            fun needsInternet() = android.widget.Toast.makeText(context, "Needs internet", android.widget.Toast.LENGTH_SHORT).show()
+            fun needsInternet() = AppMessages.show(context, "Needs internet")
             // Two artists (or albums) can share one name: the first keeps the plain key its pin is
             // saved under, the others add their YouTube page. A list can't show one key twice.
             val usedKeys = HashSet<String>()
@@ -569,8 +572,7 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
         val load = entry.songs ?: return
         (context.applicationContext as TgMusicApp).workScope.launch {
             val ids = runCatching { load() }.getOrDefault(emptyList())
-            if (ids.isEmpty()) android.widget.Toast.makeText(context,
-                if (LibraryFollows.isOnline(context)) "No songs here yet" else "Needs internet", android.widget.Toast.LENGTH_SHORT).show()
+            if (ids.isEmpty()) AppMessages.show(context, if (LibraryFollows.isOnline(context)) "No songs here yet" else "Needs internet")
             else use(ids)
         }
     }
@@ -590,7 +592,7 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
                     menuOpen = false
                     withSongs { ids ->
                         callbacks.onPlayNextAll(ids)
-                        android.widget.Toast.makeText(context, "Added to Queue", android.widget.Toast.LENGTH_SHORT).show()
+                        AppMessages.show(context, "Added to Queue")
                     }
                 }
                 LibraryMenuGroupGap()

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
-import android.widget.Toast
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +31,7 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
+import com.abn3li.telemusic.ui.message.AppMessages
 
 /** One Spotify track, from your account or from a public link. */
 data class SpotifyTrack(val id: String, val title: String, val artists: String, val durationMs: Long, val album: String? = null)
@@ -178,7 +178,7 @@ class SpotifyAccount(context: Context, private val scope: CoroutineScope) {
                 Log.w(TAG, "Spotify sign-in failed", e)
                 e.message ?: "Spotify sign-in failed"
             }
-            withContext(Dispatchers.Main) { Toast.makeText(appContext, message, Toast.LENGTH_LONG).show() }
+            withContext(Dispatchers.Main) { AppMessages.show(appContext, message, long = true) }
         }
     }
 

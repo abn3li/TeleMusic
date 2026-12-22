@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.core.content.ContextCompat
 import com.abn3li.telemusic.widget.MusicWidgets
 import android.util.Log
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -46,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.abn3li.telemusic.ui.message.AppMessages
 
 // A song whose fresh YouTube link also fails isn't refetched again within this window.
 private const val LINK_REFRESH_COOLDOWN_MS = 60_000L
@@ -368,7 +368,7 @@ class MusicService : MediaLibraryService() {
             // (still showing that song) and the queue agree, and say why the music stopped.
             if (lastTried != null && queue.currentSongId() == lastTried) {
                 queue.restore(before)
-                Toast.makeText(this@MusicService, "Couldn't play the next songs", Toast.LENGTH_LONG).show()
+                AppMessages.show(this@MusicService, "Couldn't play the next songs", long = true)
             }
         }
     }

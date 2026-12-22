@@ -66,6 +66,7 @@ class AppActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     TgMusicNavGraph()
                 }
+                com.abn3li.telemusic.ui.message.AppMessageHost()
                 StartupUpdatePrompt()
                 com.abn3li.telemusic.ui.library.SameSongPrompt(app)
             }
