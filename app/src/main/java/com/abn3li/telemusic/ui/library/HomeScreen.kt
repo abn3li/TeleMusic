@@ -110,8 +110,6 @@ import com.abn3li.telemusic.ui.download.NewReleasesViewModel
 import com.abn3li.telemusic.ui.theme.MenuIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
 
-private val MixDaily = Color(0xFF72243E)
-private val MixRediscover = Color(0xFF3C3489)
 
 /**
  * The Home tab: shortcuts and the user's library sections from [LibraryViewModel.home] (worked
@@ -280,10 +278,10 @@ fun HomeScreen(
             item("mixes") {
                 LazyRow(ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (home.dailyMix.isNotEmpty()) item("daily") {
-                        MixCard("Daily Mix", "Your most played", MixDaily, home.dailyMix) { callbacks.onPlayCollection(home.dailyMix.map { it.telegramMessageId }, false) }
+                        MixCard("Daily Mix", "Your most played", home.dailyMix) { callbacks.onPlayCollection(home.dailyMix.map { it.telegramMessageId }, false) }
                     }
                     if (home.rediscover.isNotEmpty()) item("rediscover") {
-                        MixCard("Rediscover", "Not played in a while", MixRediscover, home.rediscover) { callbacks.onPlayCollection(home.rediscover.map { it.telegramMessageId }, false) }
+                        MixCard("Rediscover", "Not played in a while", home.rediscover) { callbacks.onPlayCollection(home.rediscover.map { it.telegramMessageId }, false) }
                     }
                 }
             }
@@ -334,7 +332,7 @@ fun HomeScreen(
                     itemsIndexed(
                         community.items.take(COMMUNITY_SHELF_SIZE),
                         key = { index, item -> "community_${index}_${item.browseId}" }
-                    ) { _, item -> CollectionCard(item, artworkBorder = true) { onOpenCollection(item) } }
+                    ) { _, item -> CollectionCard(item, artworkBorder = true, modifier = Modifier.width(ShelfCover)) { onOpenCollection(item) } }
                 }
             }
         }
@@ -350,7 +348,7 @@ fun HomeScreen(
                     itemsIndexed(
                         releases.items,
                         key = { index, item -> "release_${index}_${item.browseId}_${item.params.orEmpty()}" }
-                    ) { _, item -> CollectionCard(item, artworkBorder = true) { onOpenCollection(item) } }
+                    ) { _, item -> CollectionCard(item, artworkBorder = true, modifier = Modifier.width(ShelfCover)) { onOpenCollection(item) } }
                 }
             }
         }
@@ -420,10 +418,10 @@ private fun HomeHeroRow(heroes: List<HomeHero>, open: (BrowseCollection) -> Unit
             val track = hero.track
             val current = track != null && playback.isCurrent(null, track.videoId)
             Column(Modifier.width(cardWidth)) {
-                // The shelf it comes from, a small caption above the card ("QUICK PICKS",
-                // "LISTEN AGAIN"), so the cover carries only the name and the artist.
-                Text(hero.label.uppercase(), color = ink.copy(alpha = 0.55f), fontSize = 11.sp, lineHeight = 14.sp,
-                    fontWeight = FontWeight.SemiBold, letterSpacing = 0.08.em, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                // The shelf it comes from, a small caption above the card in its own words ("Quick
+                // picks", "Listen again"), so the cover carries only the name and the artist.
+                Text(hero.label, color = ink.copy(alpha = 0.65f), fontSize = 14.sp, lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
                 HomeHeroCard(hero, current, playback.isPlaying, {
                     if (track != null) play(tracks, tracks.indexOf(track).coerceAtLeast(0)) else hero.item?.let(open)
@@ -657,61 +655,28 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
         if (atStart) rowState.scrollToItem(0)
     }
     val playback = LocalCollectionPlayback.current
-    val captionLine = LocalTextStyle.current.lineHeight
     LazyRow(state = rowState, modifier = ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         itemsIndexed(songs, key = { _, s -> s.telegramMessageId }) { index, song ->
             val current = playback.isCurrent(song.telegramMessageId, null)
-            Column(Modifier.width(128.dp).then(homeSongActions(song) { callbacks.onPlay(ids, index) })) {
+            Column(Modifier.width(ShelfCover).then(homeSongActions(song) { callbacks.onPlay(ids, index) })) {
                 Box {
-                    SongArtwork(song, 128.dp, 6.dp, Modifier.feedArtworkBorder(RoundedCornerShape(6.dp)))
+                    SongArtwork(song, ShelfCover, 12.dp, Modifier.feedArtworkBorder(ShelfCorner))
                     if (current) PlayingBadge(playback.isPlaying)
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(song.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.oneLine(captionLine, 13.sp))
-                Text(song.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.oneLine(captionLine, 13.sp))
+                CoverCaption(song.title, song.artist, current)
             }
         }
     }
 }
 
-/** A mix: four of its songs' covers in a 2x2 grid, its name on a band of its colour below. */
+/** A mix: four of its songs' covers as one cover, its name below like every other shelf's. */
 @Composable
-private fun MixCard(title: String, subtitle: String, color: Color, songs: List<SongEntity>, onClick: () -> Unit) {
-    val covers = remember(songs) { songs.distinctBy { it.displayArtwork }.take(4) }
+private fun MixCard(title: String, subtitle: String, songs: List<SongEntity>, onClick: () -> Unit) {
+    val covers = remember(songs) { songs.mapNotNull { it.displayArtwork }.distinct().take(4) }
     val press = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .size(156.dp, 196.dp)
-            .pressIn(press)
-            .feedArtworkBorder(RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .background(color)
-            .clickable(interactionSource = press, indication = null, onClick = onClick)
-    ) {
-        Column {
-            for (row in 0 until 2) {
-                Row {
-                    for (column in 0 until 2) {
-                        val song = covers.getOrNull(row * 2 + column)
-                        if (song != null) SongArtwork(song, 78.dp, 0.dp) else Spacer(Modifier.size(78.dp))
-                    }
-                }
-            }
-        }
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(66.dp)
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to color))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Text(subtitle, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    Column(Modifier.width(ShelfCover).pressIn(press).clickable(interactionSource = press, indication = null, onClick = onClick)) {
+        CoverTile(covers, Modifier.size(ShelfCover).feedArtworkBorder(ShelfCorner), corner = 12)
+        CoverCaption(title, subtitle, current = false)
     }
 }
 
@@ -763,7 +728,6 @@ private fun com.abn3li.telemusic.data.browse.HomeShelf.layoutKind(): String {
         isForgottenFavorites() -> "yt_covers"
         listRows -> "yt_rows"
         "listen again" in name -> "yt_grid"
-        "mix" in name && collections.isNotEmpty() && tracks.isEmpty() -> "yt_mixes"
         else -> "yt_covers"
     }
 }
@@ -773,12 +737,10 @@ private fun com.abn3li.telemusic.data.browse.HomeShelf.isForgottenFavorites(): B
     return "forgot" in name && ("favor" in name || "favour" in name)
 }
 
-private val MixColors = listOf(Color(0xFF72243E), Color(0xFF3C3489), Color(0xFF0F5E5A), Color(0xFF7A4A0E), Color(0xFF2B4C7E), Color(0xFF5B2A6E))
-
 /**
  * One shelf of the signed-in YouTube Music feed, laid out by kind: Quick picks (list rows) four
- * songs to a column; "Listen again" as a two-row grid of covers; mixes as colour tiles; other
- * songs as a row of covers; albums, playlists and artists as cards (artists round).
+ * songs to a column; "Listen again" as a two-row grid of covers; everything else
+ * (mixes, songs, albums, playlists, artists) as a row of the same covers.
  */
 @Composable
 private fun YouTubeShelf(
@@ -792,19 +754,11 @@ private fun YouTubeShelf(
         shelf.isForgottenFavorites() -> HomeCoverShelf(shelf, onPlayTracks, onOpenCollection)
         shelf.listRows -> QuickPicks(shelf.tracks, onPlayTracks)
         "listen again" in title -> ListenAgainGrid(shelf, onPlayTracks, onOpenCollection)
-        "mix" in title && shelf.collections.isNotEmpty() && shelf.tracks.isEmpty() ->
-            LazyRow(state = LocalShelfRow.current!!.state, modifier = Modifier.shelfDrag(LocalShelfRow.current!!.state, LocalShelfRow.current!!.fling, COVER_MAX_FLING, LocalShelfRow.current!!.snapToItem).then(ShelfOwnLayer),
-                flingBehavior = LocalShelfRow.current!!.fling, userScrollEnabled = false,
-                contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(shelf.collections, key = { i, item -> "mix_${index}_${i}_${item.browseId}" }) { i, item ->
-                    YouTubeMixTile(item, MixColors[i % MixColors.size]) { onOpenCollection(item) }
-                }
-            }
         else -> HomeCoverShelf(shelf, onPlayTracks, onOpenCollection)
     }
 }
 
-/** Quick picks: columns of four songs in a row that scrolls freely and
+/** Quick picks: columns of four songs, plain rows like the song lists', in a row that scrolls freely and
  * stops at the nearest column, the next one peeking in from the edge. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -815,7 +769,7 @@ private fun QuickPicks(tracks: List<BrowseTrack>, onPlay: (List<BrowseTrack>, In
     // Every cover is fetched and decoded at its row size up front (a few small images), so a
     // column sliding in draws covers that are ready instead of preparing them on that frame.
     val context = LocalContext.current
-    val coverPx = with(LocalDensity.current) { 46.dp.roundToPx() }
+    val coverPx = with(LocalDensity.current) { 52.dp.roundToPx() }
     LaunchedEffect(tracks) {
         tracks.forEach { track ->
             track.thumbnailUrl?.let { url ->
@@ -830,27 +784,23 @@ private fun QuickPicks(tracks: List<BrowseTrack>, onPlay: (List<BrowseTrack>, In
     LazyRow(state = shelfRow.state, modifier = Modifier.shelfDrag(shelfRow.state, shelfRow.fling).then(ShelfOwnLayer), flingBehavior = shelfRow.fling, userScrollEnabled = false,
         contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(columns.size, key = { "qp_$it" }, contentType = { "qp_column" }) { column ->
-            Column(Modifier.width(columnWidth).clip(RoundedCornerShape(20.dp))
-                .background(LibraryFieldColor).border(1.dp, ink.copy(alpha = 0.06f), RoundedCornerShape(20.dp))
-                .padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 256.dp)) {
-                columns[column].forEachIndexed { rowIndex, (i, track) ->
+            Column(Modifier.width(columnWidth)) {
+                columns[column].forEach { (i, track) ->
                     val current = playback.isCurrent(null, track.videoId)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
                         .youtubeTrackActions(track, onClick = { play(tracks, i) }),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             coil.compose.AsyncImage(model = track.thumbnailUrl, contentDescription = null,
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                modifier = Modifier.size(46.dp).feedArtworkBorder(RoundedCornerShape(9.dp)).coverEdge(RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp)).background(LibraryFieldColor))
-                            if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(9.dp))
+                                modifier = Modifier.size(52.dp).feedArtworkBorder(RoundedCornerShape(8.dp)).coverEdge(RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(LibraryFieldColor))
+                            if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(8.dp))
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(track.title, color = if (current) AppAccent else ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.title, color = if (current) AppAccent else ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(track.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    if (rowIndex < columns[column].lastIndex) Box(Modifier.fillMaxWidth().padding(start = 58.dp)
-                        .height(1.dp).background(ink.copy(alpha = 0.07f)))
                 }
             }
         }
@@ -943,7 +893,7 @@ private fun CoverRow(count: Int, rows: Int, coverWidth: Dp, content: @Composable
     val shelfRow = LocalShelfRow.current!!
     val columns = (count + rows - 1) / rows
     LazyRow(state = shelfRow.state, modifier = Modifier.shelfDrag(shelfRow.state, shelfRow.fling, COVER_MAX_FLING, shelfRow.snapToItem).then(ShelfOwnLayer), flingBehavior = shelfRow.fling, userScrollEnabled = false,
-        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(ShelfGap)) {
         items(columns, key = { "col_$it" }, contentType = { "cover_column_$rows" }) { column ->
             Column(Modifier.width(coverWidth), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 repeat(rows) { r ->
@@ -969,7 +919,7 @@ private fun ListenAgainGrid(
         shelf.tracks.mapIndexed { i, t -> HomeCoverEntry(t.thumbnailUrl, t.title, t.artist) { play(shelf.tracks, i) } } +
             shelf.collections.map { c -> HomeCoverEntry(c.thumbnailUrl, c.title, c.subtitle) { open(c) } }
     }
-    val coverWidth = 112.dp
+    val coverWidth = ShelfCover
     val playback = LocalCollectionPlayback.current
     CoverRow(entries.size, rows = rows, coverWidth = coverWidth) { index ->
         val entry = entries[index]
@@ -982,59 +932,27 @@ private fun ListenAgainGrid(
             Box {
                 coil.compose.AsyncImage(model = entry.artwork, contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).coverEdge(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
+                    modifier = Modifier.size(coverWidth).feedArtworkBorder(ShelfCorner).coverEdge(ShelfCorner).clip(ShelfCorner).background(LibraryFieldColor))
                 if (current) PlayingBadge(playback.isPlaying)
             }
-            CoverCaption(entry, current, top = 6.dp)
+            CoverCaption(entry.title, entry.subtitle, current)
         }
     }
 }
 
-/** A YouTube mix (Supermix, My Mix, Discover): its own cover above a band of colour with its
- * name, like Made for You's tiles. */
-@Composable
-private fun YouTubeMixTile(item: BrowseCollection, color: Color, onClick: () -> Unit) {
-    val press = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .size(156.dp, 196.dp)
-            .pressIn(press)
-            .feedArtworkBorder(RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .background(color)
-            .youtubeCollectionActions(item, onClick, interaction = press)
-    ) {
-        coil.compose.AsyncImage(
-            model = item.thumbnailUrl,
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.size(156.dp)
-        )
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(66.dp)
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to color))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Text(item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            item.subtitle?.let {
-                Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
+/** Every shelf's cover: this wide, this far apart, this round, its name below ([CoverCaption]). */
+private val ShelfCover = 140.dp
+private val ShelfGap = 12.dp
+private val ShelfCorner = RoundedCornerShape(12.dp)
 
 private data class HomeCoverEntry(val artwork: String?, val title: String, val subtitle: String?, val open: () -> Unit)
 
 /** A cover's name and, in grey below, its artist (or what it is); in the accent while it plays. */
 @Composable
-private fun CoverCaption(entry: HomeCoverEntry, current: Boolean, top: Dp) {
-    Text(entry.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, lineHeight = 17.sp,
-        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = top).oneLine(17.sp, 13.sp))
-    if (!entry.subtitle.isNullOrBlank()) Text(entry.subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else secondInk(0.55f),
+private fun CoverCaption(title: String, subtitle: String?, current: Boolean) {
+    Text(title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
+        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).oneLine(18.sp, 14.sp))
+    if (!subtitle.isNullOrBlank()) Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else secondInk(0.55f),
         fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.oneLine(16.sp, 13.sp))
 }
 
@@ -1071,7 +989,7 @@ private fun HomeCoverShelf(
             HomeCoverEntry(collection.thumbnailUrl, collection.title, collection.subtitle) { open(collection) }
         }
     }
-    val coverWidth = 140.dp
+    val coverWidth = ShelfCover
     val playback = LocalCollectionPlayback.current
     CoverRow(entries.size, rows = 1, coverWidth = coverWidth) { index ->
         val entry = entries[index]
@@ -1085,10 +1003,10 @@ private fun HomeCoverShelf(
             Box {
                 coil.compose.AsyncImage(model = entry.artwork, contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).coverEdge(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
+                    modifier = Modifier.size(coverWidth).feedArtworkBorder(ShelfCorner).coverEdge(ShelfCorner).clip(ShelfCorner).background(LibraryFieldColor))
                 if (current) PlayingBadge(playback.isPlaying)
             }
-            CoverCaption(entry, current, top = 8.dp)
+            CoverCaption(entry.title, entry.subtitle, current)
         }
     }
 }

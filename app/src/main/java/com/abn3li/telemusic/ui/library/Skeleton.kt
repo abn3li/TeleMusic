@@ -99,7 +99,7 @@ internal fun SkeletonSongRows(count: Int = 6, art: Dp = 52.dp, round: Boolean = 
 /** A shelf still loading: its header in the section header's own place (24 dp above, a 48 dp row,
  * 8 dp below) and a row of [tile] covers [gap] apart, the sizes of the shelf that replaces it. */
 @Composable
-internal fun SkeletonShelf(tile: Dp = 140.dp, gap: Dp = 16.dp, modifier: Modifier = Modifier) = SkeletonGroup {
+internal fun SkeletonShelf(tile: Dp = 140.dp, gap: Dp = 12.dp, modifier: Modifier = Modifier) = SkeletonGroup {
     Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }) {
         Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).heightIn(min = 48.dp),
             contentAlignment = Alignment.CenterStart) {
