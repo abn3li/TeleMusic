@@ -9,12 +9,6 @@ import com.abn3li.telemusic.ui.library.LibraryMenuDivider
 import com.abn3li.telemusic.ui.library.LibraryMenuGroupGap
 import com.abn3li.telemusic.ui.library.AlertTextField
 import com.abn3li.telemusic.ui.library.label
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Delete
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.paper
 import com.abn3li.telemusic.ui.theme.ink
@@ -53,9 +47,6 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -87,6 +78,7 @@ import com.abn3li.telemusic.ui.library.LargeTitleGrid
 import com.abn3li.telemusic.ui.library.LargeTitleList
 import com.abn3li.telemusic.ui.library.HomeSectionHeader
 import com.abn3li.telemusic.ui.library.LibraryDivider
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /**
  * One YouTube page - an album, playlist, chart or artist opened from Discovery or search, laid
@@ -280,7 +272,7 @@ fun BrowseCollectionScreen(
         menu = if (!playlistPage) {
             if (!albumPage) null else { close ->
                 LibraryMenuItem(if (albumSaved) "Remove from Library" else "Add to Library",
-                    if (albumSaved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd, enabled = !state.isLoading) {
+                    if (albumSaved) SmallIcons.Check else SmallIcons.AddToLibrary, enabled = !state.isLoading) {
                     com.abn3li.telemusic.ui.library.LibraryFollows.setSaved(app, pageTitle, !albumSaved,
                         artist = artistName, youtubeId = browseId, coverUrl = cover)
                     com.abn3li.telemusic.ui.library.AccountLibrary.sendAlbum(app, pageTitle, artistName, browseId, state.albumPlaylistId, !albumSaved)
@@ -296,7 +288,7 @@ fun BrowseCollectionScreen(
             }
             LibraryMenuGroupGap()
             if (own) {
-                LibraryMenuItem("Rename", Icons.Rounded.Edit) { renaming = pageTitle; close() }
+                LibraryMenuItem("Rename", SmallIcons.Edit) { renaming = pageTitle; close() }
                 LibraryMenuDivider()
                 val privacy = account?.privacy
                 LibrarySubmenu("Who Can See It", privacy?.label ?: "", gapBefore = false) {
@@ -313,19 +305,19 @@ fun BrowseCollectionScreen(
             if (savable) {
                 val saved = account?.saved == true
                 LibraryMenuItem(if (saved) "Remove from YouTube Library" else "Save to YouTube Library",
-                    if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder) { viewModel.setSaved(!saved, app.youtubeLibrary); close() }
+                    if (saved) SmallIcons.BookmarkFilled else SmallIcons.Bookmark) { viewModel.setSaved(!saved, app.youtubeLibrary); close() }
                 LibraryMenuDivider()
             }
-            LibraryMenuItem(if (imported) "Imported to App Library" else "Import to App Library", Icons.Rounded.LibraryAdd,
+            LibraryMenuItem(if (imported) "Imported to App Library" else "Import to App Library", SmallIcons.AddToLibrary,
                 enabled = !imported && progress == null && tracks.isNotEmpty()) { viewModel.importToLibrary(); close() }
             LibraryMenuDivider()
-            LibraryMenuItem("Copy Link", Icons.Rounded.Link) {
+            LibraryMenuItem("Copy Link", SmallIcons.Link) {
                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
                 android.widget.Toast.makeText(context, "Link copied", android.widget.Toast.LENGTH_SHORT).show()
                 close()
             }
             LibraryMenuDivider()
-            LibraryMenuItem("Share", Icons.Rounded.Share) {
+            LibraryMenuItem("Share", SmallIcons.Share) {
                 close()
                 runCatching {
                     context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -335,7 +327,7 @@ fun BrowseCollectionScreen(
             }
             if (own) {
                 LibraryMenuGroupGap()
-                LibraryMenuItem("Delete Playlist", Icons.Rounded.Delete, destructive = true) { confirmDelete = true; close() }
+                LibraryMenuItem("Delete Playlist", SmallIcons.Trash, destructive = true) { confirmDelete = true; close() }
             }
         }
     ) { searching, query ->

@@ -55,16 +55,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreHoriz
 import com.abn3li.telemusic.ui.library.LibraryMenuDivider
 import com.abn3li.telemusic.ui.library.LibraryMenuItem
 import com.abn3li.telemusic.ui.library.LibraryFloatingMenu
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,8 +90,6 @@ import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.settings.PlayerEffects
 import androidx.compose.ui.geometry.Size
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.animation.core.AnimationSpec
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import androidx.compose.ui.geometry.RoundRect
@@ -112,6 +105,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** Opening and closing: the card looks nearly in place after about 150 ms (its edges reach the
  * screen's well before the movement ends), then eases in over the rest, done by about 350 ms.
@@ -1413,13 +1407,13 @@ internal fun ArtistNameButton(
             alignStart = true,
             offsetYPx = heightPx + with(density) { 6.dp.roundToPx() }
         ) {
-            LibraryMenuItem("Go to Artist", Icons.Rounded.Person) {
+            LibraryMenuItem("Go to Artist", SmallIcons.Person) {
                 open = false
                 onOpenArtist(artist.split(',', '&', ';').first().trim().ifEmpty { artist })
             }
             album?.takeIf { it.isNotBlank() }?.let { name ->
                 LibraryMenuDivider()
-                LibraryMenuItem("Go to Album", Icons.Rounded.Album) {
+                LibraryMenuItem("Go to Album", SmallIcons.Album) {
                     open = false
                     onOpenAlbum(name)
                 }

@@ -1,7 +1,5 @@
 package com.abn3li.telemusic.ui.library
 
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.SwapVert
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -56,6 +54,7 @@ import com.abn3li.telemusic.ui.nowplaying.LocalMiniPlayerInset
 import com.abn3li.telemusic.ui.theme.ink
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlin.math.roundToInt
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 internal const val SelectionEnterMillis = 160
 internal const val SelectionExitMillis = 180
@@ -172,12 +171,12 @@ internal fun rememberLibraryEditing(key: String, sortToken: String = ""): Librar
 @Composable
 internal fun EditingMenuItem(edit: LibraryEditing, songs: List<SongEntity>, close: () -> Unit) {
     LibraryMenuDivider()
-    LibraryMenuItem("Select", Icons.Rounded.CheckCircleOutline) {
+    LibraryMenuItem("Select", SmallIcons.Select) {
         close()
         if (songs.isNotEmpty()) { edit.selected = emptySet(); edit.selecting = true }
     }
     LibraryMenuDivider()
-    LibraryMenuItem("Reorder", Icons.Rounded.SwapVert) { close(); if (songs.isNotEmpty()) edit.pendingReorder = songs }
+    LibraryMenuItem("Reorder", SmallIcons.Reorder) { close(); if (songs.isNotEmpty()) edit.pendingReorder = songs }
 }
 
 @Composable
@@ -185,7 +184,7 @@ internal fun CustomSortMenuItem(close: () -> Unit) {
     val edit = LocalLibraryEditing.current ?: return
     if (edit.order.isEmpty()) return
     LibraryMenuDivider()
-    LibraryMenuItem("Custom", Icons.Rounded.SwapVert, checked = edit.isCustom) {
+    LibraryMenuItem("Custom", SmallIcons.Reorder, checked = edit.isCustom) {
         edit.useCustomOrder()
         close()
     }

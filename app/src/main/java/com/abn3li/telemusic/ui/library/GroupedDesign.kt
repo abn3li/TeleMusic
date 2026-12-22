@@ -28,8 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 // Grouped lists (Settings, Sync, YouTube).
 internal val GroupCardColor: Color
@@ -338,7 +337,7 @@ internal fun GroupOption(
         }
         if (selected) {
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp))
+            Icon(MenuIcons.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp))
         }
     }
 }

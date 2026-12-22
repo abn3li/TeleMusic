@@ -39,38 +39,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Opacity
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Translate
 import com.abn3li.telemusic.repository.LyricsProvider
 import com.abn3li.telemusic.repository.LyricsTranslator
 import com.abn3li.telemusic.data.settings.DnsResolver
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.SdStorage
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -107,6 +79,8 @@ import com.abn3li.telemusic.ui.library.LargeTitleList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** A SAF tree URI's own document id looks like "primary:Music/TeleMusic" - the part after the
  * last "/" is the folder name the user actually picked. */
@@ -313,12 +287,12 @@ fun SettingsScreen(
         item("accounts") {
             GroupHeader("Accounts")
             GroupCard {
-                GroupRow(title = "YouTube Music", icon = { GroupIcon(Icons.Rounded.PlayCircle, TilePink) },
+                GroupRow(title = "YouTube Music", icon = { GroupIcon(SmallIcons.YouTube, TilePink) },
                     onClick = { if (youtube.signedIn) showYouTubeAccount = true else onYouTubeSignIn() },
                     trailing = { GroupValue(if (youtube.signedIn) youtube.name ?: "Connected" else "Sign In") })
                 GroupDivider(start = 57.dp)
                 GroupRow(title = "Telegram",
-                    icon = { GroupIcon(Icons.AutoMirrored.Rounded.Send, TileBlue) }, onClick = { openPage(SettingsPage.TELEGRAM) },
+                    icon = { GroupIcon(SmallIcons.Telegram, TileBlue) }, onClick = { openPage(SettingsPage.TELEGRAM) },
                     trailing = { GroupValue(telegramStatus(telegramAuth, app.credentialsStore.hasCredentials())) })
                 GroupDivider(start = 57.dp)
                 com.abn3li.telemusic.ui.spotify.SpotifyAccountRow(
@@ -333,34 +307,34 @@ fun SettingsScreen(
         item("sections") {
             GroupHeader("Look and Playback")
             GroupCard {
-                SectionRow("Appearance", Icons.Rounded.DarkMode, TileGrey, themeMode.label) { openPage(SettingsPage.APPEARANCE) }
+                SectionRow("Appearance", SmallIcons.Moon, TileGrey, themeMode.label) { openPage(SettingsPage.APPEARANCE) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Home", Icons.Rounded.Home, TileOrange) { openPage(SettingsPage.HOME) }
+                SectionRow("Home", SmallIcons.Home, TileOrange) { openPage(SettingsPage.HOME) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Player", Icons.Rounded.Album, TilePurple) { openPage(SettingsPage.PLAYER) }
+                SectionRow("Player", SmallIcons.Album, TilePurple) { openPage(SettingsPage.PLAYER) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Lyrics", Icons.Rounded.Lyrics, TileOrange) { openPage(SettingsPage.LYRICS) }
+                SectionRow("Lyrics", SmallIcons.Lyrics, TileOrange) { openPage(SettingsPage.LYRICS) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Audio Quality", Icons.Rounded.GraphicEq, TileGreen) { openPage(SettingsPage.AUDIO) }
+                SectionRow("Audio Quality", SmallIcons.Quality, TileGreen) { openPage(SettingsPage.AUDIO) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Addons", Icons.Rounded.Extension, TileIndigo) { openPage(SettingsPage.ADDONS) }
+                SectionRow("Addons", SmallIcons.Addons, TileIndigo) { openPage(SettingsPage.ADDONS) }
             }
             GroupHeader("Library and Data")
             GroupCard {
-                SectionRow("Library", Icons.Rounded.LibraryMusic, TileBlue) { openPage(SettingsPage.LIBRARY) }
+                SectionRow("Library", SmallIcons.Library, TileBlue) { openPage(SettingsPage.LIBRARY) }
                 GroupDivider(start = 57.dp)
-                SectionRow("TeleMusic Tweaks", Icons.Rounded.Sync, TilePurple) { openPage(SettingsPage.SYNC) }
+                SectionRow("TeleMusic Tweaks", SmallIcons.Sync, TilePurple) { openPage(SettingsPage.SYNC) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Backup", Icons.Rounded.Backup, TileIndigo) { openPage(SettingsPage.BACKUP) }
+                SectionRow("Backup", SmallIcons.Backup, TileIndigo) { openPage(SettingsPage.BACKUP) }
                 GroupDivider(start = 57.dp)
                 val cacheLabel = AppSettingsStore.CACHE_PRESETS.firstOrNull { it.second == cacheLimit }?.first ?: "Custom"
-                SectionRow("Storage", Icons.Rounded.SdStorage, TileGrey, cacheLabel) { openPage(SettingsPage.STORAGE) }
+                SectionRow("Storage", SmallIcons.Storage, TileGrey, cacheLabel) { openPage(SettingsPage.STORAGE) }
                 GroupDivider(start = 57.dp)
-                SectionRow("Connection", Icons.Rounded.Dns, TileGreen, network.dns.displayName.substringBefore(" (")) { openPage(SettingsPage.CONNECTION) }
+                SectionRow("Connection", SmallIcons.Connection, TileGreen, network.dns.displayName.substringBefore(" (")) { openPage(SettingsPage.CONNECTION) }
             }
             GroupHeader("App")
             GroupCard {
-                SectionRow("About", Icons.Rounded.Info, TileGrey, "v$versionName") { openPage(SettingsPage.ABOUT) }
+                SectionRow("About", SmallIcons.About, TileGrey, "v$versionName") { openPage(SettingsPage.ABOUT) }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -388,11 +362,11 @@ fun SettingsScreen(
                     GroupHeader("Feeds")
                     GroupCard {
                         GroupRow(title = "Telegram Feed", desc = "Library mixes, history, pinned playlists and artists",
-                            icon = { GroupIcon(Icons.AutoMirrored.Rounded.Send, TileBlue) },
+                            icon = { GroupIcon(SmallIcons.Telegram, TileBlue) },
                             trailing = { GroupSwitch(homeFeeds.telegram, { enabled -> app.settingsStore.updateHomeFeeds { it.copy(telegram = enabled) } }) })
                         GroupDivider(start = 57.dp)
                         GroupRow(title = "YouTube Feed", desc = "Recommendations, mixes, community playlists and new releases",
-                            icon = { GroupIcon(Icons.Rounded.PlayCircle, TilePink) },
+                            icon = { GroupIcon(SmallIcons.YouTube, TilePink) },
                             trailing = { GroupSwitch(homeFeeds.youtube, { enabled -> app.settingsStore.updateHomeFeeds { it.copy(youtube = enabled) } }) })
                     }
                 }
@@ -433,7 +407,7 @@ fun SettingsScreen(
                                     }
                                 },
                                 trailing = if (icon == appIcon) {
-                                    { Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp)) }
+                                    { Icon(MenuIcons.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp)) }
                                 } else null
                             )
                         }
@@ -447,7 +421,7 @@ fun SettingsScreen(
                     GroupCard {
                         GroupRow(
                             title = "Animated Background",
-                            icon = { GroupIcon(Icons.Rounded.Wallpaper, TilePurple) },
+                            icon = { GroupIcon(SmallIcons.Picture, TilePurple) },
                             trailing = { GroupSwitch(playerEffects.animatedBackground, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedBackground = on) } }) }
                         )
                     }
@@ -457,7 +431,7 @@ fun SettingsScreen(
                     GroupCard {
                         GroupRow(
                             title = "Animated Covers",
-                            icon = { GroupIcon(Icons.Rounded.Movie, TileOrange) },
+                            icon = { GroupIcon(SmallIcons.Video, TileOrange) },
                             trailing = { GroupSwitch(playerEffects.animatedCovers, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedCovers = on) } }) }
                         )
                         // Belongs to Animated Covers, so it sits under it like Translate To does.
@@ -479,7 +453,7 @@ fun SettingsScreen(
                     GroupCard {
                         GroupRow(
                             title = "Vinyl Player",
-                            icon = { GroupIcon(Icons.Rounded.Album, TileGrey) },
+                            icon = { GroupIcon(SmallIcons.Album, TileGrey) },
                             trailing = { GroupSwitch(playerEffects.vinylPlayer, { on -> app.settingsStore.updatePlayerEffects { it.copy(vinylPlayer = on) } }) }
                         )
                     }
@@ -493,14 +467,14 @@ fun SettingsScreen(
                         val sourcesOn = LyricsProvider.entries.count { it.name !in lyricsSourcesOff }
                         GroupRow(
                             title = "Sources",
-                            icon = { GroupIcon(Icons.Rounded.Lyrics, TileOrange) },
+                            icon = { GroupIcon(SmallIcons.Lyrics, TileOrange) },
                             onClick = { openPage(SettingsPage.LYRICS_SOURCES) },
                             trailing = { GroupValue(if (sourcesOn == LyricsProvider.entries.size) "All" else "$sourcesOn of ${LyricsProvider.entries.size}") }
                         )
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = "Translation",
-                            icon = { GroupIcon(Icons.Rounded.Translate, TileBlue) },
+                            icon = { GroupIcon(SmallIcons.Translate, TileBlue) },
                             trailing = { GroupSwitch(translationEnabled, { on -> app.settingsStore.setLyricsTranslationEnabled(on) }) }
                         )
                         AnimatedVisibility(translationEnabled) {
@@ -522,13 +496,13 @@ fun SettingsScreen(
                     GroupCard {
                         GroupRow(
                             title = "Lyrics Blur",
-                            icon = { GroupIcon(Icons.Rounded.Opacity, TileIndigo) },
+                            icon = { GroupIcon(SmallIcons.Drop, TileIndigo) },
                             trailing = { GroupSwitch(playerEffects.lyricsBlur, { on -> app.settingsStore.updatePlayerEffects { it.copy(lyricsBlur = on) } }) }
                         )
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = "Word Motion",
-                            icon = { GroupIcon(Icons.Rounded.Animation, TileOrange) },
+                            icon = { GroupIcon(SmallIcons.Motion, TileOrange) },
                             trailing = { GroupSwitch(playerEffects.lyricsWordMotion, { on -> app.settingsStore.updatePlayerEffects { it.copy(lyricsWordMotion = on) } }) }
                         )
                     }
@@ -555,20 +529,20 @@ fun SettingsScreen(
                     GroupCard {
                         GroupRow(
                             title = "Auto-fetch Song Info",
-                            icon = { GroupIcon(Icons.Rounded.Lyrics, TileBlue) },
+                            icon = { GroupIcon(SmallIcons.Lyrics, TileBlue) },
                             trailing = { GroupSwitch(enrichEnabled, { enrichEnabled = it; app.settingsStore.enrichMetadataOnSync = it }) }
                         )
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = "Import Local Songs",
-                            icon = { GroupIcon(Icons.Rounded.LibraryMusic, TilePink) },
+                            icon = { GroupIcon(SmallIcons.Library, TilePink) },
                             onClick = { importFolderLauncher.launch(null) },
                             trailing = { GroupValue(null) }
                         )
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = "Download Location",
-                            icon = { GroupIcon(Icons.Rounded.Folder, TileBlue) },
+                            icon = { GroupIcon(SmallIcons.Folder, TileBlue) },
                             onClick = { downloadOptionsOpen = !downloadOptionsOpen },
                             trailing = { GroupValue(downloadFolderUri?.let { readableFolderName(it) } ?: "App Storage") }
                         )
@@ -601,14 +575,14 @@ fun SettingsScreen(
                         val cacheLabel = AppSettingsStore.CACHE_PRESETS.firstOrNull { it.second == cacheLimit }?.first ?: "Custom"
                         GroupRow(
                             title = "Cache Limit",
-                            icon = { GroupIcon(Icons.Rounded.SdStorage, TileOrange) },
+                            icon = { GroupIcon(SmallIcons.Storage, TileOrange) },
                             onClick = { openPage(SettingsPage.CACHE_LIMIT) },
                             trailing = { GroupValue(cacheLabel) }
                         )
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = "Clear Cache",
-                            icon = { GroupIcon(Icons.Rounded.CleaningServices, TileGrey) },
+                            icon = { GroupIcon(SmallIcons.Broom, TileGrey) },
                             titleColor = AppAccent,
                             onClick = { showClearCacheConfirm = true }
                         )
@@ -627,7 +601,7 @@ fun SettingsScreen(
                 item("network") {
                     GroupHeader("DNS")
                     GroupCard {
-                        DnsResolverRows(network, icon = { GroupIcon(Icons.Rounded.Dns, TileGreen) }, title = "DNS",
+                        DnsResolverRows(network, icon = { GroupIcon(SmallIcons.Connection, TileGreen) }, title = "DNS",
                             onOpenOptions = { openPage(SettingsPage.DNS) }, onChange = ::saveDns)
                     }
                     GroupFooter(DNS_USE_NOTE)
@@ -636,7 +610,7 @@ fun SettingsScreen(
                         ProxyRows(
                             network,
                             onMessage = { proxyStatusMessage = it },
-                            icon = { GroupIcon(Icons.Rounded.VpnKey, TileIndigo) },
+                            icon = { GroupIcon(SmallIcons.Key, TileIndigo) },
                             onChange = ::saveProxy
                         )
                     }
@@ -660,13 +634,13 @@ fun SettingsScreen(
                     GroupCard {
                         GroupRow(
                             title = "TeleMusic",
-                            icon = { GroupIcon(Icons.Rounded.Info, TileGrey) },
+                            icon = { GroupIcon(SmallIcons.About, TileGrey) },
                             trailing = { GroupValue("v$versionName", showChevron = false) }
                         )
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = if (isCheckingUpdate) "Checking…" else "Check for Updates",
-                            icon = { GroupIcon(Icons.Rounded.SystemUpdate, TileBlue) },
+                            icon = { GroupIcon(SmallIcons.Update, TileBlue) },
                             titleColor = AppAccent,
                             enabled = !isCheckingUpdate,
                             onClick = {
@@ -688,15 +662,15 @@ fun SettingsScreen(
                 item("links") {
                     Spacer(Modifier.height(24.dp))
                     GroupCard {
-                        LinkRow("GitHub", "abn3li/TeleMusic", Icons.Rounded.Code, TileGrey) { uriHandler.openUri("https://github.com/abn3li/TeleMusic") }
+                        LinkRow("GitHub", "abn3li/TeleMusic", SmallIcons.Code, TileGrey) { uriHandler.openUri("https://github.com/abn3li/TeleMusic") }
                         GroupDivider(start = 57.dp)
-                        LinkRow("Developer", "@hjil_l", Icons.AutoMirrored.Rounded.Send, TileBlue) { uriHandler.openUri("https://t.me/hjil_l") }
+                        LinkRow("Developer", "@hjil_l", SmallIcons.Telegram, TileBlue) { uriHandler.openUri("https://t.me/hjil_l") }
                         GroupDivider(start = 57.dp)
-                        LinkRow("Community", "t.me/telemusicco", Icons.Rounded.Groups, TileGreen) { uriHandler.openUri("https://t.me/telemusicco") }
+                        LinkRow("Community", "t.me/telemusicco", SmallIcons.People, TileGreen) { uriHandler.openUri("https://t.me/telemusicco") }
                         GroupDivider(start = 57.dp)
                         GroupRow(
                             title = "Open-source Licenses",
-                            icon = { GroupIcon(Icons.Rounded.Code, TileGrey) },
+                            icon = { GroupIcon(SmallIcons.Code, TileGrey) },
                             onClick = { licensesOpen = true },
                             trailing = { GroupValue("GPLv3") }
                         )
@@ -903,7 +877,7 @@ private fun LinkRow(title: String, value: String, icon: androidx.compose.ui.grap
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(value, color = ink.copy(alpha = 0.45f), fontSize = 15.sp, modifier = Modifier.padding(end = 8.dp))
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(15.dp))
+                Icon(SmallIcons.Open, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(15.dp))
             }
         }
     )

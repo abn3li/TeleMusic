@@ -2,11 +2,6 @@ package com.abn3li.telemusic.ui.library
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Person
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.paper
 import com.abn3li.telemusic.ui.theme.ink
@@ -21,8 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.material.icons.rounded.Abc
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,7 +23,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import com.abn3li.telemusic.ui.nowplaying.LocalMiniPlayerInset
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
@@ -54,17 +46,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -94,6 +79,7 @@ import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.repository.SortField
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** Builds the song-row actions every library page shares. */
 @Composable
@@ -357,24 +343,24 @@ fun LibrarySongsScreen(
             val custom = LocalLibraryEditing.current?.isCustom == true
             val current = if (custom) "Custom" else sortField.label
             LibrarySortMenu(current, gapBefore = false) {
-                SortMenuItem("Title", Icons.Rounded.SortByAlpha, sortField == SortField.TITLE) { viewModel.selectSortField(SortField.TITLE); close() }
+                SortMenuItem("Title", SmallIcons.Letters, sortField == SortField.TITLE) { viewModel.selectSortField(SortField.TITLE); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Artist", Icons.Outlined.Person, sortField == SortField.ARTIST) { viewModel.selectSortField(SortField.ARTIST); close() }
+                SortMenuItem("Artist", SmallIcons.Person, sortField == SortField.ARTIST) { viewModel.selectSortField(SortField.ARTIST); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Album", Icons.Outlined.Album, sortField == SortField.ALBUM) { viewModel.selectSortField(SortField.ALBUM); close() }
+                SortMenuItem("Album", SmallIcons.Album, sortField == SortField.ALBUM) { viewModel.selectSortField(SortField.ALBUM); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Recently Added", Icons.Rounded.Schedule, sortField == SortField.DATE_ADDED) { viewModel.selectSortField(SortField.DATE_ADDED); close() }
+                SortMenuItem("Recently Added", SmallIcons.Recent, sortField == SortField.DATE_ADDED) { viewModel.selectSortField(SortField.DATE_ADDED); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Most Played", Icons.Outlined.Equalizer, sortField == SortField.MOST_PLAYED) { viewModel.selectSortField(SortField.MOST_PLAYED); close() }
+                SortMenuItem("Most Played", SmallIcons.MostPlayed, sortField == SortField.MOST_PLAYED) { viewModel.selectSortField(SortField.MOST_PLAYED); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Recently Played", Icons.Rounded.History, sortField == SortField.RECENTLY_PLAYED) { viewModel.selectSortField(SortField.RECENTLY_PLAYED); close() }
+                SortMenuItem("Recently Played", SmallIcons.History, sortField == SortField.RECENTLY_PLAYED) { viewModel.selectSortField(SortField.RECENTLY_PLAYED); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Duration", Icons.Outlined.Timer, sortField == SortField.DURATION) { viewModel.selectSortField(SortField.DURATION); close() }
+                SortMenuItem("Duration", SmallIcons.Duration, sortField == SortField.DURATION) { viewModel.selectSortField(SortField.DURATION); close() }
                 CustomSortMenuItem(close)
                 LibraryMenuGroupGap()
-                SortMenuItem("Ascending", Icons.Rounded.ArrowUpward, ascending) { viewModel.setAscending(true); close() }
+                SortMenuItem("Ascending", SmallIcons.Up, ascending) { viewModel.setAscending(true); close() }
                 LibraryMenuDivider()
-                SortMenuItem("Descending", Icons.Rounded.ArrowDownward, !ascending) { viewModel.setAscending(false); close() }
+                SortMenuItem("Descending", SmallIcons.Down, !ascending) { viewModel.setAscending(false); close() }
                 LibraryMenuGroupGap()
                 AlphabetIndexMenuItem(showIndex, usable = sortField.byName && !custom, unusableText = "Name sorts only") {
                     viewModel.setShowAlphabetIndex(!showIndex); close()

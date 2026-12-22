@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -44,6 +42,7 @@ import com.abn3li.telemusic.ui.library.GroupSwitch
 import com.abn3li.telemusic.ui.library.GroupValue
 import com.abn3li.telemusic.ui.library.LargeTitleList
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** Installing addons from a link, turning them on and off, their order and their settings. */
 @Composable
@@ -78,7 +77,7 @@ internal fun AddonsPage(app: TgMusicApp, onBack: () -> Unit) {
             GroupHeader("External Addons")
             GroupCard {
                 GroupRow(title = "External Addons",
-                    icon = { com.abn3li.telemusic.ui.library.GroupIcon(androidx.compose.material.icons.Icons.Rounded.Extension, androidx.compose.ui.graphics.Color(0xFF5E5CE6)) },
+                    icon = { com.abn3li.telemusic.ui.library.GroupIcon(SmallIcons.Addons, androidx.compose.ui.graphics.Color(0xFF5E5CE6)) },
                     trailing = { GroupSwitch(upgrade, repo::setUpgradeEnabled) })
                 if (upgrade) {
                     GroupDivider()
@@ -96,7 +95,7 @@ internal fun AddonsPage(app: TgMusicApp, onBack: () -> Unit) {
             GroupHeader("Recommended")
             GroupCard {
                 GroupRow(title = "NullBeat", desc = "Needs TorBox",
-                    icon = { com.abn3li.telemusic.ui.library.GroupIcon(androidx.compose.material.icons.Icons.Rounded.MusicNote, androidx.compose.ui.graphics.Color(0xFF2C2C2E)) },
+                    icon = { com.abn3li.telemusic.ui.library.GroupIcon(SmallIcons.Note, androidx.compose.ui.graphics.Color(0xFF2C2C2E)) },
                     onClick = { uriHandler.openUri(RECOMMENDED_URL) },
                     trailing = { GroupValue("Get link") })
             }

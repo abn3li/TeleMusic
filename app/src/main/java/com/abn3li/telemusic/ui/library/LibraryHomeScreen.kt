@@ -40,6 +40,7 @@ import com.abn3li.telemusic.TgMusicApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.abn3li.telemusic.ui.theme.ink
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** What the Library's list holds: a playlist (the built-in ones too), an artist or an album. */
 private enum class EntryKind { PLAYLIST, ARTIST, ALBUM, PAGE }
@@ -579,11 +580,11 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
         })) { content() }
         LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, alignStart = true, offsetYPx = heightPx) {
             if (entry.songs != null) {
-                LibraryMenuItem("Play", Icons.Rounded.PlayArrow) { menuOpen = false; withSongs { callbacks.onPlayCollection(it, false) } }
+                LibraryMenuItem("Play", SmallIcons.Play) { menuOpen = false; withSongs { callbacks.onPlayCollection(it, false) } }
                 LibraryMenuDivider()
-                LibraryMenuItem("Shuffle", Icons.Rounded.Shuffle) { menuOpen = false; withSongs { callbacks.onPlayCollection(it, true) } }
+                LibraryMenuItem("Shuffle", SmallIcons.Shuffle) { menuOpen = false; withSongs { callbacks.onPlayCollection(it, true) } }
                 LibraryMenuDivider()
-                LibraryMenuItem("Add to Queue", Icons.AutoMirrored.Rounded.QueueMusic) {
+                LibraryMenuItem("Add to Queue", SmallIcons.Queue) {
                     menuOpen = false
                     withSongs { ids ->
                         callbacks.onPlayNextAll(ids)
@@ -592,17 +593,17 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
                 }
                 LibraryMenuGroupGap()
             }
-            LibraryMenuItem(if (pinned) "Unpin" else "Pin to Top", Icons.Rounded.PushPin) { menuOpen = false; onTogglePin() }
+            LibraryMenuItem(if (pinned) "Unpin" else "Pin to Top", SmallIcons.Pin) { menuOpen = false; onTogglePin() }
             entry.onRename?.let { rename ->
                 LibraryMenuDivider()
-                LibraryMenuItem("Rename", Icons.Rounded.Edit) { menuOpen = false; rename() }
+                LibraryMenuItem("Rename", SmallIcons.Edit) { menuOpen = false; rename() }
             }
             val remove = entry.onDelete ?: entry.onRemove
             if (remove != null) {
                 LibraryMenuGroupGap()
                 LibraryMenuItem(
                     when { entry.onDelete != null -> "Delete Playlist"; entry.kind == EntryKind.ARTIST -> "Unfollow"; else -> "Remove from Library" },
-                    if (entry.onDelete != null) Icons.Rounded.Delete else Icons.Rounded.RemoveCircleOutline,
+                    if (entry.onDelete != null) SmallIcons.Trash else SmallIcons.Remove,
                     destructive = true
                 ) { menuOpen = false; remove() }
             }

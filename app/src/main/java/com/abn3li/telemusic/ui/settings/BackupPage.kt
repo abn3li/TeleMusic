@@ -5,9 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** When a backup was made: "Today, 11:33 pm", "Yesterday, …", else the date (with the year only
  * when it isn't this year), in the phone's own time style. */
@@ -157,13 +155,13 @@ internal fun BackupPage(app: TgMusicApp, onBack: () -> Unit) {
             GroupCard {
                 GroupRow(
                     title = "Lyrics",
-                    icon = { GroupIcon(Icons.Rounded.Lyrics, Color(0xFFFF9F0A)) },
+                    icon = { GroupIcon(SmallIcons.Lyrics, Color(0xFFFF9F0A)) },
                     trailing = { GroupSwitch(lyrics, { lyrics = it; settings.backupIncludeLyrics = it }) }
                 )
                 GroupDivider(start = 57.dp)
                 GroupRow(
                     title = "Artwork You Picked",
-                    icon = { GroupIcon(Icons.Rounded.Image, Color(0xFF0A84FF)) },
+                    icon = { GroupIcon(SmallIcons.Picture, Color(0xFF0A84FF)) },
                     trailing = { GroupSwitch(artwork, { artwork = it; settings.backupIncludeArtwork = it }) }
                 )
             }

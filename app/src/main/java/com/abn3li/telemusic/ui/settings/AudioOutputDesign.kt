@@ -5,12 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,6 +29,8 @@ import com.abn3li.telemusic.ui.library.*
 import com.abn3li.telemusic.ui.nowplaying.SignalPathView
 import com.abn3li.telemusic.ui.theme.ink
 import java.util.Locale
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 private val PathOk = Color(0xFF30D158)
 private val PathWarn = Color(0xFFFFB800)
@@ -131,12 +127,12 @@ private fun UnitLabel(text: String) {
 private class ModeLook(val icon: ImageVector, val tile: Color, val title: String, val detail: String, val needs: String?)
 
 private fun BitPerfectMode.look() = when (this) {
-    BitPerfectMode.OFF -> ModeLook(Icons.Rounded.Tune, Color(0xFF636366), "Off", "Android's mixer and the app's effects", null)
-    BitPerfectMode.USB_ANDROID -> ModeLook(Icons.Rounded.PhoneAndroid, Color(0xFF0A84FF), "USB DAC",
+    BitPerfectMode.OFF -> ModeLook(SmallIcons.Sliders, Color(0xFF636366), "Off", "Android's mixer and the app's effects", null)
+    BitPerfectMode.USB_ANDROID -> ModeLook(SmallIcons.Phone, Color(0xFF0A84FF), "USB DAC",
         "Android plays each song at its own rate", "Android 14 and newer")
-    BitPerfectMode.USB_DIRECT -> ModeLook(Icons.Rounded.Bolt, PathOk, "Direct Driver",
+    BitPerfectMode.USB_DIRECT -> ModeLook(SmallIcons.Bolt, PathOk, "Direct Driver",
         "TeleMusic drives the DAC itself", "Any Android · asks for USB access")
-    BitPerfectMode.DAP_EXCLUSIVE -> ModeLook(Icons.Rounded.Memory, Color(0xFFBF5AF2), "Exclusive",
+    BitPerfectMode.DAP_EXCLUSIVE -> ModeLook(SmallIcons.Chip, Color(0xFFBF5AF2), "Exclusive",
         "Music players with their own DAC", "Lossless songs · not every device")
 }
 
@@ -177,7 +173,7 @@ internal fun BitPerfectModes() {
                 }
                 if (mode == output.bitPerfect) {
                     Spacer(Modifier.width(12.dp))
-                    Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp))
+                    Icon(MenuIcons.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp))
                 }
             }
         }

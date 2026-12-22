@@ -11,7 +11,8 @@ import androidx.compose.ui.unit.dp
 /**
  * The open player's own icons: drawn on one 24-unit grid, every glyph filling the same 18-unit
  * area, with rounded corners and joins. Line icons are drawn for the size they're shown at, so
- * their lines all come out about 1.9 dp thick.
+ * their lines all come out about 1.9 dp thick. The menus and Settings use the same drawing
+ * ([com.abn3li.telemusic.ui.theme.LineIcons]).
  */
 internal object PlayerIcons {
     private const val LINE_DP = 1.9f
@@ -19,16 +20,17 @@ internal object PlayerIcons {
     /** Line width, in grid units, that draws [LINE_DP] at [shownAt] dp. */
     private fun line(shownAt: Float) = LINE_DP * 24f / shownAt
 
-    private fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) =
+    internal fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) =
         "M${x + r},$y H${x + w - r} A$r,$r 0 0 1 ${x + w},${y + r} V${y + h - r} A$r,$r 0 0 1 ${x + w - r},${y + h} " +
             "H${x + r} A$r,$r 0 0 1 $x,${y + h - r} V${y + r} A$r,$r 0 0 1 ${x + r},$y Z"
 
-    private fun circle(cx: Float, cy: Float, r: Float) = "M${cx - r},$cy a$r,$r 0 1 0 ${2 * r},0 a$r,$r 0 1 0 ${-2 * r},0 Z"
+    internal fun circle(cx: Float, cy: Float, r: Float) = "M${cx - r},$cy a$r,$r 0 1 0 ${2 * r},0 a$r,$r 0 1 0 ${-2 * r},0 Z"
 
-    private class Part(val d: String, val fill: Boolean, val strokeWidth: Float)
+    internal class Part(val d: String, val fill: Boolean, val strokeWidth: Float)
 
-    private fun icon(name: String, vararg parts: Part): ImageVector =
-        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+    /** [mirrored]: drawn the other way round in a right-to-left layout, for arrows and lists. */
+    internal fun icon(name: String, vararg parts: Part, mirrored: Boolean = false): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirrored).apply {
             parts.forEach { p ->
                 addPath(
                     pathData = addPathNodes(p.d),
@@ -41,8 +43,8 @@ internal object PlayerIcons {
             }
         }.build()
 
-    private fun solid(d: String, roundness: Float = 0f) = Part(d, fill = true, strokeWidth = roundness)
-    private fun lines(d: String, shownAt: Float) = Part(d, fill = false, strokeWidth = line(shownAt))
+    internal fun solid(d: String, roundness: Float = 0f) = Part(d, fill = true, strokeWidth = roundness)
+    internal fun lines(d: String, shownAt: Float) = Part(d, fill = false, strokeWidth = line(shownAt))
 
     // Two rounded solid triangles, 12 units tall: the same height as the pause bars' middle.
     val Previous = icon("Previous",
@@ -88,9 +90,9 @@ internal object PlayerIcons {
     val SleepTimer = icon("SleepTimer", Part("M19.6,14.8 A8,8 0 1 1 9.2,4.4 a6.4,6.4 0 0 0 10.4,10.4 Z", true, line(24f)))
     val Search = icon("Search", lines("${circle(10.6f, 10.6f, 6.4f)} M15.4,15.4 L20.2,20.2", 22f))
     // A row's "more" arrow, drawn for 22 dp and for 14 dp.
-    val Chevron = icon("Chevron", lines("M10,7.2 L14.8,12 L10,16.8", 22f))
-    val ChevronSmall = icon("ChevronSmall", lines("M9.4,6.4 L15,12 L9.4,17.6", 14f))
-    val Back = icon("Back", lines("M14.6,5.6 L8.2,12 L14.6,18.4", 16f))
+    val Chevron = icon("Chevron", lines("M10,7.2 L14.8,12 L10,16.8", 22f), mirrored = true)
+    val ChevronSmall = icon("ChevronSmall", lines("M9.4,6.4 L15,12 L9.4,17.6", 14f), mirrored = true)
+    val Back = icon("Back", lines("M14.6,5.6 L8.2,12 L14.6,18.4", 16f), mirrored = true)
 
     // ---- Queue ----
     val Shuffle = icon("Shuffle", lines("M3.5,16.5 H6.1 C8,16.5 9.1,15.7 10.1,14.2 L13.5,9.3 C14.5,7.8 15.6,7 17.5,7 H20.5 " +

@@ -4,8 +4,6 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.abn3li.telemusic.TgMusicApp
@@ -16,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 @Composable
 fun LibraryRecentlyAddedScreen(viewModel: LibraryViewModel, callbacks: LibraryCallbacks) {
@@ -64,7 +63,7 @@ fun LibraryLocalMusicScreen(viewModel: LibraryViewModel, callbacks: LibraryCallb
     }
     SongListPage("Local music", songs, actions, callbacks.onBack, callbacks.onPlay, callbacks.onPlayCollection,
         menu = { close ->
-            LibraryMenuItem("Import from folder", Icons.Outlined.Folder) { close(); folderPicker.launch(null) }
+            LibraryMenuItem("Import from folder", SmallIcons.Folder) { close(); folderPicker.launch(null) }
         })
     if (showImport) ImportLocalMusicSheet(files, importedIds, scanning,
         onImport = { selected ->

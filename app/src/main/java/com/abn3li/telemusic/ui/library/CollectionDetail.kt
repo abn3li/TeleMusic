@@ -3,17 +3,6 @@ package com.abn3li.telemusic.ui.library
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.QueuePlayNext
-import androidx.compose.material.icons.outlined.Album
 import androidx.compose.runtime.CompositionLocalProvider
 import com.abn3li.telemusic.ui.download.NoResults
 import com.abn3li.telemusic.ui.download.heroTopInset
@@ -34,10 +23,6 @@ import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.paper
 import com.abn3li.telemusic.ui.theme.ink
 import com.abn3li.telemusic.data.local.displayArtwork
-import androidx.compose.material.icons.rounded.Abc
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -50,8 +35,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,10 +73,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Image
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,15 +83,10 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.material.icons.rounded.QueuePlayNext
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -155,6 +129,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** Navigation and playback hooks every detail page needs. */
 class LibraryCallbacks(
@@ -244,14 +219,14 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
             val app = context.applicationContext as TgMusicApp
             val onAccount = AccountLibrary.albums(context).collectAsState().value.any { it.title.equals(album, true) }
             val saved = onAccount || LibraryFollows.albums(context).collectAsState().value.any { it.title.equals(album, true) }
-            LibraryMenuItem(if (saved) "Remove from Library" else "Add to Library", if (saved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) {
+            LibraryMenuItem(if (saved) "Remove from Library" else "Add to Library", if (saved) SmallIcons.Check else SmallIcons.AddToLibrary) {
                 LibraryFollows.setSaved(context, album, !saved, artist = albumArtist,
                     coverUrl = cover)
                 AccountLibrary.sendAlbum(app, album, albumArtist, null, null, !saved)
                 close()
             }
             LibraryMenuDivider()
-            LibraryMenuItem("Play Next", Icons.Outlined.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
+            LibraryMenuItem("Play Next", SmallIcons.PlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
             val custom = editing?.isCustom == true
             val current = when {
                 custom -> "Custom"
@@ -260,24 +235,24 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
                 else -> "Title"
             }
             LibrarySortMenu(current) {
-                LibraryMenuItem("Track Order", Icons.Outlined.Album,
+                LibraryMenuItem("Track Order", SmallIcons.Album,
                     checked = trackOrder && !custom) { editing?.resetOrder(); trackOrder = true; close() }
                 LibraryMenuDivider()
-                LibraryMenuItem("Title", Icons.Rounded.SortByAlpha,
+                LibraryMenuItem("Title", SmallIcons.Letters,
                     checked = !trackOrder && sortField == SortField.TITLE && !custom) { editing?.resetOrder(); trackOrder = false; sortField = SortField.TITLE; close() }
                 LibraryMenuDivider()
-                LibraryMenuItem("Recently Added", Icons.Rounded.Schedule,
+                LibraryMenuItem("Recently Added", SmallIcons.Recent,
                     checked = !trackOrder && sortField == SortField.DATE_ADDED && !custom) { editing?.resetOrder(); trackOrder = false; sortField = SortField.DATE_ADDED; close() }
                 CustomSortMenuItem(close)
                 LibraryMenuGroupGap()
-                LibraryMenuItem("Ascending", Icons.Rounded.ArrowUpward, checked = ascending && !custom) { editing?.resetOrder(); ascending = true; close() }
+                LibraryMenuItem("Ascending", SmallIcons.Up, checked = ascending && !custom) { editing?.resetOrder(); ascending = true; close() }
                 LibraryMenuDivider()
-                LibraryMenuItem("Descending", Icons.Rounded.ArrowDownward, checked = !ascending && !custom) { editing?.resetOrder(); ascending = false; close() }
+                LibraryMenuItem("Descending", SmallIcons.Down, checked = !ascending && !custom) { editing?.resetOrder(); ascending = false; close() }
             }
         },
         menuEnd = { close ->
             LibraryMenuGroupGap()
-            LibraryMenuItem("Delete Album", Icons.Outlined.Delete, destructive = true) { confirmDelete = true; close() }
+            LibraryMenuItem("Delete Album", SmallIcons.Trash, destructive = true) { confirmDelete = true; close() }
         }
     ) { shown, searching ->
         if (!searching && shown.isNotEmpty()) {
@@ -368,7 +343,7 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
             val app = context.applicationContext as TgMusicApp
             val onAccount = AccountLibrary.artists(context).collectAsState().value.any { it.title.equals(artist, true) }
             val followed = onAccount || LibraryFollows.artists(context).collectAsState().value.any { it.name.equals(artist, true) }
-            LibraryMenuItem(if (followed) "Unfollow" else "Follow", if (followed) Icons.Rounded.PersonRemove else Icons.Rounded.PersonAdd) {
+            LibraryMenuItem(if (followed) "Unfollow" else "Follow", if (followed) SmallIcons.Unfollow else SmallIcons.Follow) {
                 // No song's cover kept as their photo: it turned into the real one later.
                 LibraryFollows.setFollowed(context, artist, !followed, photoUrl = profilePhoto?.ifEmpty { null })
                 AccountLibrary.sendArtist(app, artist, LibraryFollows.artists(context).value.firstOrNull { it.name.equals(artist, true) }?.youtubeId, !followed)
@@ -376,7 +351,7 @@ fun ArtistDetailScreen(artist: String, viewModel: LibraryViewModel, callbacks: L
                 close()
             }
             LibraryMenuDivider()
-            LibraryMenuItem("Play Next", Icons.Rounded.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
+            LibraryMenuItem("Play Next", SmallIcons.PlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
         }
     ) { searching, query ->
         val shown = when {
@@ -496,18 +471,18 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
             scope.launch { repository.setPlaylistCoverSong(playlistId, song.telegramMessageId) }
         },
         menu = { close ->
-            LibraryMenuItem("Play Next", Icons.Outlined.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
+            LibraryMenuItem("Play Next", SmallIcons.PlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
             if (downloadProgress != null) {
                 LibraryMenuDivider()
                 LibraryMenuItem(
                     "Stop All",
-                    Icons.Rounded.Close,
+                    SmallIcons.Cancel,
                     destructive = true,
                     detail = "${downloadProgress.first + 1}/${downloadProgress.second}"
                 ) { viewModel.stopPlaylistDownload(playlistId); close() }
             } else if (notDownloaded > 0) {
                 LibraryMenuDivider()
-                LibraryMenuItem("Download All", Icons.Outlined.FileDownload, detail = "$notDownloaded") {
+                LibraryMenuItem("Download All", SmallIcons.Download, detail = "$notDownloaded") {
                     downloadGate.run { viewModel.downloadAllInPlaylist(playlistId, list) }; close()
                 }
             }
@@ -516,16 +491,16 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
             LibraryMenuDivider()
             LibraryMenuItem(
                 if (hidden) "Show in Songs" else "Hide from Songs",
-                if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff
+                if (hidden) SmallIcons.Shown else SmallIcons.Hidden
             ) { scope.launch { repository.setPlaylistHiddenFromTracks(playlistId, !hidden) }; close() }
             LibraryMenuDivider()
-            LibraryMenuItem("Change Cover", Icons.Outlined.Image) { coverOptions = true; close() }
+            LibraryMenuItem("Change Cover", SmallIcons.Picture) { coverOptions = true; close() }
             LibraryMenuDivider()
-            LibraryMenuItem("Rename", Icons.Outlined.Edit) { renaming = true; close() }
+            LibraryMenuItem("Rename", SmallIcons.Edit) { renaming = true; close() }
         },
         menuEnd = { close ->
             LibraryMenuGroupGap()
-            LibraryMenuItem("Delete Playlist", Icons.Outlined.Delete, destructive = true) { confirmDelete = true; close() }
+            LibraryMenuItem("Delete Playlist", SmallIcons.Trash, destructive = true) { confirmDelete = true; close() }
         }
     )
     if (pickingCoverSong) CoverPickBar { pickingCoverSong = false }
@@ -632,7 +607,7 @@ private fun BoxScope.CoverPickBar(onCancel: () -> Unit) {
 private fun PinMenuItem(pinned: Boolean, onClick: () -> Unit) {
     LibraryMenuItem(
         if (pinned) "Unpin from Library" else "Pin to Library",
-        Icons.Outlined.PushPin,
+        SmallIcons.Pin,
         onClick = onClick
     )
 }
@@ -742,7 +717,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
             }
         } else null,
         menu = { close ->
-            LibraryMenuItem("Play Next", Icons.Outlined.QueuePlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
+            LibraryMenuItem("Play Next", SmallIcons.PlayNext) { list.forEach { callbacks.onPlayNext(it.telegramMessageId) }; close() }
             if (cachedTab) return@PlaylistLikePage
             if (kind == SmartPlaylistKind.LIKED) {
                 val all = likedMerged.orEmpty()
@@ -765,7 +740,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
             LibraryMenuDivider()
             LibraryMenuItem(
                 if (hidden) "Show in Songs" else "Hide from Songs",
-                if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff
+                if (hidden) SmallIcons.Shown else SmallIcons.Hidden
             ) {
                 scope.launch {
                     when (kind) {
@@ -779,7 +754,7 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
         },
         menuEnd = if (cachedTab && list.isNotEmpty()) { close ->
             LibraryMenuGroupGap()
-            LibraryMenuItem("Clear Cached Songs", Icons.Outlined.Delete, destructive = true) { confirmClear = true; close() }
+            LibraryMenuItem("Clear Cached Songs", SmallIcons.Trash, destructive = true) { confirmClear = true; close() }
         } else null
     )
     }
@@ -936,18 +911,18 @@ private fun PlaylistLikePage(
             val editing = LocalLibraryEditing.current
             val custom = editing?.isCustom == true
             if (!fixedOrder) LibrarySortMenu(if (custom) "Custom" else if (byTitle) "Title" else recentLabel) {
-                LibraryMenuItem("Title", Icons.Rounded.SortByAlpha,
+                LibraryMenuItem("Title", SmallIcons.Letters,
                     checked = byTitle && !custom) { editing?.resetOrder(); byTitle = true; reversed = false; saveSort(); close() }
                 LibraryMenuDivider()
-                LibraryMenuItem(recentLabel, Icons.Rounded.Schedule,
+                LibraryMenuItem(recentLabel, SmallIcons.Recent,
                     checked = !byTitle && !custom) { editing?.resetOrder(); byTitle = false; reversed = false; saveSort(); close() }
                 CustomSortMenuItem(close)
                 LibraryMenuGroupGap()
-                LibraryMenuItem("Ascending", Icons.Rounded.ArrowUpward, checked = ascending && !custom) {
+                LibraryMenuItem("Ascending", SmallIcons.Up, checked = ascending && !custom) {
                     editing?.resetOrder(); reversed = !byTitle; saveSort(); close()
                 }
                 LibraryMenuDivider()
-                LibraryMenuItem("Descending", Icons.Rounded.ArrowDownward, checked = !ascending && !custom) {
+                LibraryMenuItem("Descending", SmallIcons.Down, checked = !ascending && !custom) {
                     editing?.resetOrder(); reversed = byTitle; saveSort(); close()
                 }
                 LibraryMenuGroupGap()

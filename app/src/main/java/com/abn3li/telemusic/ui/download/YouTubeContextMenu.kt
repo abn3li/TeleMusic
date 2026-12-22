@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -45,6 +42,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 private data class YouTubeMenuRequest(val track: BrowseTrack?, val collection: BrowseCollection?,
     val anchor: Float, val play: () -> Unit, val download: (() -> Unit)? = null,
@@ -228,14 +226,14 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
             CardDivider()
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (track != null) {
-                    CardItem("Play", Icons.Rounded.PlayArrow) { onAction(request.play) }
+                    CardItem("Play", MenuIcons.Play) { onAction(request.play) }
                     CardDivider()
-                    CardItem("Play Next", Icons.Rounded.QueuePlayNext) { onAction { work {
+                    CardItem("Play Next", MenuIcons.PlayNext) { onAction { work {
                         val id = withContext(Dispatchers.Default) { repository.queueIdsForStreams(listOf(track)).single() }
                         onPlayNext(listOf(id)); toast("Playing next")
                     } } }
                     CardDivider()
-                    CardItem("Add to Playlist", Icons.AutoMirrored.Rounded.PlaylistAdd, expandable = true, expanded = playlistsOpen) {
+                    CardItem("Add to Playlist", MenuIcons.AddToPlaylist, expandable = true, expanded = playlistsOpen) {
                         playlistsOpen = !playlistsOpen
                     }
                     AnimatedVisibility(playlistsOpen) {
@@ -248,11 +246,11 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                     }
                     CardDivider()
                     CardItem(if (song?.isFavorite == true) "Remove from Favorites" else "Add to Favorites",
-                        if (song?.isFavorite == true) Icons.Rounded.Star else Icons.Rounded.StarBorder, enabled = loaded) {
+                        if (song?.isFavorite == true) MenuIcons.StarFilled else MenuIcons.Star, enabled = loaded) {
                         onAction { work { val saved = savedSong(); repository.setFavorite(saved, !saved.isFavorite) } }
                     }
                     CardDivider()
-                    CardItem(when { track.videoId in downloads -> "Downloading…"; song?.isExplicitDownload == true -> "Downloaded"; else -> "Download" }, Icons.Rounded.Download,
+                    CardItem(when { track.videoId in downloads -> "Downloading…"; song?.isExplicitDownload == true -> "Downloaded"; else -> "Download" }, MenuIcons.Download,
                         enabled = loaded && song?.isExplicitDownload != true && track.videoId !in downloads) { onAction {
                         fun download() { app.downloadGate.run {
                             if (track.videoId !in downloads) {
@@ -275,32 +273,32 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                         }
                     } }
                     CardDivider()
-                    CardItem("Go to Artist", Icons.Rounded.MicExternalOn) { onAction {
+                    CardItem("Go to Artist", MenuIcons.Artist) { onAction {
                         request.beforeOpen()
                         onOpen(BrowseCollection(DiscoveryRepository.ARTIST_OF_PREFIX + track.videoId,
                             track.artist, track.artist, null, track.thumbnailUrl, BrowseKind.ARTIST))
                     } }
                     CardDivider()
-                    CardItem("Share", Icons.Rounded.Share) { onAction { share("https://music.youtube.com/watch?v=${android.net.Uri.encode(track.videoId)}") } }
+                    CardItem("Share", MenuIcons.Share) { onAction { share("https://music.youtube.com/watch?v=${android.net.Uri.encode(track.videoId)}") } }
                     request.removeTrack?.let { remove ->
                         CardDivider()
-                        CardItem("Remove from Playlist", Icons.Rounded.Delete, destructive = true) { onAction { remove(track) } }
+                        CardItem("Remove from Playlist", MenuIcons.Trash, destructive = true) { onAction { remove(track) } }
                     }
                 } else if (collection != null) {
-                    CardItem("Open", Icons.AutoMirrored.Rounded.OpenInNew) { onAction(request.play) }
+                    CardItem("Open", MenuIcons.Open) { onAction(request.play) }
                     if (collection.kind == BrowseKind.ALBUM || collection.kind == BrowseKind.PLAYLIST) {
                         CardDivider()
-                        CardItem("Play", Icons.Rounded.PlayArrow) { onAction { work {
+                        CardItem("Play", MenuIcons.Play) { onAction { work {
                             val tracks = collectionTracks()
                             if (tracks.isEmpty()) toast("No songs available") else onPlay(tracks, 0, false)
                         } } }
                         CardDivider()
-                        CardItem("Shuffle", Icons.Rounded.Shuffle) { onAction { work {
+                        CardItem("Shuffle", MenuIcons.Shuffle) { onAction { work {
                             val tracks = collectionTracks()
                             if (tracks.isEmpty()) toast("No songs available") else onPlay(tracks, 0, true)
                         } } }
                         CardDivider()
-                        CardItem("Play Next", Icons.Rounded.QueuePlayNext) { onAction { work {
+                        CardItem("Play Next", MenuIcons.PlayNext) { onAction { work {
                             val tracks = collectionTracks()
                             val ids = withContext(Dispatchers.Default) { repository.queueIdsForStreams(tracks) }
                             if (ids.isNotEmpty()) onPlayNext(ids)
@@ -314,7 +312,7 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                                 .any { it.browseId == collection.browseId || it.title.equals(title, true) } ||
                                 com.abn3li.telemusic.ui.library.LibraryFollows.albums(app).collectAsState().value.any { it.title.equals(title, true) }
                             CardItem(if (albumSaved) "Remove from Library" else "Add to Library",
-                                if (albumSaved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd) { onAction {
+                                if (albumSaved) MenuIcons.Check else MenuIcons.AddToLibrary) { onAction {
                                 val artist = collection.subtitle?.split(" • ")?.map { it.trim() }
                                     ?.firstOrNull { it.isNotBlank() && it !in setOf("Album", "Single", "EP") && !Regex("""\d{4}""").matches(it) }
                                 com.abn3li.telemusic.ui.library.LibraryFollows.setSaved(app, title, !albumSaved,
@@ -322,7 +320,7 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                                 com.abn3li.telemusic.ui.library.AccountLibrary.sendAlbum(app, title, artist, collection.browseId, null, !albumSaved)
                                 toast(if (albumSaved) "Removed from Library" else "Added to Library")
                             } }
-                        } else CardItem(if (collection.browseId in imports) "Importing…" else "Import to Library", Icons.Rounded.LibraryAdd,
+                        } else CardItem(if (collection.browseId in imports) "Importing…" else "Import to Library", MenuIcons.AddToLibrary,
                             enabled = collection.browseId !in imports) { onAction {
                             if (collection.browseId !in imports) {
                                 imports.add(collection.browseId)
@@ -352,11 +350,11 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                     }
                     youtubeCollectionLink(collection)?.let { link ->
                         CardDivider()
-                        CardItem("Share", Icons.Rounded.Share) { onAction { share(link) } }
+                        CardItem("Share", MenuIcons.Share) { onAction { share(link) } }
                     }
                     request.remove?.let { remove ->
                         CardDivider()
-                        CardItem("Remove from Discover", Icons.Rounded.Delete, destructive = true) { onAction(remove) }
+                        CardItem("Remove from Discover", MenuIcons.Trash, destructive = true) { onAction(remove) }
                     }
                 }
             }

@@ -2,8 +2,6 @@ package com.abn3li.telemusic.ui.download
 
 import com.abn3li.telemusic.ui.library.pressScale
 import androidx.compose.runtime.collectAsState
-import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.runtime.CompositionLocalProvider
 import com.abn3li.telemusic.ui.library.PlayingBarsLayer
 import com.abn3li.telemusic.ui.library.LocalPlayingBarsLayer
@@ -119,6 +117,7 @@ import com.abn3li.telemusic.ui.theme.SystemBarsState
 import com.abn3li.telemusic.ui.theme.ink
 import com.abn3li.telemusic.ui.library.holdPlace
 import com.abn3li.telemusic.ui.theme.paper
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /**
  * An artist's page: their photo fills the top of the screen (behind the
@@ -175,7 +174,7 @@ internal fun ArtistHeroPage(
             val followed = onAccount || com.abn3li.telemusic.ui.library.LibraryFollows.artists(context).collectAsState().value
                 .any { it.name.equals(artist.name, true) }
             com.abn3li.telemusic.ui.library.LibraryMenuItem(if (followed) "Unfollow" else "Follow",
-                if (followed) Icons.Rounded.PersonRemove else Icons.Rounded.PersonAdd) {
+                if (followed) SmallIcons.Unfollow else SmallIcons.Follow) {
                 // The profile photo when it's known (the one this page shows), else the page's own until it's found.
                 val photo = tintHint?.firstOrNull { it.contains("googleusercontent.com") } ?: artist.thumbnailUrl
                 com.abn3li.telemusic.ui.library.LibraryFollows.setFollowed(context, artist.name, !followed, channel, photo)
@@ -186,7 +185,7 @@ internal fun ArtistHeroPage(
             }
             // In the menu, not the bar: beside the title it ran into the name.
             com.abn3li.telemusic.ui.library.LibraryMenuDivider()
-            com.abn3li.telemusic.ui.library.LibraryMenuItem("Share", Icons.Rounded.Share) {
+            com.abn3li.telemusic.ui.library.LibraryMenuItem("Share", SmallIcons.Share) {
                 close()
                 val link = "https://music.youtube.com/channel/$channel"
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)

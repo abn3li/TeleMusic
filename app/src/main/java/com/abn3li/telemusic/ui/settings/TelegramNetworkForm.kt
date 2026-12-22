@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -28,6 +26,7 @@ import com.abn3li.telemusic.ui.library.GroupRow
 import com.abn3li.telemusic.ui.library.GroupSwitch
 import com.abn3li.telemusic.ui.library.GroupTextField
 import com.abn3li.telemusic.ui.library.GroupValue
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 /**
  * The DNS and MTProto proxy fields, as typed but not yet saved - shared by Settings and
@@ -184,7 +183,7 @@ internal fun ColumnScope.ProxyRows(
             placeholder = "Paste a t.me/proxy link",
             trailing = {
                 Icon(
-                    Icons.Rounded.ContentPaste,
+                    MenuIcons.Paste,
                     contentDescription = "Fill from link or clipboard",
                     tint = AppAccent,
                     modifier = Modifier.size(22.dp).clickable {

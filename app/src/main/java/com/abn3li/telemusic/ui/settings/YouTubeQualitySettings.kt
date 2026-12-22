@@ -1,8 +1,6 @@
 package com.abn3li.telemusic.ui.settings
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -12,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver
 import com.abn3li.telemusic.data.youtube.stream.YouTubeQuality
 import com.abn3li.telemusic.ui.library.*
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 /** Free accounts: one fixed line, their best. Premium: Low, Medium or High. */
 @Composable
@@ -35,7 +34,7 @@ internal fun YouTubeQualitySettingsGroup() {
                 desc = option.detail,
                 onClick = { if (option != quality) NativeStreamResolver.setQuality(option) },
                 trailing = if (option == quality) {
-                    { Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp)) }
+                    { Icon(MenuIcons.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(20.dp)) }
                 } else null
             )
         }

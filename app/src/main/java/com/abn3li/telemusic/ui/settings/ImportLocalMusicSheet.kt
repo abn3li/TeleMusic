@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +29,7 @@ import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.GroupCardColor
 import com.abn3li.telemusic.ui.library.GroupDivider
 import com.abn3li.telemusic.ui.library.GroupLabelColor
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /**
  * Lets the user pick which of the audio files found in a folder they picked (see
@@ -177,7 +176,7 @@ fun ImportLocalMusicSheet(
 private fun CheckCircle(checked: Boolean) {
     if (checked) {
         Box(Modifier.size(24.dp).clip(CircleShape).background(AppAccent), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(SmallIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
     } else {
         Box(Modifier.size(24.dp).border(1.5.dp, ink.copy(alpha = 0.35f), CircleShape))

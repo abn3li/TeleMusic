@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,7 +68,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -75,7 +75,6 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.material.icons.rounded.Abc
 import com.abn3li.telemusic.ui.theme.MENU_DIM
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,7 +84,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -130,6 +128,8 @@ import com.abn3li.telemusic.ui.navigation.frostedBackdropSource
 import com.abn3li.telemusic.ui.navigation.frostedSurface
 import com.abn3li.telemusic.ui.navigation.rememberFrostedBackdrop
 import kotlinx.coroutines.delay
+import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 internal val LibraryBarHeight = 54.dp
 internal val SearchStickyHeight = 61.dp
@@ -612,10 +612,11 @@ internal fun LibraryDivider(start: Dp, end: Dp = 0.dp) {
 @Composable
 internal fun ChevronIcon(modifier: Modifier = Modifier) {
     Icon(
-        Icons.AutoMirrored.Rounded.ArrowForwardIos,
+        SmallIcons.Chevron,
         contentDescription = null,
         tint = ink.copy(alpha = 0.3f),
-        modifier = modifier.size(14.dp)
+        // A square as wide as before, so rows keep their spacing; the glyph itself is 20 dp.
+        modifier = modifier.size(14.dp).requiredSize(20.dp)
     )
 }
 
@@ -805,7 +806,7 @@ internal fun LibrarySubmenu(title: String, current: String, gapBefore: Boolean =
             Text(title, color = ink, fontSize = 15.sp)
             Text(current, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp, end = 8.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = ink.copy(alpha = 0.45f), modifier = Modifier.size(12.dp))
+            Icon(PlayerIcons.ChevronSmall, null, tint = ink.copy(alpha = 0.45f), modifier = Modifier.size(14.dp))
         }
         return
     }
@@ -816,7 +817,7 @@ internal fun LibrarySubmenu(title: String, current: String, gapBefore: Boolean =
         Modifier.fillMaxWidth().height(40.dp).clickable { nav.page = null }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(13.dp))
+        Icon(PlayerIcons.Back, "Back", tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(8.dp))
         Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -854,7 +855,7 @@ internal fun LibraryMenuItem(
     ) {
         if (checked != null) {
             Box(Modifier.width(24.dp)) {
-                if (checked) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = color, modifier = Modifier.size(16.dp))
+                if (checked) Icon(SmallIcons.Check, contentDescription = "Selected", tint = color, modifier = Modifier.size(16.dp))
             }
         }
         Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -896,7 +897,7 @@ internal fun LibraryMenuGroupGap() {
 internal fun AlphabetIndexMenuItem(showIndex: Boolean, usable: Boolean, unusableText: String, onToggle: () -> Unit) {
     LibraryMenuItem(
         label = "Alphabet Index",
-        icon = Icons.Rounded.Abc,
+        icon = SmallIcons.Letters,
         checked = showIndex && usable,
         detail = if (usable) null else unusableText,
         enabled = usable,

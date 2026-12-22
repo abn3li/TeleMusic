@@ -7,10 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -31,6 +27,7 @@ import com.abn3li.telemusic.ui.theme.ink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 @Composable
 internal fun FlacQualitySettingsGroup(showHeader: Boolean = true, builtIn: Boolean = false) {
@@ -50,7 +47,7 @@ internal fun FlacQualitySettingsGroup(showHeader: Boolean = true, builtIn: Boole
         GroupRow(title = if (builtIn) "FLAC Upgrade" else "Automatic FLAC Upgrade",
             desc = if (builtIn) "No Debrid required" else if (showHeader) null else "Uses a lot of data",
             badge = if (builtIn) "Built-in" else null,
-            icon = { GroupIcon(Icons.Rounded.GraphicEq, Color(0xFF30D158)) },
+            icon = { GroupIcon(SmallIcons.Quality, Color(0xFF30D158)) },
             trailing = {
                 // The whole card is already greyed while it rests, so the switch isn't dimmed twice.
                 GroupSwitch(preferences.enabled && !resting, onCheckedChange = { enabled ->
@@ -61,7 +58,7 @@ internal fun FlacQualitySettingsGroup(showHeader: Boolean = true, builtIn: Boole
             })
         GroupDivider(start = 57.dp)
         GroupRow(title = "Soulseek Account",
-            icon = { GroupIcon(Icons.Rounded.Person, Color(0xFF0A84FF)) },
+            icon = { GroupIcon(SmallIcons.Person, Color(0xFF0A84FF)) },
             trailing = { GroupValue(preferences.username.ifBlank { "Set Up" }) },
             onClick = { if (!resting) { username = preferences.username; password = ""; error = null; accountOpen = true } })
     }
@@ -121,7 +118,7 @@ internal fun AudioOutputSettingsGroup(onOpenBitPerfect: () -> Unit) {
         GroupDivider(start = 57.dp)
         GroupRow(title = "32-bit Float",
             desc = "Hi-res on USB and wired",
-            icon = { GroupIcon(Icons.Rounded.Waves, Color(0xFF0A84FF)) },
+            icon = { GroupIcon(SmallIcons.Waves, Color(0xFF0A84FF)) },
             trailing = { GroupSwitch(output.floatOutput, { on -> app.settingsStore.updateAudioOutput { it.copy(floatOutput = on) } }) })
     }
 }

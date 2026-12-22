@@ -51,30 +51,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.material.icons.rounded.Check
 import com.abn3li.telemusic.repository.ArtworkChoice
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ArrowCircleDown
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.PlaylistRemove
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.QueuePlayNext
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,6 +120,8 @@ import com.abn3li.telemusic.data.local.PlaylistEntity
 import com.abn3li.telemusic.data.local.SongEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 /** Everything a song row's swipe and long-press card can do, bound once per screen. */
 @Stable
@@ -650,18 +637,18 @@ private fun SongContextCard(
         CardDivider()
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             if (editing != null) {
-                CardItem("Select", Icons.Rounded.CheckCircleOutline) {
+                CardItem("Select", MenuIcons.Select) {
                     // Start the mode change as the context card closes, rather than after a pause.
                     editing.select(song.telegramMessageId)
                     onAction {}
                 }
                 CardDivider()
             }
-            CardItem("Play Next", Icons.Rounded.QueuePlayNext) {
+            CardItem("Play Next", MenuIcons.PlayNext) {
                 onAction { actions.onPlayNext(song); onToast("Playing next") }
             }
             CardDivider()
-            CardItem("Add to Playlist", Icons.AutoMirrored.Rounded.PlaylistAdd, expandable = true, expanded = playlistsOpen) {
+            CardItem("Add to Playlist", MenuIcons.AddToPlaylist, expandable = true, expanded = playlistsOpen) {
                 playlistsOpen = !playlistsOpen
             }
             AnimatedVisibility(playlistsOpen) {
@@ -680,7 +667,7 @@ private fun SongContextCard(
             CardDivider()
             CardItem(
                 if (song.isFavorite) "Remove from Favorites" else "Add to Favorites",
-                if (song.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder
+                if (song.isFavorite) MenuIcons.StarFilled else MenuIcons.Star
             ) { onAction { actions.onToggleFavorite(song) } }
             if (!isRealLocalImport) {
                 CardDivider()
@@ -691,37 +678,37 @@ private fun SongContextCard(
                         downloading -> "Downloading…"
                         else -> "Download"
                     },
-                    if (song.isExplicitDownload) Icons.Rounded.CloudDone else Icons.Rounded.Download,
+                    if (song.isExplicitDownload) MenuIcons.Downloaded else MenuIcons.Download,
                     enabled = !song.isExplicitDownload && !downloading
                 ) { onAction { actions.onDownload(song) } }
             }
             if (song.hasShareableFile) {
                 CardDivider()
-                CardItem("Share Song File", Icons.Rounded.Share) { onAction { shareSongFile(context, song) } }
+                CardItem("Share Song File", MenuIcons.Share) { onAction { shareSongFile(context, song) } }
             }
             // The song's names and cover, in one page.
             CardDivider()
-            CardItem("Edit Info…", Icons.Rounded.Edit) { onFindArtwork() }
+            CardItem("Edit Info…", MenuIcons.Edit) { onFindArtwork() }
             CardDivider()
-            CardItem("Go to Artist", Icons.Rounded.MicExternalOn) { onAction { actions.onGoToArtist(song.artist) } }
+            CardItem("Go to Artist", MenuIcons.Artist) { onAction { actions.onGoToArtist(song.artist) } }
             if (album != null) {
                 CardDivider()
-                CardItem("Go to Album", Icons.Rounded.Album) { onAction { actions.onGoToAlbum(album) } }
+                CardItem("Go to Album", MenuIcons.Album) { onAction { actions.onGoToAlbum(album) } }
             }
             if (song.isExplicitDownload || isRealLocalImport) {
                 CardDivider()
-                CardItem("Delete Download", Icons.Rounded.Delete, destructive = true) { onAction { actions.onRemoveDownload(song) } }
+                CardItem("Delete Download", MenuIcons.Trash, destructive = true) { onAction { actions.onRemoveDownload(song) } }
             }
             actions.onRemoveFromCache?.takeIf { !song.isExplicitDownload }?.let { remove ->
                 CardDivider()
-                CardItem("Remove from Cache", Icons.Rounded.Delete, destructive = true) { onAction { remove(song) } }
+                CardItem("Remove from Cache", MenuIcons.Trash, destructive = true) { onAction { remove(song) } }
             }
             actions.onRemoveFromPlaylist?.let { remove ->
                 CardDivider()
-                CardItem("Remove from Playlist", Icons.Rounded.PlaylistRemove, destructive = true) { onAction { remove(song) } }
+                CardItem("Remove from Playlist", MenuIcons.RemoveFromPlaylist, destructive = true) { onAction { remove(song) } }
             }
             CardDivider()
-            CardItem("Remove from Library", Icons.Rounded.DeleteForever, destructive = true) { onAction { actions.onClearSong(song) } }
+            CardItem("Remove from Library", MenuIcons.Trash, destructive = true) { onAction { actions.onClearSong(song) } }
         }
     }
 }
@@ -755,10 +742,10 @@ internal fun CardItem(
             if (expandable) {
                 Spacer(Modifier.width(4.dp))
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    PlayerIcons.ChevronSmall,
                     null,
                     tint = ink.copy(alpha = 0.48f),
-                    modifier = Modifier.size(11.dp).graphicsLayer { rotationZ = rotation }
+                    modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = rotation }
                 )
             }
         }
