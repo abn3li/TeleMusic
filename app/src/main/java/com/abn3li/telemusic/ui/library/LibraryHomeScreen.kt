@@ -42,6 +42,10 @@ import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.message.AppMessages
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.EmptyIcons
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
 
 /** What the Library's list holds: a playlist (the built-in ones too), an artist or an album. */
 private enum class EntryKind { PLAYLIST, ARTIST, ALBUM, PAGE }
@@ -473,16 +477,24 @@ private fun FilterRow(content: androidx.compose.foundation.lazy.LazyListScope.()
 
 @Composable
 internal fun FilterChip(label: String?, icon: ImageVector?, selected: Boolean, contentDescription: String? = null, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val press = remember { MutableInteractionSource() }
+    val background by animateColorAsState(if (selected) AppAccent else ink.copy(alpha = 0.09f), tween(220), label = "chip")
+    val content by animateColorAsState(if (selected) Color.White else ink, tween(220), label = "chipText")
     Row(
-        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (selected) AppAccent else ink.copy(alpha = 0.09f))
-            .clickable(onClick = onClick)
+        Modifier.pressIn(press, to = 0.94f).height(36.dp).clip(RoundedCornerShape(18.dp))
+            // Read while drawing: the colour changes without composing the button again.
+            .drawBehind { drawRect(background) }
+            .clickable(press, indication = null) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .then(if (label == null) Modifier.width(36.dp) else Modifier.padding(horizontal = 16.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        if (icon != null) Icon(icon, contentDescription, tint = if (selected) Color.White else ink, modifier = Modifier.size(17.dp))
-        if (label != null) Text(label, color = if (selected) Color.White else ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (icon != null) Icon(icon, contentDescription, tint = content, modifier = Modifier.size(17.dp))
+        if (label != null) Text(label, color = content, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
