@@ -524,6 +524,8 @@ fun PlayerSheetOverlay(
                 .memoryCacheKey(fullArtwork)
                 .diskCacheKey(fullArtwork)
                 .placeholderMemoryCacheKey(song.displayArtwork)
+                // In flight it only ever sharpens; a fade would show through the moving card.
+                .crossfade(false)
                 .build()
         }
         val coverHeight = with(density) {

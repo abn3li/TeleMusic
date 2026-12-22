@@ -229,6 +229,9 @@ class TgMusicApp : Application(), ImageLoaderFactory {
                 .build()
         }
         .allowRgb565(true)
+        // A cover fades in over its grey tile the first time it loads; one already in memory is
+        // drawn at once, so scrolling back over a list shows no fade.
+        .crossfade(250)
         // Cover links never change what they point to, so a saved copy is always good. Left on,
         // an "expired" cover is re-checked online first - and offline that check fails, so
         // downloaded songs showed no artwork.
