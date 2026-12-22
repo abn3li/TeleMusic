@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.playback.SleepTimer
 import com.abn3li.telemusic.ui.library.AppAccent
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 /** The sleep timer's page in the player's menu: its choices, the one set ticked. While set,
  * a card above them shows what's left (a thin bar running down) with Stop. A choice shows here at
@@ -128,6 +126,6 @@ private fun TimerChoice(label: String, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 17.sp, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Rounded.Check, contentDescription = "On", tint = AppAccent, modifier = Modifier.size(20.dp))
+        if (selected) Icon(MenuIcons.Check, contentDescription = "On", tint = AppAccent, modifier = Modifier.size(20.dp))
     }
 }

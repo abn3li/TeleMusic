@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -187,7 +185,7 @@ fun LibraryHomeScreen(
     val entries = remember(songCountAll, likedTotal, playlists, artists, albums, smartCounts, telegramCovers, youtubePlaylists, showYouTube, followedArtists, savedAlbums, accountAlbums, accountArtists, sync, accountChanges) {
         buildList {
             add(LibraryEntry("page:songs", "Songs", songCount(songCountAll), EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(),
-                Icons.Rounded.MusicNote, "You", Long.MAX_VALUE, false, onOpenSongs,
+                TileIcons.Note, "You", Long.MAX_VALUE, false, onOpenSongs,
                 songs = { repo.observeLibrary(sortTitle, true).first().map { it.telegramMessageId } }))
             add(LibraryEntry(smartPinKey(SmartPlaylistKind.LIKED), SmartPlaylistKind.LIKED.label, songCount(likedTotal),
                 EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), SmartPlaylistKind.LIKED.icon(), "You", 0, false,
@@ -196,11 +194,11 @@ fun LibraryHomeScreen(
                 EntryKind.PLAYLIST, EntrySource.TELEGRAM, telegramCovers, SmartPlaylistKind.TELEGRAM.icon(), "Telegram", 0, false,
                 { onOpenSmartPlaylist(SmartPlaylistKind.TELEGRAM) }, songs = { repo.observeTelegramSongs(sortTitle, true).first().map { it.telegramMessageId } }))
             add(LibraryEntry(smartPinKey(SmartPlaylistKind.DOWNLOADED), "Downloads", songCount(smartCounts.downloaded),
-                EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), Icons.Rounded.FileDownload, "You", 0, true, onOpenDownloads,
+                EntryKind.PLAYLIST, EntrySource.PHONE, emptyList(), TileIcons.Download, "You", 0, true, onOpenDownloads,
                 songs = { repo.observeDownloadedSongs(sortTitle, true).first().map { it.telegramMessageId } }))
             if (smartCounts.local > 0) {
                 add(LibraryEntry("page:local", "Local music", songCount(smartCounts.local), EntryKind.PLAYLIST, EntrySource.PHONE,
-                    emptyList(), Icons.Outlined.Folder, "You", 0, true, onOpenLocalMusic,
+                    emptyList(), TileIcons.Folder, "You", 0, true, onOpenLocalMusic,
                     songs = { repo.observeLibrary(sortTitle, true).first().filter { it.isLocalImport }.map { it.telegramMessageId } }))
             }
             playlists.sortedByDescending { it.createdAtMillis }.forEach { p ->
@@ -213,7 +211,7 @@ fun LibraryHomeScreen(
             // YouTube's Liked Music is inside Liked Songs, not a second item.
             youtubePlaylists.filter { it.browseId != "VLLM" }.forEach { p ->
                 add(LibraryEntry("y:${p.browseId}", p.title, "Playlist • YouTube", EntryKind.PLAYLIST, EntrySource.YOUTUBE,
-                    listOfNotNull(p.thumbnailUrl), if (p.browseId == "VLLM") Icons.Rounded.Star else null, "YouTube", 0, false,
+                    listOfNotNull(p.thumbnailUrl), if (p.browseId == "VLLM") TileIcons.StarFilled else null, "YouTube", 0, false,
                     { onOpenYouTubePlaylist(p.browseId, p.title, p.params) },
                     songs = { youtubeSongs(p.browseId, p.params) },
                     onRename = if (sync.playlistsEditable) { {
@@ -349,8 +347,8 @@ fun LibraryHomeScreen(
         pinnedDescription = "Settings",
         titleTrailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LibraryHeaderButton(Icons.Rounded.Search, "Search Library", onOpenSearch)
-                LibraryHeaderButton(Icons.Rounded.Add, "Create Playlist") { createPlaylist = true }
+                LibraryHeaderButton(MenuIcons.Search, "Search Library", onOpenSearch)
+                LibraryHeaderButton(MenuIcons.Add, "Create Playlist") { createPlaylist = true }
             }
         },
         stickyHeight = 46.dp,
@@ -493,7 +491,7 @@ private fun SortLine(sort: LibrarySort, grid: Boolean, onSort: (LibrarySort) -> 
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable { menuOpen = true }.padding(vertical = 8.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.SwapVert, null, tint = ink, modifier = Modifier.size(18.dp))
+                Icon(SmallIcons.Reorder, null, tint = ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(sort.label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -507,7 +505,7 @@ private fun SortLine(sort: LibrarySort, grid: Boolean, onSort: (LibrarySort) -> 
         }
         Spacer(Modifier.weight(1f))
         Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onToggleView), contentAlignment = Alignment.Center) {
-            Icon(if (grid) Icons.Rounded.ViewList else Icons.Rounded.GridView,
+            Icon(if (grid) TileIcons.Queue else TileIcons.Grid,
                 if (grid) "Show as list" else "Show as grid", tint = ink, modifier = Modifier.size(21.dp))
         }
     }
@@ -533,7 +531,7 @@ private fun EntryCover(entry: LibraryEntry, size: Dp?, modifier: Modifier = Modi
             CoverImages(entry.covers, Modifier.fillMaxSize())
         }
         entry.covers.isNotEmpty() -> CoverTile(entry.covers, sized, corner = if (size != null) 6 else 9,
-            placeholder = entry.icon ?: Icons.AutoMirrored.Rounded.QueueMusic)
+            placeholder = entry.icon ?: TileIcons.Queue)
         else -> {
             val tint = BuiltInTints[entry.key]
             Box(
@@ -541,7 +539,7 @@ private fun EntryCover(entry: LibraryEntry, size: Dp?, modifier: Modifier = Modi
                     .then(if (tint != null) Modifier.background(Brush.linearGradient(tint)) else Modifier.background(ink.copy(alpha = 0.1f))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(entry.icon ?: Icons.AutoMirrored.Rounded.QueueMusic, null,
+                Icon(entry.icon ?: TileIcons.Queue, null,
                     tint = if (tint != null) Color.White else AppAccent, modifier = Modifier.fillMaxSize(0.44f))
             }
         }
@@ -552,7 +550,7 @@ private fun EntryCover(entry: LibraryEntry, size: Dp?, modifier: Modifier = Modi
 private fun EntrySubtitle(entry: LibraryEntry, pinned: Boolean, fontSize: Float) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (pinned) {
-            Icon(Icons.Rounded.PushPin, "Pinned", tint = AppAccent, modifier = Modifier.size((fontSize + 1).dp))
+            Icon(TileIcons.Pin, "Pinned", tint = AppAccent, modifier = Modifier.size((fontSize + 1).dp))
             Spacer(Modifier.width(4.dp))
         }
         Text(entry.subtitle, color = ink.copy(alpha = 0.55f), fontSize = fontSize.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -661,7 +659,7 @@ fun LibraryYouTubePlaylistsScreen(onBack: () -> Unit, onOpenYouTubePlaylist: (St
             }) {
                 CoverTile(playlist.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f)
                     .feedArtworkBorder(RoundedCornerShape(12.dp)), corner = 12,
-                    placeholder = if (playlist.browseId == "VLLM") Icons.Rounded.Star else Icons.AutoMirrored.Rounded.QueueMusic)
+                    placeholder = if (playlist.browseId == "VLLM") TileIcons.StarFilled else TileIcons.Queue)
                 Spacer(Modifier.height(8.dp))
                 Text(playlist.title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

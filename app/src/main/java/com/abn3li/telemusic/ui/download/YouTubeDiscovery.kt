@@ -30,12 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +54,7 @@ import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.DestructiveRed
 import com.abn3li.telemusic.ui.library.GroupLabelColor
 import com.abn3li.telemusic.ui.library.SwipeToPlayNext
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 /** The Search tab's paste-a-link dialog, wired to [viewModel]: a YouTube playlist link is pinned into
  * Discovery, a Spotify link is imported into the Library. */
@@ -88,7 +83,7 @@ internal fun ImportPlaylistPrompt(viewModel: DiscoveryViewModel, onClose: () -> 
 internal fun Thumbnail(url: String?, modifier: Modifier, corner: Int, requestPx: Int) {
     val context = LocalContext.current
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.fillMaxSize(0.4f))
+        Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.fillMaxSize(0.4f))
         val gate = com.abn3li.telemusic.ui.library.LocalArtworkGate.current
         if (url != null && (gate == null || gate.open)) {
             val request = remember(url) { ImageRequest.Builder(context).data(url).size(requestPx, requestPx).build() }

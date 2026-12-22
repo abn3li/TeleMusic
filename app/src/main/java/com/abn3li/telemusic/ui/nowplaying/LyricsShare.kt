@@ -36,11 +36,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -148,7 +143,7 @@ internal fun LyricsShareDialog(card: LyricsShareCard, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D)).systemBarsPadding()) {
             Icon(
-                Icons.Rounded.Close, contentDescription = "Close", tint = Color.White.copy(alpha = 0.85f),
+                TileIcons.Cancel, contentDescription = "Close", tint = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp).clip(CircleShape)
                     .clickable(onClick = onDismiss).padding(12.dp)
             )
@@ -170,9 +165,9 @@ internal fun LyricsShareDialog(card: LyricsShareCard, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(24.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    if (hasInstagram) ShareAction(Icons.Rounded.PhotoCamera, "Instagram", bitmap != null) { share(INSTAGRAM) }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ShareAction(Icons.Rounded.Download, "Save", bitmap != null, ::save)
-                    ShareAction(Icons.Rounded.IosShare, "Share", bitmap != null) { share(null) }
+                    if (hasInstagram) ShareAction(TileIcons.Camera, "Instagram", bitmap != null) { share(INSTAGRAM) }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ShareAction(TileIcons.Download, "Save", bitmap != null, ::save)
+                    ShareAction(TileIcons.Share, "Share", bitmap != null) { share(null) }
                 }
             }
         }

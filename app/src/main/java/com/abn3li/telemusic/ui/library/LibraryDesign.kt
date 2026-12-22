@@ -66,12 +66,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,6 +124,8 @@ import com.abn3li.telemusic.ui.navigation.rememberFrostedBackdrop
 import kotlinx.coroutines.delay
 import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 internal val LibraryBarHeight = 54.dp
 internal val SearchStickyHeight = 61.dp
@@ -494,7 +490,7 @@ private fun LibraryTitleBar(
         }
         if (onBack != null) {
             Icon(
-                Icons.AutoMirrored.Rounded.ArrowBackIos,
+                TileIcons.Back,
                 contentDescription = "Back",
                 tint = AppAccent,
                 modifier = Modifier
@@ -533,7 +529,7 @@ private fun LibraryTitleBar(
 /** The small grey circle "⋯" button used in title bars. */
 @Composable
 internal fun TitleBarCircleButton(
-    icon: ImageVector = Icons.Rounded.MoreHoriz,
+    icon: ImageVector = TileIcons.More,
     contentDescription: String,
     onClick: () -> Unit
 ) {
@@ -586,7 +582,7 @@ internal fun LibrarySearchField(
         }
         if (text.isNotEmpty()) {
             Icon(
-                Icons.Rounded.Cancel,
+                MenuIcons.Clear,
                 contentDescription = "Clear",
                 tint = ink.copy(alpha = 0.45f),
                 modifier = Modifier
@@ -629,9 +625,9 @@ internal fun PlayShuffleButtons(
     modifier: Modifier = Modifier
 ) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        TopActionButton(Icons.Rounded.PlayArrow, "Play", enabled, onPlay, Modifier.weight(1f))
+        TopActionButton(TileIcons.Play, "Play", enabled, onPlay, Modifier.weight(1f))
         Spacer(Modifier.width(16.dp))
-        TopActionButton(Icons.Rounded.Shuffle, "Shuffle", enabled, onShuffle, Modifier.weight(1f))
+        TopActionButton(TileIcons.Shuffle, "Shuffle", enabled, onShuffle, Modifier.weight(1f))
     }
 }
 

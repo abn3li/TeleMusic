@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +31,7 @@ import com.abn3li.telemusic.ui.library.AlertAction
 import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.AppAlert
 import com.abn3li.telemusic.ui.library.CalmSpinner
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 /**
  * Picks where the current song's lyrics come from, after the automatic search chose one: each
@@ -87,7 +86,7 @@ internal fun LyricsSourceContent(viewModel: NowPlayingViewModel, song: SongEntit
                     }
                     when {
                         source.loading == provider -> CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        source.current == provider -> Icon(Icons.Rounded.Check, contentDescription = "Current source", tint = AppAccent, modifier = Modifier.size(20.dp))
+                        source.current == provider -> Icon(MenuIcons.Check, contentDescription = "Current source", tint = AppAccent, modifier = Modifier.size(20.dp))
                     }
                 }
             }

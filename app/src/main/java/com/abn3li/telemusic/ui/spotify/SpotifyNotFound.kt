@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -80,7 +78,7 @@ fun NotFoundSongs(rows: List<SpotifyMissingEntity>, onDismiss: () -> Unit) {
                     }
                     Text("Skip", color = ink.copy(alpha = 0.5f), fontSize = 15.sp,
                         modifier = Modifier.clickable { scope.launch { app.spotifyImporter.skipMissing(row) } }.padding(8.dp))
-                    Icon(Icons.Rounded.Search, contentDescription = "Search for ${row.title}", tint = AppAccent,
+                    Icon(TileIcons.Search, contentDescription = "Search for ${row.title}", tint = AppAccent,
                         modifier = Modifier.clickable { searching = row }.padding(8.dp).size(22.dp))
                 }
             }

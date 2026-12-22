@@ -1,7 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import com.abn3li.telemusic.ui.download.youtubeTrackActions
 import com.abn3li.telemusic.ui.download.youtubeCollectionActions
 
@@ -39,8 +38,6 @@ import androidx.compose.foundation.border
 import com.abn3li.telemusic.data.local.displayArtwork
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.LastBaseline
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +67,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -111,6 +106,8 @@ import com.abn3li.telemusic.data.browse.BrowseCollection
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.ui.download.CollectionCard
 import com.abn3li.telemusic.ui.download.NewReleasesViewModel
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 private val MixDaily = Color(0xFF72243E)
 private val MixRediscover = Color(0xFF3C3489)
@@ -607,7 +604,7 @@ internal fun SectionLink(text: String, description: String, onClick: () -> Unit,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text, color = AppAccent, fontSize = 15.sp)
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = AppAccent, modifier = Modifier.size(20.dp).offset(x = 2.dp))
+        Icon(MenuIcons.Chevron, null, tint = AppAccent, modifier = Modifier.size(20.dp).offset(x = 2.dp))
     }
 }
 
@@ -627,7 +624,7 @@ internal fun AccountBadge(account: com.abn3li.telemusic.data.youtube.YouTubeAcco
     ) {
         when {
             initial != null -> Text(initial.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            else -> Icon(Icons.Rounded.AccountCircle, null, tint = AppAccent, modifier = Modifier.fillMaxSize())
+            else -> Icon(TileIcons.Account, null, tint = AppAccent, modifier = Modifier.fillMaxSize())
         }
         // The photo covers the letter once it has loaded.
         if (account.photoUrl != null) coil.compose.AsyncImage(account.photoUrl, null,

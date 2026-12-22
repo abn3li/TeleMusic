@@ -43,14 +43,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -172,7 +164,7 @@ internal fun QueuePage(
                 verticalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    Icons.Rounded.MusicNote,
+                    TileIcons.Note,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.45f),
                     modifier = Modifier.size(64.dp)
@@ -347,7 +339,7 @@ private fun SuggestionsList(state: NowPlayingUiState, viewModel: NowPlayingViewM
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Add, "Add ${track.title} to the queue", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
+                            Icon(TileIcons.Add, "Add ${track.title} to the queue", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
                         }
                     }
                 }
@@ -538,7 +530,7 @@ private fun QueueRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Rounded.Delete,
+                    TileIcons.Trash,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(26.dp).graphicsLayer { scaleX = 0.82f + progress * 0.18f; scaleY = scaleX }
@@ -550,7 +542,7 @@ private fun QueueRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    TileIcons.AddToPlaylist,
                     contentDescription = null,
                     tint = Color.Black,
                     modifier = Modifier.size(26.dp).graphicsLayer { scaleX = 0.82f + progress * 0.18f; scaleY = scaleX }
@@ -598,7 +590,7 @@ private fun QueueRow(
                     .background(Color.White.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
+                Icon(TileIcons.Note, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
                 if (!song.displayArtwork.isNullOrEmpty()) {
                     AsyncImage(
                         model = song.displayArtwork,

@@ -54,12 +54,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import com.abn3li.telemusic.repository.ArtworkChoice
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowCircleDown
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -290,7 +284,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                 song.telegramMessageId in actions.downloadingIds ->
                     CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
                 song.isExplicitDownload && showDownloadMark && !albumTrack ->
-                    Icon(Icons.Rounded.ArrowCircleDown, contentDescription = "Downloaded", tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
+                    Icon(SmallIcons.Kept, contentDescription = "Downloaded", tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
             }
             if (!editing) {
                 Box(
@@ -352,7 +346,7 @@ internal fun SwipeToPlayNext(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Icon(
-                        Icons.Rounded.QueuePlayNext,
+                        TileIcons.PlayNext,
                         contentDescription = null,
                         tint = Color.Black,
                         modifier = Modifier
@@ -413,7 +407,7 @@ internal fun SongArtwork(song: SongEntity, size: Dp, corner: Dp, modifier: Modif
         modifier.size(size).clip(RoundedCornerShape(corner)).background(LocalPalette.current.raised),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(size * 0.45f))
+        Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(size * 0.45f))
         val gate = com.abn3li.telemusic.ui.library.LocalArtworkGate.current
         if (!art.isNullOrEmpty() && (gate == null || gate.open)) {
             AsyncImage(
@@ -544,7 +538,7 @@ internal fun MoreDots(lit: Boolean) {
         Modifier.size(30.dp).then(if (lit) Modifier.background(ink.copy(alpha = 0.14f), CircleShape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Rounded.MoreHoriz, contentDescription = null,
+        Icon(TileIcons.More, contentDescription = null,
             tint = if (lit) ink else ink.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
     }
 }
@@ -844,7 +838,7 @@ internal fun PlaylistPicker(playlists: List<PlaylistEntity>, onPick: (PlaylistEn
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("New Playlist…", color = AppAccent, fontSize = if (standalone) 16.sp else 13.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.Rounded.Add, null, tint = AppAccent, modifier = Modifier.size(if (standalone) 20.dp else 16.dp))
+                Icon(TileIcons.Add, null, tint = AppAccent, modifier = Modifier.size(if (standalone) 20.dp else 16.dp))
             }
         }
         if (playlists.isEmpty() && youtubePlaylists.isEmpty() && !creating) {

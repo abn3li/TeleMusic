@@ -10,9 +10,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -36,6 +33,8 @@ import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.ink
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 private val RestoreRed = Color(0xFFFF453A)
 
@@ -126,12 +125,12 @@ internal fun EditInfoPage(song: SongEntity, finder: ArtworkFinder, onDismiss: ()
                         contentAlignment = Alignment.Center
                     ) {
                         if (cover != null) AsyncImage(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        else Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(44.dp))
+                        else Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(44.dp))
                         Box(
                             Modifier.align(Alignment.BottomEnd).padding(8.dp).size(32.dp).clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.6f)),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Rounded.Edit, "Change Artwork", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                        ) { Icon(SmallIcons.Edit, "Change Artwork", tint = Color.White, modifier = Modifier.size(16.dp)) }
                     }
                     Text("Change Artwork", color = AppAccent, fontSize = 15.sp,
                         modifier = Modifier.padding(top = 12.dp, bottom = 24.dp).clickable(enabled = !saving) { pickerOpen = true })

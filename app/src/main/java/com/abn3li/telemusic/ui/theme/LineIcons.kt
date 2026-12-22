@@ -227,4 +227,50 @@ internal class LineIcons(private val shownAt: Float) {
             "2.2,-2.2 V7.6 a2.2,2.2 0 0 0 -2.2,-2.2 H15.4 ${rect(8.8f, 3.4f, 6.4f, 4f, 1.6f)}", shownAt))
     }
     val Chevron by lazy { icon("Chevron", lines("M10,7.2 L14.8,12 L10,16.8", shownAt), mirrored = true) }
+
+    // ---- Pages ----
+    val Search by lazy { icon("Search", lines("${circle(10.6f, 10.6f, 6.4f)} M15.4,15.4 L20.2,20.2", shownAt)) }
+    val Add by lazy { icon("Add", lines("M12,5 V19 M5,12 H19", shownAt)) }
+    val More by lazy {
+        icon("More", solid(circle(5f, 12f, 1.55f)),
+            solid(circle(12f, 12f, 1.55f)),
+            solid(circle(19f, 12f, 1.55f)))
+    }
+    val Pause by lazy { icon("Pause", solid(rect(5.8f, 4.6f, 4.4f, 14.8f, 1.5f)), solid(rect(13.8f, 4.6f, 4.4f, 14.8f, 1.5f))) }
+    val Grid by lazy {
+        icon("Grid", lines("${rect(4f, 4f, 6.6f, 6.6f, 1.6f)} ${rect(13.4f, 4f, 6.6f, 6.6f, 1.6f)} " +
+            "${rect(4f, 13.4f, 6.6f, 6.6f, 1.6f)} ${rect(13.4f, 13.4f, 6.6f, 6.6f, 1.6f)}", shownAt))
+    }
+    val Back by lazy { icon("Back", lines("M14.8,5 L7.8,12 L14.8,19", shownAt), mirrored = true) }
+    val Forward by lazy { icon("Forward", lines("M4.8,12 H19 M13,5.8 L19.2,12 L13,18.2", shownAt), mirrored = true) }
+    val Undo by lazy { icon("Undo", lines("M8.6,5.2 L4.4,9.4 L8.6,13.6 M4.4,9.4 H14.6 a5,5 0 0 1 0,10 H9.4", shownAt)) }
+    val Camera by lazy {
+        icon("Camera", lines("M7.4,7 L8.9,4.8 H15.1 L16.6,7 H18 a2.6,2.6 0 0 1 2.6,2.6 V16.8 a2.6,2.6 0 0 1 -2.6,2.6 H6 " +
+            "a2.6,2.6 0 0 1 -2.6,-2.6 V9.6 A2.6,2.6 0 0 1 6,7 Z ${circle(12f, 13f, 3.3f)}", shownAt))
+    }
+    val Headphones by lazy {
+        icon("Headphones", lines("M3.8,15.6 V12 a8.2,8.2 0 0 1 16.4,0 V15.6", shownAt),
+            solid(rect(3f, 13.4f, 4.6f, 7f, 2f)),
+            solid(rect(16.4f, 13.4f, 4.6f, 7f, 2f)))
+    }
+    val Lock by lazy { icon("Lock", lines("${rect(5f, 10.4f, 14f, 10f, 2.8f)} M8,10.2 V7.8 a4,4 0 0 1 8,0 V10.2", shownAt)) }
+    val Globe by lazy {
+        icon("Globe", lines("${circle(12f, 12f, 8.6f)} M3.6,12 H20.4 M12,3.4 C8.4,7 8.4,17 12,20.6 C15.6,17 15.6,7 12,3.4 " +
+            "Z", shownAt))
+    }
+    val Bot by lazy {
+        icon("Bot", lines("${rect(4.4f, 8.4f, 15.2f, 11.2f, 3.2f)} M12,8.2 V5", shownAt),
+            solid(circle(12f, 4.4f, 1.5f)),
+            solid(circle(9.2f, 14f, 1.4f)),
+            solid(circle(14.8f, 14f, 1.4f)))
+    }
+    val Drag by lazy { icon("Drag", lines("M5,9.4 H19 M5,14.6 H19", shownAt)) }
+    val HeartFilled by lazy {
+        icon("HeartFilled", solid("M12,19.6 C6,15.6 3.8,12.4 3.8,9.2 A4.5,4.5 0 0 1 12,6.8 A4.5,4.5 0 0 1 20.2,9.2 C20.2,12.4 18,15.6 12,19.6 Z", 1f))
+    }
+    val Account by lazy {
+        icon("Account", lines("${circle(12f, 12f, 8.6f)} ${circle(12f, 9.8f, 2.9f)} M6.4,18.2 a6.6,6.6 0 0 1 11.2,0", shownAt))
+    }
+    val Clear by lazy { icon("Clear", lines("${circle(12f, 12f, 8.6f)} M9.2,9.2 L14.8,14.8 M14.8,9.2 L9.2,14.8", shownAt)) }
+    val Kept by lazy { icon("Kept", lines("${circle(12f, 12f, 8.6f)} M12,7.6 V15.8 M8.6,12.6 L12,16 L15.4,12.6", shownAt)) }
 }

@@ -17,9 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +51,8 @@ import com.abn3li.telemusic.ui.library.LargeTitleList
 import com.abn3li.telemusic.ui.library.LibrarySearchField
 import com.abn3li.telemusic.ui.nowplaying.LocalMiniPlayerInset
 import com.abn3li.telemusic.ui.theme.ink
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 /** One chat's songs, to pick which ones to add. Songs already in the library are faded and can't
  * be picked; songs posted since the page was last opened are marked New. */
@@ -185,7 +184,7 @@ private fun ChatSongRow(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                if (checked || have) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                if (checked || have) Icon(SmallIcons.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
             }
         }
         // Songs already in the library are only slightly faded.
@@ -202,7 +201,7 @@ private fun ChatSongRow(
                     if (thumbnail != null) {
                         AsyncImage(model = java.io.File(thumbnail!!), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(44.dp))
                     } else {
-                        Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
+                        Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
                     }
                 }
             }

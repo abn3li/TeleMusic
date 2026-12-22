@@ -70,18 +70,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,7 +193,7 @@ fun AlbumDetailScreen(album: String, viewModel: LibraryViewModel, callbacks: Lib
         subtitle = albumArtist ?: if (songs == null) "" else null,
         onSubtitleClick = albumArtist?.let { artist -> { callbacks.onOpenArtist(artist) } },
         detailLine = if (songs == null) "" else songCountLine(list),
-        hero = { HeroImage(listOfNotNull(cover), Icons.Rounded.Album, showPlaceholder = songs != null) },
+        hero = { HeroImage(listOfNotNull(cover), TileIcons.Album, showPlaceholder = songs != null) },
         coverHero = true,
         tintUrls = listOfNotNull(cover),
         songs = list,
@@ -453,7 +446,7 @@ fun PlaylistDetailScreen(playlistId: Long, playlistName: String, viewModel: Libr
         title = shownName,
         collectionKey = "playlist:$playlistId",
         songs = songs,
-        placeholder = Icons.AutoMirrored.Rounded.QueueMusic,
+        placeholder = TileIcons.Queue,
         viewModel = viewModel,
         callbacks = callbacks,
         titleOrderByDefault = false,
@@ -1128,18 +1121,18 @@ internal fun CollectionDetailPage(
         val shuffleOn = isThisPlaying && playback.isShuffled
         val playingNow = isThisPlaying && playback.isPlaying
         HeroButtonRow {
-            HeroButton(Icons.Rounded.Shuffle, if (shuffleOn) "Shuffle on" else "Shuffle", enabled = songs.isNotEmpty() && !editing.active, active = shuffleOn) {
+            HeroButton(TileIcons.Shuffle, if (shuffleOn) "Shuffle on" else "Shuffle", enabled = songs.isNotEmpty() && !editing.active, active = shuffleOn) {
                 if (isThisPlaying) callbacks.onToggleShuffle() else callbacks.onPlayCollection(ids, true)
             }
             HeroButton(
-                if (playingNow) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (playingNow) TileIcons.Pause else TileIcons.Play,
                 if (playingNow) "Pause" else "Play",
                 enabled = songs.isNotEmpty() && !editing.active,
                 primary = true
             ) {
                 if (isThisPlaying) callbacks.onTogglePlayPause() else callbacks.onPlayCollection(ids, false)
             }
-            HeroButton(Icons.Rounded.Search, "Search", enabled = songs.isNotEmpty() && !editing.active, onClick = openSearch)
+            HeroButton(TileIcons.Search, "Search", enabled = songs.isNotEmpty() && !editing.active, onClick = openSearch)
         }
         // Always takes its room, so the title doesn't jump when it appears.
         Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.BottomCenter) {
@@ -1549,7 +1542,7 @@ internal fun HeroButton(
 private fun PlaybackStatusLine(playing: Boolean, shuffled: Boolean) {
     val color = if (shuffled) AppAccent else ink.copy(alpha = 0.75f)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Icon(SmallIcons.Quality, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text(
             (if (playing) "Playing" else "Paused") + (if (shuffled) " · Shuffled" else " · In order"),
             color = color,
@@ -1610,7 +1603,7 @@ private fun DetailTopBar(
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = barInk, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+                    Icon(SmallIcons.Back, "Back", tint = barInk, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -1623,7 +1616,7 @@ private fun DetailTopBar(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                if (favorite) TileIcons.StarFilled else TileIcons.Star,
                                 contentDescription = "Favorite",
                                 tint = if (favorite) AppAccent else barInk,
                                 modifier = Modifier.size(22.dp)
@@ -1639,7 +1632,7 @@ private fun DetailTopBar(
                                 Modifier.size(34.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuOpen = true },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.MoreHoriz, "More", tint = barInk, modifier = Modifier.size(26.dp))
+                                Icon(TileIcons.More, "More", tint = barInk, modifier = Modifier.size(26.dp))
                             }
                             LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
                                 menu { menuOpen = false }

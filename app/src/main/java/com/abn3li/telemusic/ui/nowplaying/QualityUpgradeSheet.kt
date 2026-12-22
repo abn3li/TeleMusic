@@ -13,10 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +36,8 @@ import com.abn3li.telemusic.ui.library.InAppSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 private val QualityGreen = Color(0xFF5BDA8A)
 
@@ -136,7 +134,7 @@ internal fun QualityUpgradeButton(song: SongEntity, active: Boolean, onClick: ()
             Text(text, style = style, fontSize = 11.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = Color.White.copy(alpha = 0.4f), modifier = Modifier.size(11.dp))
+        Icon(PlayerIcons.ChevronSmall, null, tint = Color.White.copy(alpha = 0.4f), modifier = Modifier.size(11.dp))
     }
 }
 
@@ -211,14 +209,14 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
                 IconButton(onClick = onDismiss) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, "Close quality status", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(17.dp))
+                        Icon(SmallIcons.Cancel, "Close quality status", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(17.dp))
                     }
                 }
             }
             Row(Modifier.padding(top = 12.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(QualityGreen.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.GraphicEq, null, tint = QualityGreen, modifier = Modifier.size(21.dp))
+                    Icon(MenuIcons.Quality, null, tint = QualityGreen, modifier = Modifier.size(21.dp))
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -54,12 +54,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import com.abn3li.telemusic.ui.library.LibraryMenuDivider
 import com.abn3li.telemusic.ui.library.LibraryMenuItem
 import com.abn3li.telemusic.ui.library.LibraryFloatingMenu
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,6 +103,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 /** Opening and closing: the card looks nearly in place after about 150 ms (its edges reach the
  * screen's well before the movement ends), then eases in over the rest, done by about 350 ms.
@@ -1292,7 +1290,7 @@ private fun PlayerPageArea(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Rounded.MusicNote,
+                TileIcons.Note,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.35f),
                 modifier = Modifier.fillMaxSize(0.3f)
@@ -1346,7 +1344,7 @@ private fun PlayerPageArea(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Rounded.MusicNote,
+                TileIcons.Note,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.35f),
                 modifier = Modifier.fillMaxSize(0.4f)
@@ -1436,7 +1434,7 @@ private fun PlayerActionButtons(
     val timerOn = sleepTimer.state.collectAsState().value != com.abn3li.telemusic.playback.SleepTimer.State.Off
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (plain) 14.dp else 12.dp)) {
         if (timerOn) CircleActionButton(
-            icon = Icons.Rounded.Bedtime,
+            icon = TileIcons.Moon,
             contentDescription = "Sleep timer on",
             inverted = false,
             plain = plain,

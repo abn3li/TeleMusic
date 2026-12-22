@@ -19,16 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -189,8 +179,8 @@ internal fun ArtworkPickerPage(
                         Modifier.size(36.dp).clip(CircleShape).background(ink.copy(alpha = 0.09f)).clickable(enabled = !saving, onClick = onDismiss),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (onPicked != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ink, modifier = Modifier.size(20.dp))
-                        else Icon(Icons.Rounded.Close, "Close", tint = ink, modifier = Modifier.size(20.dp))
+                        if (onPicked != null) Icon(MenuIcons.Back, "Back", tint = ink, modifier = Modifier.size(20.dp))
+                        else Icon(MenuIcons.Cancel, "Close", tint = ink, modifier = Modifier.size(20.dp))
                     }
                     Text("Artwork", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
@@ -209,7 +199,7 @@ internal fun ArtworkPickerPage(
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
                                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 CoverBox(song.displayArtwork, highlighted = false, label = "Now")
-                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = ink.copy(alpha = 0.35f),
+                                Icon(TileIcons.Forward, null, tint = ink.copy(alpha = 0.35f),
                                     modifier = Modifier.padding(horizontal = 16.dp).size(22.dp))
                                 CoverBox(picked?.artworkUrl, highlighted = picked != null, label = "New")
                             }
@@ -227,7 +217,7 @@ internal fun ArtworkPickerPage(
                             ) {
                                 if (searching) CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                                 else {
-                                    Icon(Icons.Rounded.Search, null, tint = AppAccent, modifier = Modifier.size(18.dp))
+                                    Icon(SmallIcons.Search, null, tint = AppAccent, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Search", color = AppAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -251,12 +241,12 @@ internal fun ArtworkPickerPage(
                         }
                     }
                     item {
-                        ActionTile(Icons.Rounded.PhotoLibrary, "Photo", enabled = !saving) {
+                        ActionTile(TileIcons.Picture, "Photo", enabled = !saving) {
                             pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                     }
                     if (hasOriginal) item {
-                        ActionTile(Icons.AutoMirrored.Rounded.Undo, "Original", enabled = !saving) {
+                        ActionTile(TileIcons.Undo, "Original", enabled = !saving) {
                             if (onPicked != null) {
                                 onPicked(PickedArtwork.Original(forAlbum))
                                 onDismiss()
@@ -321,7 +311,7 @@ private fun CoverBox(url: String?, highlighted: Boolean, label: String) {
             contentAlignment = Alignment.Center
         ) {
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(32.dp))
+            else Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(32.dp))
         }
         Text(label, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
     }
@@ -372,6 +362,6 @@ private fun CoverTile(choice: ArtworkChoice, selected: Boolean, onClick: () -> U
         if (selected) Box(
             Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(AppAccent),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(13.dp)) }
+        ) { Icon(SmallIcons.Check, "Selected", tint = Color.White, modifier = Modifier.size(13.dp)) }
     }
 }

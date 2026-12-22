@@ -17,14 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abn3li.telemusic.playback.SignalPath
 import java.util.Locale
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
 
 private val Ok = Color(0xFF30D158)
 private val Warn = Color(0xFFFFB800)
@@ -56,7 +50,7 @@ private fun Step.color() = when (this) { Step.OK -> Ok; Step.WARN -> Warn; Step.
 internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-            Icon(Icons.Rounded.Close, "Close", tint = Color.White, modifier = Modifier.size(24.dp).clip(CircleShape).clickable(onClick = onClose))
+            Icon(TileIcons.Cancel, "Close", tint = Color.White, modifier = Modifier.size(24.dp).clip(CircleShape).clickable(onClick = onClose))
             Spacer(Modifier.width(16.dp))
             Text("Signal Path", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         }
@@ -90,14 +84,14 @@ internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
             path.mixerRateHz != null -> Step.WARN
             else -> Step.NEUTRAL
         }
-        PathNode(Icons.Rounded.MusicNote, "SOURCE", path.source, path.sourceDetail,
+        PathNode(SmallIcons.Note, "SOURCE", path.source, path.sourceDetail,
             if (path.lossless) Step.OK else Step.NEUTRAL, accent = true)
-        PathNode(Icons.Rounded.GraphicEq, "DECODED", path.decoded, null, if (clean) Step.OK else Step.NEUTRAL)
+        PathNode(SmallIcons.Quality, "DECODED", path.decoded, null, if (clean) Step.OK else Step.NEUTRAL)
         val (routeIcon, routeDetail) = when (path.route) {
-            SignalPath.Route.DIRECT -> Icons.Rounded.Bolt to "TeleMusic drives the DAC · no mixer"
-            SignalPath.Route.EXCLUSIVE -> Icons.Rounded.Lock to "Output opened exclusively · no mixer"
-            SignalPath.Route.ANDROID_BIT_PERFECT -> Icons.Rounded.Tune to "Android passes it through unchanged"
-            SignalPath.Route.MIXER -> Icons.Rounded.Tune to "Shared with other apps"
+            SignalPath.Route.DIRECT -> SmallIcons.Bolt to "TeleMusic drives the DAC · no mixer"
+            SignalPath.Route.EXCLUSIVE -> SmallIcons.Lock to "Output opened exclusively · no mixer"
+            SignalPath.Route.ANDROID_BIT_PERFECT -> SmallIcons.Sliders to "Android passes it through unchanged"
+            SignalPath.Route.MIXER -> SmallIcons.Sliders to "Shared with other apps"
         }
         val routeNote = when {
             path.exact == false -> "Volume, a narrower output or processing changed samples"
@@ -106,7 +100,7 @@ internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
             else -> null
         }
         PathNode(routeIcon, "PATH", path.route.label, routeDetail, routeStep, note = routeNote)
-        PathNode(Icons.Rounded.Headphones, "OUTPUT", path.output, path.outputDetail, routeStep, last = true)
+        PathNode(SmallIcons.Headphones, "OUTPUT", path.output, path.outputDetail, routeStep, last = true)
     }
 }
 

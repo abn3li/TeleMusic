@@ -2,7 +2,6 @@ package com.abn3li.telemusic.ui.nowplaying
 
 import com.abn3li.telemusic.ui.theme.appFontFamily
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -24,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.abn3li.telemusic.data.local.displayArtwork
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,12 +45,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.semantics.contentDescription
@@ -960,7 +952,7 @@ internal fun CurrentLyricLine(
         val rtl = layout?.let { it.layoutInput.text.isNotEmpty() && it.getParagraphDirection(0) == ResolvedTextDirection.Rtl } == true
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Rounded.MusicNote,
+                SmallIcons.Note,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.size(15.dp)

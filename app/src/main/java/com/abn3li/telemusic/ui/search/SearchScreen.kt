@@ -63,18 +63,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -312,7 +303,7 @@ fun DiscoverScreen(onOpenCollection: (BrowseCollection) -> Unit, onOpenSettings:
         onPinnedClick = onOpenSettings, pinnedDescription = "Settings",
         // Import is the card's button while nothing is imported; after that the card is gone,
         // so it moves to the title's row. Never both at once.
-        titleTrailing = if (feed.importedPlaylists.isEmpty()) null else { { LibraryHeaderButton(Icons.Rounded.Add, "Import playlist") { showImport = true } } }) {
+        titleTrailing = if (feed.importedPlaylists.isEmpty()) null else { { LibraryHeaderButton(MenuIcons.Add, "Import playlist") { showImport = true } } }) {
         item("imported_header") { Header("Your Imported Playlists") }
         if (feed.importedPlaylists.isEmpty()) item("imported_empty") {
             ImportInvite { showImport = true }
@@ -443,12 +434,12 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
             val focusManager = LocalFocusManager.current
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { focusManager.clearFocus(); start.onPick(text) }
                 .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.History, null, tint = ink.copy(.5f), modifier = Modifier.size(20.dp))
+                Icon(MenuIcons.History, null, tint = ink.copy(.5f), modifier = Modifier.size(20.dp))
                 Text(text, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
                 Box(Modifier.size(44.dp).clickable(remember { MutableInteractionSource() }, null) { start.onRemove(text) },
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Remove", tint = ink.copy(.4f), modifier = Modifier.size(17.dp))
+                    Icon(SmallIcons.Cancel, "Remove", tint = ink.copy(.4f), modifier = Modifier.size(17.dp))
                 }
             }
             if (index < start.recents.lastIndex) LibraryDivider(52.dp)
@@ -520,7 +511,7 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(LibraryFieldColor).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, tint = ink.copy(.55f), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp))
+                Icon(MenuIcons.Search, null, tint = ink.copy(.55f), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp))
                 BasicTextField(fieldValue, { value ->
                     fieldValue = value
                     onQuery(value.text)
@@ -533,7 +524,7 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
                     }))
                 // Only while there's something to clear: an empty field has nothing to reset.
                 if (fieldValue.text.isNotEmpty()) {
-                    Icon(Icons.Rounded.Cancel, "Clear", tint = ink.copy(.45f),
+                    Icon(TileIcons.Clear, "Clear", tint = ink.copy(.45f),
                         modifier = Modifier.size(20.dp).clickable { onQuery("") })
                 }
             }
@@ -733,12 +724,12 @@ private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiSt
 private fun CollectionRow(title: String, subtitle: String, round: Boolean, art: String?, remote: BrowseCollection? = null, covers: List<String> = listOfNotNull(art), onClick: () -> Unit) {
     val actions = if (remote != null) Modifier.youtubeCollectionActions(remote, onClick) else Modifier.clickable(onClick = onClick)
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(actions).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (round) ArtistAvatar(art, 50) else CoverTile(covers, Modifier.size(50.dp), 8, Icons.AutoMirrored.Rounded.QueueMusic)
+        if (round) ArtistAvatar(art, 50) else CoverTile(covers, Modifier.size(50.dp), 8, TileIcons.Queue)
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
             Text(title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, null, tint = ink.copy(.35f), modifier = Modifier.size(14.dp))
+        Icon(PlayerIcons.ChevronSmall, null, tint = ink.copy(.35f), modifier = Modifier.size(14.dp))
     }
 }
 
@@ -789,7 +780,7 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
         Spacer(Modifier.height(12.dp))
         Row(Modifier.clip(RoundedCornerShape(50)).background(ink).clickable(onClick = onImport)
             .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Add, null, tint = paper, modifier = Modifier.size(18.dp))
+            Icon(SmallIcons.Add, null, tint = paper, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text("Import playlist", color = paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }

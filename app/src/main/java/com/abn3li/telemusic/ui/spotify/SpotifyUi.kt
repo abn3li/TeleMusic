@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +66,7 @@ import com.abn3li.telemusic.ui.library.GroupRow
 import com.abn3li.telemusic.ui.library.GroupTextField
 import com.abn3li.telemusic.ui.library.GroupValue
 import com.abn3li.telemusic.ui.library.LargeTitleList
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 private val SpotifyGreen = Color(0xFF1DB954)
 private val LikedGradient = Brush.linearGradient(listOf(Color(0xFF4B2BB8), Color(0xFF8FC9C0)))
@@ -347,8 +345,8 @@ private fun Cover(item: SpotifyItem, size: Dp) {
         is SpotifyItem.Liked -> Box(
             Modifier.size(size).clip(RoundedCornerShape(5.dp)).background(LikedGradient),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.45f)) }
-        is SpotifyItem.Playlist -> CoverTile(item.playlist.imageUrl, Modifier.size(size), corner = 5, placeholder = Icons.AutoMirrored.Rounded.QueueMusic)
+        ) { Icon(TileIcons.HeartFilled, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.45f)) }
+        is SpotifyItem.Playlist -> CoverTile(item.playlist.imageUrl, Modifier.size(size), corner = 5, placeholder = TileIcons.Queue)
     }
 }
 

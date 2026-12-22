@@ -9,8 +9,6 @@ import com.abn3li.telemusic.ui.library.AlertColor
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.BasicTextField
@@ -45,13 +43,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,6 +91,7 @@ import com.abn3li.telemusic.ui.library.GroupTextField
 import com.abn3li.telemusic.ui.library.GroupValue
 import com.abn3li.telemusic.ui.library.LargeTitleList
 import com.abn3li.telemusic.ui.library.LibrarySearchField
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 @Composable
 fun SyncScreen(onBack: () -> Unit) {
@@ -408,7 +400,7 @@ private fun CountryPickerDialog(selected: Country, onDismiss: () -> Unit, onSele
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+                Icon(MenuIcons.Search, contentDescription = null, tint = ink.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text("Search", color = ink.copy(alpha = 0.45f), fontSize = 17.sp)
@@ -438,7 +430,7 @@ private fun CountryPickerDialog(selected: Country, onDismiss: () -> Unit, onSele
                         Text(country.dialCode, color = GroupLabelColor, fontSize = 15.sp)
                         Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) {
                             if (country.isoCode == selected.isoCode) {
-                                Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(19.dp))
+                                Icon(MenuIcons.Check, contentDescription = "Selected", tint = AppAccent, modifier = Modifier.size(19.dp))
                             }
                         }
                     }
@@ -531,7 +523,7 @@ private fun LazyListScope.chatPicker(
                 if (savedMessages != null) {
                     item("saved_messages") {
                         ChatCard(isFirst = true, isLast = filteredChats.isEmpty()) {
-                            ChatRow(savedMessages.title, "Your own saved audio files", Icons.Rounded.Bookmark, Color(0xFF0A84FF), !syncing) {
+                            ChatRow(savedMessages.title, "Your own saved audio files", MenuIcons.BookmarkFilled, Color(0xFF0A84FF), !syncing) {
                                 onPick(savedMessages.id)
                             }
                         }
@@ -593,11 +585,11 @@ private data class ChatRowStyle(val icon: ImageVector, val tint: Color, val subt
 
 private fun chatRowStyle(chat: TelegramChatInfo): ChatRowStyle = when (chat.category) {
     TelegramChatCategory.CHANNEL -> if (chat.isPublic) {
-        ChatRowStyle(Icons.Rounded.Public, Color(0xFF30D158), "Public channel")
+        ChatRowStyle(MenuIcons.Globe, Color(0xFF30D158), "Public channel")
     } else {
-        ChatRowStyle(Icons.Rounded.Lock, Color(0xFFFF9F0A), "Private channel")
+        ChatRowStyle(MenuIcons.Lock, Color(0xFFFF9F0A), "Private channel")
     }
-    TelegramChatCategory.GROUP -> ChatRowStyle(Icons.Rounded.Groups, Color(0xFF0A84FF), "Group")
-    TelegramChatCategory.BOT -> ChatRowStyle(Icons.Rounded.SmartToy, Color(0xFFFFD60A), "Bot")
-    TelegramChatCategory.CHAT -> ChatRowStyle(Icons.Rounded.Person, Color(0xFFBF5AF2), "Chat")
+    TelegramChatCategory.GROUP -> ChatRowStyle(MenuIcons.People, Color(0xFF0A84FF), "Group")
+    TelegramChatCategory.BOT -> ChatRowStyle(MenuIcons.Bot, Color(0xFFFFD60A), "Bot")
+    TelegramChatCategory.CHAT -> ChatRowStyle(MenuIcons.Person, Color(0xFFBF5AF2), "Chat")
 }

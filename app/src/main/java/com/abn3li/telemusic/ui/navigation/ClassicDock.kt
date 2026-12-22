@@ -24,9 +24,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -85,6 +83,7 @@ import com.abn3li.telemusic.ui.nowplaying.DOCK_OVER_CARD
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import com.abn3li.telemusic.ui.theme.MenuIcons
 
 internal val ClassicDockInset = 128.dp
 internal val ClassicTabsInset = 64.dp
@@ -428,7 +427,7 @@ private fun ClassicMiniPlayer(
         Box(Modifier.size(40.dp)
             .clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
+            Icon(MenuIcons.Note, null, tint = ink.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
             MiniCover(song.displayArtwork)
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)

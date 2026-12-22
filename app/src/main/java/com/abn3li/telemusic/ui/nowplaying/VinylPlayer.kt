@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +76,7 @@ import com.abn3li.telemusic.ui.library.CalmSpinner
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 // 33⅓ turns a minute.
 private const val SPIN_DEG_PER_SEC = 200f
@@ -383,7 +382,7 @@ private fun VinylLabel(artwork: String?, modifier: Modifier) {
         ImageRequest.Builder(context).data(full).crossfade(300).memoryCacheKey(full).diskCacheKey(full).build()
     }
     Box(modifier.clip(CircleShape).background(Color(0xFF2A2A2E)), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.fillMaxSize(0.35f))
+        Icon(TileIcons.Note, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.fillMaxSize(0.35f))
         if (!artwork.isNullOrEmpty()) {
             AsyncImage(model = request, contentDescription = "Album artwork", contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize())

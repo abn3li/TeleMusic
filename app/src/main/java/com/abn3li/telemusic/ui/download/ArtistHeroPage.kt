@@ -15,8 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.Dp
@@ -52,13 +50,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -262,7 +253,7 @@ internal fun ArtistHeroLayout(
     loaded: Boolean = true,
     // An album / playlist page: its cover, a line under the title (the artist - tappable when
     // [onSubtitleClick]) and a [detail] line, a wide Play, and [trailing] in place of All songs.
-    placeholder: ImageVector = Icons.Rounded.Person,
+    placeholder: ImageVector = TileIcons.Person,
     subtitle: String? = null,
     // An artist's monthly listeners, under the name.
     listeners: String? = null,
@@ -493,7 +484,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                         }
                         Spacer(Modifier.height(24.dp))
                         Row(Modifier.fadeBeforeBar(barBottom), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (pillPlay) 16.dp else 24.dp)) {
-                            RoundGlassButton(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, onClick = onShuffle)
+                            RoundGlassButton(TileIcons.Shuffle, "Shuffle", enabled = canPlay, onClick = onShuffle)
                             val haptics = LocalHapticFeedback.current
                             val playPress = remember { MutableInteractionSource() }
                             Box(
@@ -511,20 +502,20 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                             ) {
                                 if (pillPlay) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.PlayArrow, null, tint = tint, modifier = Modifier.size(32.dp))
+                                        Icon(TileIcons.Play, null, tint = tint, modifier = Modifier.size(32.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("Play", color = tint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     }
                                 } else {
-                                    Icon(Icons.Rounded.PlayArrow, "Play", tint = tint, modifier = Modifier.size(46.dp))
+                                    Icon(TileIcons.Play, "Play", tint = tint, modifier = Modifier.size(46.dp))
                                 }
                             }
-                            if (searchBesidePlay && searchHint != null) RoundGlassButton(Icons.Rounded.Search, "Search", enabled = true) {
+                            if (searchBesidePlay && searchHint != null) RoundGlassButton(TileIcons.Search, "Search", enabled = true) {
                                 searching = true
                                 scope.launch { listState.scrollToItem(0) }
                             }
                             else if (trailing != null) trailing()
-                            else RoundGlassButton(Icons.AutoMirrored.Rounded.QueueMusic, "All songs", enabled = onAllSongs != null) {
+                            else RoundGlassButton(TileIcons.Queue, "All songs", enabled = onAllSongs != null) {
                                 onAllSongs?.invoke()
                             }
                         }
@@ -571,13 +562,13 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.PlayArrow, "Play", tint = tint, modifier = Modifier.size(34.dp))
+                                    Icon(TileIcons.Play, "Play", tint = tint, modifier = Modifier.size(34.dp))
                                 }
                             }
                             Spacer(Modifier.height(16.dp))
                             Row(Modifier.fillMaxWidth().fadeBeforeBar(barBottom), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                GlassPill(Icons.Rounded.Shuffle, "Shuffle", enabled = canPlay, modifier = Modifier.weight(1f), onClick = onShuffle)
-                                GlassPill(Icons.AutoMirrored.Rounded.QueueMusic, "All Songs", enabled = onAllSongs != null, modifier = Modifier.weight(1f)) {
+                                GlassPill(MenuIcons.Shuffle, "Shuffle", enabled = canPlay, modifier = Modifier.weight(1f), onClick = onShuffle)
+                                GlassPill(MenuIcons.Queue, "All Songs", enabled = onAllSongs != null, modifier = Modifier.weight(1f)) {
                                     onAllSongs?.invoke()
                                 }
                             }
@@ -610,18 +601,18 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 60.dp).graphicsLayer { alpha = ((collapse - 0.7f) / 0.3f).coerceIn(0f, 1f) }
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    BarButton(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", { collapse }, iconStart = 5.dp, onClick = if (searching) closeSearch else onBack)
+                    BarButton(MenuIcons.Back, "Back", { collapse }, onClick = if (searching) closeSearch else onBack)
                     Spacer(Modifier.weight(1f))
                     if (!searching) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (onShare != null) BarButton(Icons.Rounded.Share, "Share", { collapse }, onClick = onShare)
-                        if (searchHint != null && !searchBesidePlay) BarButton(Icons.Rounded.Search, "Search", { collapse }) {
+                        if (onShare != null) BarButton(MenuIcons.Share, "Share", { collapse }, onClick = onShare)
+                        if (searchHint != null && !searchBesidePlay) BarButton(MenuIcons.Search, "Search", { collapse }) {
                             searching = true
                             scope.launch { listState.scrollToItem(0) }
                         }
                         if (menu != null) {
                             var menuOpen by remember { mutableStateOf(false) }
                             Box {
-                                BarButton(Icons.Rounded.MoreHoriz, "More", { collapse }) { menuOpen = true }
+                                BarButton(MenuIcons.More, "More", { collapse }) { menuOpen = true }
                                 LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
                                     menu { menuOpen = false }
                                 }
@@ -730,7 +721,6 @@ private fun BarButton(
     description: String,
     collapse: () -> Float,
     modifier: Modifier = Modifier,
-    iconStart: androidx.compose.ui.unit.Dp = 0.dp,
     onClick: () -> Unit
 ) {
     val barInk = ink
@@ -744,7 +734,7 @@ private fun BarButton(
     ) {
         // White over the photo, the theme's ink once the bar is filled.
         val glyph by remember(barInk) { derivedStateOf { if (collapse() < 0.5f) Color.White else barInk } }
-        Icon(icon, description, tint = glyph, modifier = Modifier.padding(start = iconStart).size(19.dp))
+        Icon(icon, description, tint = glyph, modifier = Modifier.size(19.dp))
     }
 }
 

@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -55,6 +53,7 @@ import com.abn3li.telemusic.ui.theme.ink
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlin.math.roundToInt
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 internal const val SelectionEnterMillis = 160
 internal const val SelectionExitMillis = 180
@@ -237,19 +236,19 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.weight(1f, fill = false).clip(CircleShape).background(LibraryCardColor)
                     .border(0.5.dp, ink.copy(alpha = 0.12f), CircleShape).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SelectionAction("Playlist", Icons.AutoMirrored.Rounded.PlaylistAdd, displayedSongs.isNotEmpty(), interactive = edit.selecting) { pickPlaylist = true }
+                    SelectionAction("Playlist", TileIcons.AddToPlaylist, displayedSongs.isNotEmpty(), interactive = edit.selecting) { pickPlaylist = true }
                     SelectionActionDivider()
-                    SelectionAction("Download", Icons.Rounded.Download,
+                    SelectionAction("Download", TileIcons.Download,
                         displayedSongs.any { !it.isLocalImport && !it.isExplicitDownload && it.telegramMessageId !in actions.downloadingIds }, interactive = edit.selecting) {
                         actions.onDownloadSongs(selectedSongs.filter { !it.isLocalImport && !it.isExplicitDownload && it.telegramMessageId !in actions.downloadingIds })
                     }
                     SelectionActionDivider()
-                    SelectionAction(if (allFavorite) "Remove from Favorites" else "Add to Favorites", if (allFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    SelectionAction(if (allFavorite) "Remove from Favorites" else "Add to Favorites", if (allFavorite) TileIcons.StarFilled else TileIcons.Star,
                         displayedSongs.isNotEmpty(), interactive = edit.selecting, active = allFavorite) {
                         selectedSongs.filter { it.isFavorite == allFavorite }.forEach(actions.onToggleFavorite)
                     }
                     SelectionActionDivider()
-                    SelectionAction("Remove from Library", Icons.Rounded.DeleteForever, displayedSongs.isNotEmpty(), interactive = edit.selecting) {
+                    SelectionAction("Remove from Library", TileIcons.Trash, displayedSongs.isNotEmpty(), interactive = edit.selecting) {
                         confirmRemove = true
                     }
                 }
@@ -258,7 +257,7 @@ internal fun BoxScope.LibraryEditingBar(edit: LibraryEditing, songs: List<SongEn
                     .clickable(enabled = edit.selecting && selectedSongs.isNotEmpty()) {
                         onPlay(selectedSongs.map { it.telegramMessageId }, false); edit.cancel()
                     }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(SmallIcons.Play, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Text("Play", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -343,7 +342,7 @@ internal fun EditingSongRow(song: SongEntity, edit: LibraryEditing, horizontalPa
                 .semantics { contentDescription = "Select ${song.title}" }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(22.dp).then(if (checked) Modifier.background(AppAccent, CircleShape)
                     else Modifier.border(1.5.dp, ink.copy(alpha = 0.35f), CircleShape)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp).graphicsLayer {
+                    Icon(SmallIcons.Check, null, tint = Color.White, modifier = Modifier.size(16.dp).graphicsLayer {
                         alpha = checkProgress.value
                         scaleX = 0.85f + checkProgress.value * 0.15f
                         scaleY = scaleX
@@ -353,7 +352,7 @@ internal fun EditingSongRow(song: SongEntity, edit: LibraryEditing, horizontalPa
         }
         Box(Modifier.weight(1f)) { content() }
         if (!edit.reordering) Spacer(Modifier.width(horizontalPadding))
-        if (edit.reordering) Icon(Icons.Rounded.DragHandle, "Drag to reorder ${song.title}", tint = ink.copy(alpha = 0.6f), modifier = Modifier
+        if (edit.reordering) Icon(TileIcons.Drag, "Drag to reorder ${song.title}", tint = ink.copy(alpha = 0.6f), modifier = Modifier
             .size(48.dp).semantics {
                 customActions = listOf(
                     CustomAccessibilityAction("Move up") { val index = edit.draft.indexOf(song.telegramMessageId); if (index > 0) edit.move(song.telegramMessageId, edit.draft[index - 1]); index > 0 },

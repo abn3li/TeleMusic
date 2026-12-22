@@ -44,13 +44,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,6 +74,7 @@ import com.abn3li.telemusic.repository.SortField
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 /** Builds the song-row actions every library page shares. */
 @Composable
@@ -427,12 +422,12 @@ internal fun AlbumGridItem(album: AlbumSummary, onClick: () -> Unit) {
 
 /** Square artwork with a soft grey music-note placeholder behind it. */
 @Composable
-internal fun CoverTile(url: String?, modifier: Modifier, corner: Int, placeholder: ImageVector = Icons.Rounded.MusicNote) =
+internal fun CoverTile(url: String?, modifier: Modifier, corner: Int, placeholder: ImageVector = TileIcons.Note) =
     CoverTile(listOfNotNull(url?.takeIf { it.isNotEmpty() }), modifier, corner, placeholder)
 
 /** [CoverTile] for a playlist's [urls]: four make a 2x2 cover. */
 @Composable
-internal fun CoverTile(urls: List<String>, modifier: Modifier, corner: Int, placeholder: ImageVector = Icons.Rounded.MusicNote) {
+internal fun CoverTile(urls: List<String>, modifier: Modifier, corner: Int, placeholder: ImageVector = TileIcons.Note) {
     // While the picture loads, a shimmering tile in the page's own colour; the icon only when
     // there's no picture at all.
     var shown by remember(urls) { mutableStateOf(false) }
@@ -608,14 +603,14 @@ fun LibraryPlaylistsScreen(
         stickyContent = { LibrarySearchField(searchText, "Search in Playlists", { searchText = it }) }
     ) {
         item("create") {
-            PlaylistRow(label = "Create New Playlist…", tile = { IconTile(Icons.Rounded.Add) }) { showCreate = true }
+            PlaylistRow(label = "Create New Playlist…", tile = { IconTile(TileIcons.Add) }) { showCreate = true }
             LibraryDivider(start = 96.dp)
         }
         itemsIndexed(shownYouTube, key = { _, p -> p.browseId }) { _, playlist ->
             PlaylistRow(
                 label = playlist.title,
                 detail = "YouTube",
-                tile = { CoverTile(playlist.thumbnailUrl, Modifier.size(60.dp), corner = 8, placeholder = Icons.AutoMirrored.Rounded.QueueMusic) }
+                tile = { CoverTile(playlist.thumbnailUrl, Modifier.size(60.dp), corner = 8, placeholder = TileIcons.Queue) }
             ) {
                 ArtworkTints.hint(false, playlist.title, listOfNotNull(playlist.thumbnailUrl))
                 onOpenYouTubePlaylist(playlist.browseId, playlist.title, playlist.params)
@@ -637,7 +632,7 @@ fun LibraryPlaylistsScreen(
             PlaylistRow(
                 label = playlist.name,
                 detail = if (showYouTube) "On this phone" else null,
-                tile = { CoverTile(playlist.covers, Modifier.size(60.dp), corner = 8, placeholder = Icons.AutoMirrored.Rounded.QueueMusic) }
+                tile = { CoverTile(playlist.covers, Modifier.size(60.dp), corner = 8, placeholder = TileIcons.Queue) }
             ) { onOpenPlaylist(playlist.id, playlist.name) }
             if (index < shown.lastIndex) LibraryDivider(start = 96.dp)
         }
@@ -652,9 +647,9 @@ fun LibraryPlaylistsScreen(
 }
 
 internal fun SmartPlaylistKind.icon(): ImageVector = when (this) {
-    SmartPlaylistKind.LIKED -> Icons.Rounded.Star
-    SmartPlaylistKind.DOWNLOADED -> Icons.Rounded.Download
-    SmartPlaylistKind.TELEGRAM -> Icons.AutoMirrored.Rounded.Send
+    SmartPlaylistKind.LIKED -> TileIcons.StarFilled
+    SmartPlaylistKind.DOWNLOADED -> TileIcons.Download
+    SmartPlaylistKind.TELEGRAM -> TileIcons.Telegram
 }
 
 @Composable

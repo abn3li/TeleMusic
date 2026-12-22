@@ -42,11 +42,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import com.abn3li.telemusic.ui.library.rowEntrance
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -236,7 +232,7 @@ fun BrowseCollectionScreen(
         tintHint = tintHint,
         loaded = !state.isLoading,
         coverHero = playlistPage || albumPage,
-        placeholder = if (isAlbum) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic,
+        placeholder = if (isAlbum) TileIcons.Album else TileIcons.Queue,
         // An album's artist line keeps its place while it loads, so the title doesn't move.
         subtitle = artistName ?: if (albumPage && state.isLoading) "" else null,
         onSubtitleClick = if (artistName != null && artistId != null) {
@@ -255,7 +251,7 @@ fun BrowseCollectionScreen(
         // in as an album (Library > Albums) or as a playlist.
         trailing = {
             RoundGlassButton(
-                if (imported) Icons.Rounded.Check else Icons.Rounded.LibraryAdd,
+                if (imported) TileIcons.Check else TileIcons.AddToLibrary,
                 if (imported) "Imported to Library" else "Import to Library",
                 enabled = tracks.isNotEmpty(),
                 loading = progress != null,
@@ -579,7 +575,7 @@ internal fun CollectionCard(item: BrowseCollection, artworkBorder: Boolean = fal
                 item.thumbnailUrl,
                 Modifier.fillMaxWidth().aspectRatio(1f),
                 corner = if (round) 0 else 12,
-                placeholder = if (round) Icons.Rounded.Person else Icons.Rounded.Album
+                placeholder = if (round) TileIcons.Person else TileIcons.Album
             )
         }
         BrowseCardLabels(item.title, item.subtitle, centered = round)
@@ -593,7 +589,7 @@ private fun BrowseSongCard(track: BrowseTrack, modifier: Modifier = Modifier.wid
         CoverTile(track.thumbnailUrl,
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .feedArtworkBorder(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
-            corner = 12, placeholder = Icons.Rounded.Album)
+            corner = 12, placeholder = TileIcons.Album)
         BrowseCardLabels(track.title, track.artist)
     }
 }

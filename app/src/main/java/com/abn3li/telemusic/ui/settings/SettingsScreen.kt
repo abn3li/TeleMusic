@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Column
 import com.abn3li.telemusic.ui.library.GroupLabelColor
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
 import com.abn3li.telemusic.repository.LyricsProvider
 import com.abn3li.telemusic.repository.LyricsTranslator
 import com.abn3li.telemusic.data.settings.DnsResolver
@@ -833,7 +831,7 @@ internal fun SettingsNote(text: String) {
         Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.Info, contentDescription = null, tint = GroupLabelColor.copy(alpha = 0.8f), modifier = Modifier.size(13.dp))
+        Icon(SmallIcons.About, contentDescription = null, tint = GroupLabelColor.copy(alpha = 0.8f), modifier = Modifier.size(13.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 15.sp)
     }

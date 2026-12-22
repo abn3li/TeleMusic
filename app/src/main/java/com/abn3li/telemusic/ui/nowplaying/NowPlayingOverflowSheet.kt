@@ -37,15 +37,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -93,6 +84,7 @@ import com.abn3li.telemusic.ui.library.CalmSpinner
 import com.abn3li.telemusic.ui.library.InAppSheet
 import com.abn3li.telemusic.ui.library.rememberInAppSheetState
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.theme.TileIcons
 
 private val SheetColor = Color(0xFF1C1C1E)
 // Every page's height under the grabber: the tallest list (seven lyrics sources) fits it exactly.
@@ -281,7 +273,7 @@ private fun MenuHome(
                     .background(Color.White.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(26.dp))
+                Icon(TileIcons.Note, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(26.dp))
                 if (!song.displayArtwork.isNullOrEmpty()) {
                     AsyncImage(model = song.displayArtwork, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
