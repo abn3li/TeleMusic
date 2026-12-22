@@ -106,7 +106,8 @@ fun SpotifyAccountRow(onOpenPlaylists: () -> Unit, onSignIn: () -> Unit, onHelp:
         title = "Spotify",
         icon = { SpotifyLogo(29.dp) },
         onClick = { if (accountName != null) onOpenPlaylists() else connecting = true },
-        trailing = { GroupValue(accountName ?: "Connect") }
+        // "Spotify" stands in for a name Spotify didn't give; it would only repeat the row's own.
+        trailing = { GroupValue(accountName?.let { if (it == "Spotify") "Connected" else it } ?: "Connect") }
     )
     if (connecting) AppAlert(
         title = "Connect Spotify",

@@ -52,7 +52,8 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -88,6 +89,9 @@ import com.abn3li.telemusic.ui.theme.MenuIcons
 internal val ClassicDockInset = 128.dp
 internal val ClassicTabsInset = 64.dp
 internal val ClassicMiniPlayerInset = 58.dp
+// The mini player's two lines, and those of the copy that flies into the open player.
+internal val MiniTitleLine = 19.sp
+internal val MiniArtistLine = 14.sp
 
 /**
  * Whether the dock is folded: scrolling a page down folds the tabs into one round button and
@@ -455,14 +459,18 @@ private fun ClassicMiniPlayer(
                     (fadeIn(tween(280, 90)) + slideInHorizontally(tween(280, 90)) { way * titleIn }) togetherWith
                         (fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { -way * titleOut }) using null
                 },
-                modifier = Modifier.clipToBounds(),
+                // Cut off at the sides only: a tall letter may reach past its close-set line.
+                modifier = Modifier.drawWithContent {
+                    val over = 8.dp.toPx()
+                    clipRect(top = -over, bottom = size.height + over) { this@drawWithContent.drawContent() }
+                },
                 label = "miniTitle"
             ) { (_, title, artist) ->
                 Column(Modifier.fillMaxWidth()) {
-                    Text(title, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    Text(title, color = ink, fontSize = 14.sp, lineHeight = MiniTitleLine, fontWeight = FontWeight.SemiBold,
                         fontFamily = appFontFamily, letterSpacing = 0.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp,
+                    Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = MiniArtistLine,
                         fontFamily = appFontFamily, letterSpacing = 0.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

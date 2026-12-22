@@ -231,9 +231,9 @@ private fun FlyingPlayerParts(
                         alpha = 1f - handover()
                     }
             ) {
-                Text(title, color = ink, fontSize = MINI_TITLE_SP.sp, fontWeight = FontWeight.SemiBold,
+                Text(title, color = ink, fontSize = MINI_TITLE_SP.sp, lineHeight = com.abn3li.telemusic.ui.navigation.MiniTitleLine, fontWeight = FontWeight.SemiBold,
                     fontFamily = appFontFamily, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp,
+                Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = com.abn3li.telemusic.ui.navigation.MiniArtistLine,
                     fontFamily = appFontFamily, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // As the player draws it, shrunk to the mini player's size at first.

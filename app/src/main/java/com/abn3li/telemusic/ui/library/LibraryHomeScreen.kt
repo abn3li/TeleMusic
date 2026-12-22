@@ -569,7 +569,7 @@ private fun EntrySubtitle(entry: LibraryEntry, pinned: Boolean, fontSize: Float)
             Icon(TileIcons.Pin, "Pinned", tint = AppAccent, modifier = Modifier.size((fontSize + 1).dp))
             Spacer(Modifier.width(4.dp))
         }
-        Text(entry.subtitle, color = ink.copy(alpha = 0.55f), fontSize = fontSize.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(entry.subtitle, color = ink.copy(alpha = 0.55f), fontSize = fontSize.sp, lineHeight = (fontSize + 4).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -637,8 +637,8 @@ private fun LibraryEntryRow(entry: LibraryEntry, pinned: Boolean, callbacks: Lib
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EntryCover(entry, 56.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(entry.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
+                Text(entry.title, color = ink, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
                 EntrySubtitle(entry, pinned, 13f)
             }
         }
@@ -651,7 +651,7 @@ private fun LibraryGridTile(entry: LibraryEntry, pinned: Boolean, callbacks: Lib
         Column(Modifier.fillMaxWidth()) {
             EntryCover(entry, null)
             Spacer(Modifier.height(8.dp))
-            Text(entry.title, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, color = ink, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             EntrySubtitle(entry, pinned, 11.5f)
         }
