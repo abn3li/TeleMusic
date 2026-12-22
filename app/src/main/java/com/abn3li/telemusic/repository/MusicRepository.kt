@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -51,7 +52,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -174,6 +174,12 @@ class MusicRepository(
     private val librarySongs: Flow<List<SongEntity>> = songDao.observeAll()
         .conflate()
         .shareIn(libraryScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
+
+    /** The YouTube videos downloaded right now. Read only while a YouTube list is on screen. */
+    val downloadedVideoIds: StateFlow<Set<String>> = songDao.observeDownloadedVideoIds()
+        .conflate()
+        .map { it.toSet() }
+        .stateIn(libraryScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     fun observeLibrary(sortField: SortField, ascending: Boolean): Flow<List<SongEntity>> =
         librarySongs.map { it.sortedForLibrary(sortField, ascending) }
@@ -1091,9 +1097,14 @@ class MusicRepository(
     fun observeAlbums(): Flow<List<AlbumSummary>> = songDao.observeAlbums()
     fun observeSongsByAlbum(album: String, sortField: SortField, ascending: Boolean, trackOrder: Boolean = false): Flow<List<SongEntity>> {
         val tags = AlbumTrackOrder(appContext, songDao)
-        return songDao.observeSongsByAlbum(album).transform { songs ->
-            emit(if (trackOrder) tags.sort(songs, ascending) else songs.sortedForLibrary(sortField, ascending))
-            if (trackOrder) tags.resolveCatalog(songs)
+        return channelFlow {
+            // The missing track numbers are looked up beside the list, so a change to a song (a
+            // finished download) shows at once instead of after the answer.
+            var lookup: kotlinx.coroutines.Job? = null
+            songDao.observeSongsByAlbum(album).collect { songs ->
+                send(if (trackOrder) tags.sort(songs, ascending) else songs.sortedForLibrary(sortField, ascending))
+                if (trackOrder && lookup?.isActive != true) lookup = launch { tags.resolveCatalog(songs) }
+            }
         }.flowOn(Dispatchers.IO)
     }
 

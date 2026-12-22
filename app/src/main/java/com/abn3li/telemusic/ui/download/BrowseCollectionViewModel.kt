@@ -43,7 +43,6 @@ data class BrowseCollectionUiState(
     val sort: PlaylistSort = PlaylistSort.PLAYLIST,
     val errorMessage: String? = null,
     val downloadingIds: Set<String> = emptySet(),
-    val downloadedIds: Set<String> = emptySet(),
     // Songs here you already have (video id -> true when it's on the phone, false from Telegram):
     // marked, and played from your copy.
     val ownCopies: Map<String, Boolean> = emptyMap(),
@@ -158,7 +157,7 @@ class BrowseCollectionViewModel(
      * DownloadLocationGate) - always grabs the best real audio available (see DownloadQuality's
      * own doc). */
     fun onDownloadClick(track: BrowseTrack) {
-        if (track.videoId in _uiState.value.downloadingIds || track.videoId in _uiState.value.downloadedIds) return
+        if (track.videoId in _uiState.value.downloadingIds || track.videoId in musicRepository.downloadedVideoIds.value) return
         viewModelScope.launch {
             val existing = musicRepository.betterCopyInLibrary(track.videoId, track.title, track.artist, track.durationSeconds)
             if (existing != null) {
@@ -293,7 +292,7 @@ class BrowseCollectionViewModel(
 
     private fun startDownload(track: BrowseTrack) {
         workScope.launch {
-            if (track.videoId in _uiState.value.downloadingIds || track.videoId in _uiState.value.downloadedIds) return@launch
+            if (track.videoId in _uiState.value.downloadingIds || track.videoId in musicRepository.downloadedVideoIds.value) return@launch
             _uiState.update { it.copy(downloadingIds = it.downloadingIds + track.videoId) }
             try {
                 com.abn3li.telemusic.repository.LibraryWork.enter()
@@ -301,7 +300,6 @@ class BrowseCollectionViewModel(
                 val songId = ytDlpStableSongId(track.videoId)
                 val downloaded = ytDlpRepository.download(track.videoId, destDir, songId.toString(), DownloadQuality.BEST.formatSelector).getOrThrow()
                 musicRepository.importDownloadedSong(downloaded, songId, track.videoId, track)
-                _uiState.update { it.copy(downloadedIds = it.downloadedIds + track.videoId) }
                 musicRepository.backfillThumbnails()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

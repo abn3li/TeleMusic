@@ -27,7 +27,8 @@ internal fun albumOrder(songs: List<SongEntity>, positions: Map<Long, AlbumPosit
  * Missing positions can be filled from an unambiguous matching catalog album. */
 internal class AlbumTrackOrder(private val context: Context, private val dao: SongDao) {
     private val tags = mutableMapOf<String, AlbumPosition?>()
-    private val localPositions = mutableSetOf<Long>()
+    // Read by the lookup while the list is being sorted again.
+    private val localPositions = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
     suspend fun sort(songs: List<SongEntity>, ascending: Boolean): List<SongEntity> {
         val positions = songs.mapNotNull { song ->
             val saved = song.trackNumber?.takeIf { it > 0 }?.let { AlbumPosition(song.discNumber ?: 1, it) }

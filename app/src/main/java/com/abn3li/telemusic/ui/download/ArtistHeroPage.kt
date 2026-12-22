@@ -216,7 +216,7 @@ internal fun ArtistHeroPage(
                             song.isExplicitDownload -> "Downloaded"
                             else -> "In your library"
                         },
-                        horizontalPadding = 18.dp, showDownloadMark = false, likeTrackRows = true
+                        horizontalPadding = 18.dp, likeTrackRows = true
                     )
                     }
                 }

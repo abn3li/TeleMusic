@@ -187,7 +187,6 @@ internal fun LibrarySongRow(
     leading: SongRowLeading = SongRowLeading.Artwork,
     subtitle: String? = song.artist,
     horizontalPadding: Dp = 22.dp,
-    showDownloadMark: Boolean = true,
     // Laid out like the YouTube song rows it sits among (an artist page's In Your Library).
     likeTrackRows: Boolean = false
 ) {
@@ -198,16 +197,16 @@ internal fun LibrarySongRow(
             LibrarySongRowContent(song, actions,
                 onClick = { if (editing.selecting) editing.toggle(song.telegramMessageId) else if (!editing.reordering) onClick() },
                 leading = leading, subtitle = subtitle, horizontalPadding = 0.dp,
-                editing = editing.active, showDownloadMark = showDownloadMark, likeTrackRows = likeTrackRows)
+                editing = editing.active, likeTrackRows = likeTrackRows)
         }
     } else LibrarySongRowContent(song, actions, onClick, leading, subtitle, horizontalPadding, editing = false,
-        showDownloadMark = showDownloadMark, likeTrackRows = likeTrackRows)
+        likeTrackRows = likeTrackRows)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions, onClick: () -> Unit,
-    leading: SongRowLeading, subtitle: String?, horizontalPadding: Dp, editing: Boolean, showDownloadMark: Boolean,
+    leading: SongRowLeading, subtitle: String?, horizontalPadding: Dp, editing: Boolean,
     likeTrackRows: Boolean = false) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -284,8 +283,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
             when {
                 song.telegramMessageId in actions.downloadingIds ->
                     CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
-                song.isExplicitDownload && showDownloadMark && !albumTrack ->
-                    Icon(SmallIcons.Kept, contentDescription = "Downloaded", tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
+                song.isExplicitDownload -> DownloadedMark()
             }
             if (!editing) {
                 Box(
@@ -307,6 +305,11 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     }
     if (editOpen) EditInfoPage(song, finder = actions.onFindArtwork, onDismiss = { editOpen = false })
 }
+
+/** At the end of a downloaded song's row, in the library's lists and YouTube's alike. */
+@Composable
+internal fun DownloadedMark() =
+    Icon(SmallIcons.Kept, contentDescription = "Downloaded", tint = ink.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
 
 /**
  * Swipe a row right to "Play next": an accent strip grows under it with the queue icon, a tick

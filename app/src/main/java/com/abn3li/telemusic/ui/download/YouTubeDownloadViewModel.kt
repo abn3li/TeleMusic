@@ -39,10 +39,8 @@ data class YouTubeDownloadUiState(
     // Why the last Download failed - kept apart from the search's own message, so it
     // shows in every tab rather than only when the Songs list is empty.
     val actionError: String? = null,
-    // Both keyed by videoId - a result mid-download shows a spinner in place of its download
-    // icon, and a finished one shows a checkmark instead, without needing a full re-search.
+    // By videoId: a result being downloaded shows a spinner on its row.
     val downloadingIds: Set<String> = emptySet(),
-    val downloadedIds: Set<String> = emptySet(),
     // A tapped download waiting for a yes: the song is already in the library in better quality.
     val downloadConflict: DownloadConflict? = null
 )
@@ -127,7 +125,7 @@ class YouTubeDownloadViewModel(
      * DownloadLocationGate) - always grabs the best real audio yt-dlp/YouTube can offer (Opus
      * preferred, see DownloadQuality's own doc). */
     fun onDownloadIconClick(result: YtDlpSearchResult) {
-        if (result.videoId in _uiState.value.downloadingIds || result.videoId in _uiState.value.downloadedIds) return
+        if (result.videoId in _uiState.value.downloadingIds || result.videoId in musicRepository.downloadedVideoIds.value) return
         viewModelScope.launch {
             // Already in the library in better quality: ask before downloading a worse copy.
             val existing = musicRepository.betterCopyInLibrary(result.videoId, result.title, result.artist, result.durationSeconds)
@@ -151,7 +149,7 @@ class YouTubeDownloadViewModel(
 
     private fun startDownload(result: YtDlpSearchResult) {
         workScope.launch {
-            if (result.videoId in _uiState.value.downloadingIds || result.videoId in _uiState.value.downloadedIds) return@launch
+            if (result.videoId in _uiState.value.downloadingIds || result.videoId in musicRepository.downloadedVideoIds.value) return@launch
             _uiState.update { it.copy(downloadingIds = it.downloadingIds + result.videoId) }
             try {
                 com.abn3li.telemusic.repository.LibraryWork.enter()
@@ -160,7 +158,6 @@ class YouTubeDownloadViewModel(
                 val downloaded = ytDlpRepository.download(result.videoId, destDir, songId.toString(), DownloadQuality.BEST.formatSelector).getOrThrow()
                 musicRepository.importDownloadedSong(downloaded, songId, result.videoId,
                     com.abn3li.telemusic.data.browse.BrowseTrack(result.videoId, result.title, result.artist, result.thumbnailUrl, result.durationSeconds))
-                _uiState.update { it.copy(downloadedIds = it.downloadedIds + result.videoId) }
                 // Turns the real YouTube thumbnail URL already on the row into a cached
                 // thumbnailPath - the row is stored pre-enriched (see importDownloadedSong's own
                 // doc), so this artwork backfill pass is the only enrichment it still needs.

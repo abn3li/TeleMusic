@@ -68,14 +68,20 @@ internal val LocalYouTubeMenus = staticCompositionLocalOf<YouTubeMenus> {
     error("YouTube menu provider is missing")
 }
 
-/** A YouTube track's ••• at the end of its row: opens the same menu as a long press, beside the button. */
+/** A YouTube track's ••• at the end of its row, after its download mark (it follows the library, so
+ * it shows as soon as the download ends and goes when the download is deleted): opens the same menu as a long press, beside the button. */
 @Composable
 internal fun YouTubeTrackMoreButton(track: BrowseTrack, onClick: () -> Unit, onDownload: (() -> Unit)?, downloading: Boolean) {
     val menus = LocalYouTubeMenus.current
     val removeTrack = LocalRemoveFromYouTubePlaylist.current?.takeIf { track.setVideoId != null }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val repository = (LocalContext.current.applicationContext as TgMusicApp).musicRepository
+    // Only the row whose own state changes is drawn again.
+    val downloadedIds = repository.downloadedVideoIds.collectAsState()
+    val downloaded by remember(track.videoId) { derivedStateOf { track.videoId in downloadedIds.value } }
     androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-        if (downloading) CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
+        if (downloaded) DownloadedMark()
+        else if (downloading) CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
         Box(
             Modifier.size(44.dp)
                 .onPlaced { coordinates[0] = it }
