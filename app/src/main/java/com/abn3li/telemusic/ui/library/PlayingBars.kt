@@ -7,6 +7,9 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -36,6 +40,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.abn3li.telemusic.ui.theme.SystemBarsState
 import kotlinx.coroutines.delay
@@ -265,4 +271,12 @@ internal fun BoxScope.PlayingMark(playing: Boolean, color: Color, scrim: Shape?)
     })
     val covered = SystemBarsState.playerOpen
     LaunchedEffect(layer, playing, covered) { if (covered) layer.rest(playing) else layer.move(playing) }
+}
+
+/** [PlayingMark] for a big cover: a small square in its top corner, so the artwork stays clear. */
+@Composable
+internal fun BoxScope.PlayingBadge(playing: Boolean, inset: Dp = 8.dp) {
+    Box(Modifier.align(Alignment.TopEnd).padding(inset).size(30.dp)) {
+        PlayingMark(playing, Color.White, RoundedCornerShape(8.dp))
+    }
 }

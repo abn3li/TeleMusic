@@ -471,9 +471,7 @@ private fun HomeHeroCard(hero: HomeHero, current: Boolean, playing: Boolean, onC
         Box(Modifier.matchParentSize().border(androidx.compose.foundation.BorderStroke(0.75.dp, MoodEdge), HeroShape))
         if (current) {
             Box(Modifier.matchParentSize().border(2.dp, AppAccent, HeroShape))
-            Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(30.dp)) {
-                PlayingMark(playing, Color.White, RoundedCornerShape(8.dp))
-            }
+            PlayingBadge(playing, inset = 12.dp)
         }
     }
 }
@@ -664,7 +662,7 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
             Column(Modifier.width(128.dp).then(homeSongActions(song) { callbacks.onPlay(ids, index) })) {
                 Box {
                     SongArtwork(song, 128.dp, 6.dp, Modifier.feedArtworkBorder(RoundedCornerShape(6.dp)))
-                    if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(6.dp))
+                    if (current) PlayingBadge(playback.isPlaying)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(song.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -980,7 +978,7 @@ private fun ListenAgainGrid(
                 coil.compose.AsyncImage(model = entry.artwork, contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
-                if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(12.dp))
+                if (current) PlayingBadge(playback.isPlaying)
             }
             CoverCaption(entry, current, top = 6.dp)
         }
@@ -1080,7 +1078,7 @@ private fun HomeCoverShelf(
                 coil.compose.AsyncImage(model = entry.artwork, contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
-                if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(12.dp))
+                if (current) PlayingBadge(playback.isPlaying)
             }
             CoverCaption(entry, current, top = 8.dp)
         }

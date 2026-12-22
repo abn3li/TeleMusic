@@ -79,7 +79,7 @@ internal fun NowPlayingOutput() {
             Modifier
                 .padding(top = 16.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(GroupCardColor)
                 .clickable { showPath = true }
                 .padding(horizontal = 16.dp, vertical = 12.dp),

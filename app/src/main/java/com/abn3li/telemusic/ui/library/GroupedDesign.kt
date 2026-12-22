@@ -90,7 +90,7 @@ internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable Colum
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.5.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(GroupCardColor),
         content = content
     )
