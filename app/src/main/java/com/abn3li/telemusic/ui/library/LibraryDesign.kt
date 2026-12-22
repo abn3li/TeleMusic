@@ -126,6 +126,7 @@ import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.theme.MenuIcons
+import androidx.compose.ui.focus.focusRequester
 
 internal val LibraryBarHeight = 54.dp
 internal val SearchStickyHeight = 61.dp
@@ -182,6 +183,10 @@ internal fun LargeTitleList(
     pinnedDescription: String? = null,
     // The playing cover's colour at the top of the page (the main tab pages).
     coverGlow: Boolean = false,
+    // The title sits in the bar itself, beside its buttons, and stays there: a page of songs starts
+    // right under it. [barSearch], while set, takes the title's and the buttons' place.
+    titleInBar: Boolean = false,
+    barSearch: (@Composable RowScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
     val palette = LocalPalette.current
@@ -192,7 +197,7 @@ internal fun LargeTitleList(
         }
     }
     CompositionLocalProvider(LocalPalette provides if (grouped) palette.groupedPage() else palette) {
-        LargeTitleListBody(title, onBack, listState, titleTrailing, barActions, stickyContent, stickyHeight, overlay, showTopBar, pinnedButton, onPinnedClick, pinnedDescription, coverGlow, content)
+        LargeTitleListBody(title, onBack, listState, titleTrailing, barActions, stickyContent, stickyHeight, overlay, showTopBar, pinnedButton, onPinnedClick, pinnedDescription, coverGlow, titleInBar, barSearch, content)
     }
 }
 
@@ -211,6 +216,8 @@ private fun LargeTitleListBody(
     onPinnedClick: () -> Unit,
     pinnedDescription: String?,
     coverGlow: Boolean,
+    titleInBar: Boolean,
+    barSearch: (@Composable RowScope.() -> Unit)?,
     content: LazyListScope.() -> Unit
 ) {
     var barHeightPx by remember { mutableIntStateOf(0) }
@@ -223,8 +230,12 @@ private fun LargeTitleListBody(
             if (first == null || first.size == 0) 0f else (1f + first.offset.toFloat() / first.size * 1.8f).coerceIn(0f, 1f)
         }
     }
-    val showSmallTitle by remember(listState) {
-        derivedStateOf { titleAlpha <= 0f && listState.layoutInfo.visibleItemsInfo.isNotEmpty() }
+    // With the title in the bar: whether the list has gone under it.
+    val showSmallTitle by remember(listState, titleInBar) {
+        derivedStateOf {
+            if (titleInBar) listState.canScrollBackward
+            else titleAlpha <= 0f && listState.layoutInfo.visibleItemsInfo.isNotEmpty()
+        }
     }
     val stickyOffset by remember(listState) {
         derivedStateOf {
@@ -235,10 +246,11 @@ private fun LargeTitleListBody(
         }
     }
     // The sticky row turns to glass only once it's stuck, when the list starts going under it.
-    val stuck by remember(listState) {
+    val stuck by remember(listState, titleInBar) {
         derivedStateOf {
             val info = listState.layoutInfo
-            info.visibleItemsInfo.firstOrNull { it.index == 1 }
+            // Always right under the bar then, so only a list under it makes it glass.
+            if (titleInBar) listState.canScrollBackward else info.visibleItemsInfo.firstOrNull { it.index == 1 }
                 ?.let { it.offset - info.viewportStartOffset <= barHeightPx }
                 ?: (listState.firstVisibleItemIndex > 1)
         }
@@ -257,7 +269,7 @@ private fun LargeTitleListBody(
             contentPadding = PaddingValues(top = statusBar + if (showTopBar) LibraryBarHeight else 0.dp)
         ) {
             item("large_title") {
-                if (LocalLibraryEditing.current?.active != true) {
+                if (!titleInBar && LocalLibraryEditing.current?.active != true) {
                     // With a pinned button, the title's own buttons sit just before its place.
                     LargeTitle(title, if (pinnedButton != null) { {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,6 +311,8 @@ private fun LargeTitleListBody(
             statusBar = statusBar,
             showToolbar = showTopBar,
             coverGlow = coverGlow,
+            titleInBar = titleInBar,
+            search = barSearch,
             modifier = Modifier.onSizeChanged { barHeightPx = it.height }
         )
         // With no title bar, the status bar strip above a stuck sticky row is glass too, so the
@@ -331,45 +345,21 @@ private fun LargeTitleListBody(
 
 private val PinnedButtonSize = 44.dp
 
-/** Grid counterpart of [LargeTitleList] (the Albums page): two columns, 18dp gutters. */
+/** Grid counterpart of [LargeTitleList] (the Albums page), its title in the bar: two columns. */
 @Composable
 internal fun LargeTitleGrid(
     title: String,
     onBack: (() -> Unit)?,
     gridState: LazyGridState = rememberLazyGridState(),
-    stickyContent: (@Composable () -> Unit)? = null,
+    barActions: (@Composable RowScope.() -> Unit)? = null,
+    barSearch: (@Composable RowScope.() -> Unit)? = null,
     content: LazyGridScope.() -> Unit
 ) {
-    var barHeightPx by remember { mutableIntStateOf(0) }
     val backdrop = rememberFrostedBackdrop()
     val captureForDock = LocalFrostedDockVisible.current
     val statusBar = frostedHeaderTopInset()
-    val titleAlpha by remember(gridState) {
-        derivedStateOf {
-            val first = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-            if (first == null) 0f else (1f + first.offset.y.toFloat() / first.size.height * 1.8f).coerceIn(0f, 1f)
-        }
-    }
-    val showSmallTitle by remember(gridState) {
-        derivedStateOf { titleAlpha <= 0f && gridState.layoutInfo.visibleItemsInfo.isNotEmpty() }
-    }
-    val stickyOffset by remember(gridState) {
-        derivedStateOf {
-            val info = gridState.layoutInfo
-            info.visibleItemsInfo.firstOrNull { it.index == 1 }
-                ?.let { (it.offset.y - info.viewportStartOffset).coerceAtLeast(barHeightPx) }
-                ?: if (gridState.firstVisibleItemIndex > 1) barHeightPx else info.viewportEndOffset
-        }
-    }
-    // The sticky row turns to glass only once it's stuck, when the list starts going under it.
-    val stuck by remember(gridState) {
-        derivedStateOf {
-            val info = gridState.layoutInfo
-            info.visibleItemsInfo.firstOrNull { it.index == 1 }
-                ?.let { it.offset.y - info.viewportStartOffset <= barHeightPx }
-                ?: (gridState.firstVisibleItemIndex > 1)
-        }
-    }
+    // The bar turns to glass once the grid goes under it.
+    val under by remember(gridState) { derivedStateOf { gridState.canScrollBackward } }
     val bottomInset = LocalMiniPlayerInset.current + 24.dp
 
     Box(Modifier.fillMaxSize().extendBehindStatusBar(statusBar).background(paper)) {
@@ -377,52 +367,37 @@ internal fun LargeTitleGrid(
             state = gridState,
             columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize().then(
-                if ((captureForDock || showSmallTitle || stuck) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
+                if ((captureForDock || under) && !SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper)
                 else Modifier
             ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = LibraryBarHeight + statusBar)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = LibraryBarHeight + statusBar + 8.dp)
         ) {
-            item("large_title", span = { GridItemSpan(2) }) { LargeTitle(title, null, { titleAlpha }, grid = true) }
-            if (stickyContent != null) {
-                item("sticky_space", span = { GridItemSpan(2) }) { Spacer(Modifier.height(SearchStickyHeight - 24.dp)) }
-            }
             content()
             item("bottom_inset", span = { GridItemSpan(2) }) { Spacer(Modifier.height(bottomInset)) }
-        }
-        if (stickyContent != null) {
-            Box(
-                Modifier
-                    .offset { IntOffset(0, stickyOffset) }
-                    .fillMaxWidth()
-                    .height(SearchStickyHeight)
-                    .then(
-                        if (stuck) Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
-                        else Modifier.background(paper)
-                    )
-            ) { stickyContent() }
         }
         LibraryTitleBar(
             title = title,
             onBack = onBack,
-            showSmallTitle = showSmallTitle,
-            showDivider = stickyContent == null,
-            actions = null,
+            showSmallTitle = under,
+            showDivider = true,
+            actions = barActions,
             backdrop = backdrop,
             statusBar = statusBar,
-            modifier = Modifier.onSizeChanged { barHeightPx = it.height }
+            titleInBar = true,
+            search = barSearch
         )
     }
 }
 
 @Composable
-private fun LargeTitle(title: String, trailing: (@Composable () -> Unit)?, alpha: () -> Float, grid: Boolean = false) {
+private fun LargeTitle(title: String, trailing: (@Composable () -> Unit)?, alpha: () -> Float) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (grid) 0.dp else 20.dp)
-            .padding(top = 8.dp, bottom = if (grid) 0.dp else 12.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 12.dp)
             .graphicsLayer { this.alpha = alpha() },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -451,6 +426,8 @@ private fun LibraryTitleBar(
     statusBar: Dp,
     showToolbar: Boolean = true,
     coverGlow: Boolean = false,
+    titleInBar: Boolean = false,
+    search: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val editing = LocalLibraryEditing.current
@@ -500,7 +477,17 @@ private fun LibraryTitleBar(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack)
             )
         }
-        AnimatedVisibility(
+        if (titleInBar) Row(
+            Modifier.fillMaxSize().padding(start = if (onBack != null) 50.dp else 20.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (search != null) search()
+            else {
+                Text(title, color = ink, fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.022).em,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                actions?.invoke(this)
+            }
+        } else AnimatedVisibility(
             showSmallTitle,
             enter = fadeIn(tween(120)),
             exit = fadeOut(tween(120)),
@@ -508,7 +495,7 @@ private fun LibraryTitleBar(
         ) {
             Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (actions != null) {
+        if (actions != null && !titleInBar) {
             Row(
                 Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -526,40 +513,22 @@ private fun LibraryTitleBar(
     }
 }
 
-/** The small grey circle "⋯" button used in title bars. */
-@Composable
-internal fun TitleBarCircleButton(
-    icon: ImageVector = TileIcons.More,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    Box(
-        Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(Color.DarkGray.copy(alpha = 0.35f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription, tint = AppAccent, modifier = Modifier.size(20.dp))
-    }
-}
-
 @Composable
 internal fun LibrarySearchField(
     text: String,
     placeholder: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    // In a title bar: without the space it keeps around itself on a page.
+    inBar: Boolean = false,
+    focus: androidx.compose.ui.focus.FocusRequester? = null,
     onSearch: () -> Unit = {}
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 4.dp, bottom = 12.dp)
-            .height(44.dp)
+            .then(if (inBar) Modifier.height(40.dp) else Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp).height(44.dp))
             .clip(RoundedCornerShape(10.dp))
             .background(LibraryFieldColor)
             .padding(horizontal = 12.dp),
@@ -577,7 +546,7 @@ internal fun LibrarySearchField(
                 cursorBrush = SolidColor(AppAccent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch(); keyboard?.hide() }),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             )
         }
         if (text.isNotEmpty()) {
@@ -614,48 +583,6 @@ internal fun ChevronIcon(modifier: Modifier = Modifier) {
         // A square as wide as before, so rows keep their spacing; the glyph itself is 20 dp.
         modifier = modifier.size(14.dp).requiredSize(20.dp)
     )
-}
-
-/** The Play / Shuffle pair under a list's search field. */
-@Composable
-internal fun PlayShuffleButtons(
-    enabled: Boolean,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp)) {
-        TopActionButton(TileIcons.Play, "Play", enabled, onPlay, Modifier.weight(1f))
-        Spacer(Modifier.width(16.dp))
-        TopActionButton(TileIcons.Shuffle, "Shuffle", enabled, onShuffle, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun TopActionButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val haptics = LocalHapticFeedback.current
-    // A pill, like the other buttons of the new style (Resume, Import playlist).
-    val shape = RoundedCornerShape(50)
-    // The card is painted straight onto the row (no clip/alpha layers) and "disabled" dims only the
-    // label: with layers, the card's background sometimes wasn't redrawn when the songs arrived a
-    // moment after the page opened, leaving just the pink label until the list was scrolled.
-    val tint = if (enabled) AppAccent else AppAccent.copy(alpha = 0.45f)
-    Row(
-        modifier
-            .height(44.dp)
-            .background(LibraryFieldColor, shape)
-            .clip(shape)
-            .clickable(enabled = enabled) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(label, color = tint, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-    }
 }
 
 /**

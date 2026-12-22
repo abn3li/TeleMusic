@@ -134,7 +134,7 @@ fun BrowseCollectionScreen(
     }
     // A category still loading: its own page - the title and shelves - not the album one.
     if (state.isLoading && browseId.startsWith(com.abn3li.telemusic.data.browse.InnertubeBrowseClient.GENRES_BROWSE_ID)) {
-        LargeTitleList(title = title, onBack = onBack) {
+        LargeTitleList(title = title, onBack = onBack, titleInBar = true) {
             item("loading") { Column { com.abn3li.telemusic.ui.library.SkeletonShelf(tile = 142.dp); com.abn3li.telemusic.ui.library.SkeletonShelf(tile = 142.dp) } }
         }
         return
@@ -475,7 +475,7 @@ internal fun MixedBrowsePage(
                 }
             }
         } else {
-            LargeTitleList(title = state.title, onBack = onBack) {
+            LargeTitleList(title = state.title, onBack = onBack, titleInBar = true) {
                 for (group in BrowseSection.entries) {
                     val kind = group.kind ?: continue
                     val cards = groups[kind].orEmpty()

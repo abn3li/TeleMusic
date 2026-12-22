@@ -1118,7 +1118,7 @@ internal fun CollectionDetailPage(
     matches = { song, query -> song.title.contains(query, true) || song.artist.contains(query, true) || song.album.orEmpty().contains(query, true) },
     favorite = favorite,
     onFavorite = onFavorite,
-    menu = { close -> menu?.invoke(this, close); if (!customSortIncluded) CustomSortMenuItem(close); EditingMenuItem(editing, songs, close); menuEnd?.invoke(this, close) },
+    menu = { close -> menu?.invoke(this, close); if (!customSortIncluded) CustomSortMenuItem(close); EditingMenuItem(editing, songs, close = close); menuEnd?.invoke(this, close) },
     indexKey = if (editing.active || editing.isCustom) null else indexKey,
     heroActions = { shown, openSearch ->
         val ids = remember(shown) { shown.map { it.telegramMessageId } }

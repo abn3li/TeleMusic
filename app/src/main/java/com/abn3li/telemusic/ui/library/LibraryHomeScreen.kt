@@ -458,7 +458,7 @@ fun LibraryHomeScreen(
     )
 }
 
-private fun songCount(n: Int) = if (n == 1) "1 song" else "$n songs"
+internal fun songCount(n: Int) = if (n == 1) "1 song" else "$n songs"
 
 @Composable
 internal fun LibraryHeaderButton(icon: ImageVector, description: String, onClick: () -> Unit) {
@@ -470,7 +470,7 @@ internal fun LibraryHeaderButton(icon: ImageVector, description: String, onClick
 }
 
 @Composable
-private fun FilterRow(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun FilterRow(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyRow(Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }

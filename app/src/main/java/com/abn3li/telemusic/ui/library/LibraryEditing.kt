@@ -168,8 +168,8 @@ internal fun rememberLibraryEditing(key: String, sortToken: String = ""): Librar
 }
 
 @Composable
-internal fun EditingMenuItem(edit: LibraryEditing, songs: List<SongEntity>, close: () -> Unit) {
-    LibraryMenuDivider()
+internal fun EditingMenuItem(edit: LibraryEditing, songs: List<SongEntity>, first: Boolean = false, close: () -> Unit) {
+    if (!first) LibraryMenuDivider()
     LibraryMenuItem("Select", SmallIcons.Select) {
         close()
         if (songs.isNotEmpty()) { edit.selected = emptySet(); edit.selecting = true }

@@ -76,6 +76,11 @@ import kotlinx.coroutines.delay
 import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.theme.EmptyIcons
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import androidx.compose.foundation.layout.width
 
 /** Builds the song-row actions every library page shares. */
 @Composable
@@ -185,13 +190,20 @@ internal fun SongListPage(
     sortToken: String = "",
     customSortIncluded: Boolean = false,
     emptyText: String = "No songs yet",
-    emptyIcon: ImageVector = EmptyIcons.Note
+    emptyIcon: ImageVector = EmptyIcons.Note,
+    // Buttons under the title that narrow the list, and which one is on.
+    filters: List<String> = emptyList(),
+    filter: Int = 0,
+    onFilter: (Int) -> Unit = {},
+    // How the songs are sorted, over the list, and the menu that changes it.
+    sortLabel: (@Composable () -> String)? = null,
+    sortMenu: (@Composable (close: () -> Unit) -> Unit)? = null
 ) {
     val editing = rememberLibraryEditing(collectionKey, sortToken)
     val orderedSongs = remember(songs, editing.order, editing.isCustom, editing.draft, editing.reordering) { editing.ordered(songs) }
-    var searchText by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(editing.active) { if (editing.active) searchText = "" }
-    val query = debounced(searchText)
+    val search = rememberTitleSearch()
+    LaunchedEffect(editing.active) { if (editing.active) search.close() }
+    val query = debounced(search.text)
     val shown = remember(orderedSongs, query) {
         if (query.isBlank()) orderedSongs
         else orderedSongs.filter {
@@ -201,7 +213,9 @@ internal fun SongListPage(
     val shownIds = remember(shown) { shown.map { it.telegramMessageId } }
     var menuOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val stickyPx = with(LocalDensity.current) { SearchStickyHeight.toPx() }
+    val scope = rememberCoroutineScope()
+    val hasFilters = filters.isNotEmpty() && !editing.active
+    val stickyPx = with(LocalDensity.current) { if (hasFilters) FilterStickyHeight.toPx() else 0f }
 
     // Letter -> position of the first song under it. One pass over the list, only redone when the
     // list or sort changes - never while scrolling.
@@ -218,11 +232,11 @@ internal fun SongListPage(
     // A fresh JumpRequest per tap (compared by identity), so tapping the same letter again after
     // scrolling away still jumps - a plain Int state wouldn't change and snapshotFlow wouldn't emit.
     var jumpRequest by remember { mutableStateOf<JumpRequest?>(null) }
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, hasFilters) {
         snapshotFlow { jumpRequest }.collect { request ->
-            // Items before the songs: large title, sticky search space, Play/Shuffle. The negative
-            // offset leaves the song just below the sticky search bar in a single layout pass.
-            if (request != null) listState.scrollToItem(SONG_LIST_HEADER_ITEMS + request.index, -stickyPx.toInt())
+            // Items before the songs: the title's place, the filters' and the sort line. The negative
+            // offset leaves the song just below the filters in a single layout pass.
+            if (request != null) listState.scrollToItem((if (hasFilters) 3 else 2) + request.index, -stickyPx.toInt())
         }
     }
     fun jumpTo(letter: String) {
@@ -236,8 +250,10 @@ internal fun SongListPage(
     Box(Modifier.fillMaxSize()) {
     LargeTitleList(
         title = title,
-        onBack = { if (editing.active) editing.cancel() else onBack() },
+        onBack = { if (editing.active) editing.cancel() else if (search.open) search.close() else onBack() },
         listState = listState,
+        titleInBar = true,
+        barSearch = search.bar(title),
         overlay = if (!indexActive) null else {
             {
                 AlphabetIndexBar(
@@ -245,28 +261,41 @@ internal fun SongListPage(
                     onLetter = ::jumpTo,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(top = LibraryBarHeight + SearchStickyHeight + 8.dp, bottom = LocalMiniPlayerInset.current + 8.dp)
+                        .padding(top = LibraryBarHeight + (if (hasFilters) FilterStickyHeight else 0.dp) + 8.dp, bottom = LocalMiniPlayerInset.current + 8.dp)
                 )
             }
         },
         barActions = {
+                TitleSearchButton(search, title)
+                Spacer(Modifier.width(12.dp))
                 Box {
-                    TitleBarCircleButton(contentDescription = "More", onClick = { menuOpen = true })
+                    LibraryHeaderButton(MenuIcons.More, "More") { menuOpen = true }
                     LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
                         menu?.invoke { menuOpen = false }
                         if (!customSortIncluded) CustomSortMenuItem { menuOpen = false }
-                        EditingMenuItem(editing, songs) { menuOpen = false }
+                        EditingMenuItem(editing, songs, first = menu == null && (customSortIncluded || editing.order.isEmpty())) { menuOpen = false }
                     }
                 }
         },
-        stickyContent = if (editing.active) null else { { LibrarySearchField(searchText, "Search in $title", { searchText = it }) } }
+        stickyHeight = FilterStickyHeight,
+        stickyContent = if (!hasFilters) null else { {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FilterRow {
+                    items(filters.size, key = { filters[it] }) { i ->
+                        // The Library's pills: the picked one tapped again shows everything.
+                        FilterChip(filters[i], null, selected = i == filter) {
+                            onFilter(if (i == filter) 0 else i)
+                            scope.launch { listState.scrollToItem(0) }
+                        }
+                    }
+                }
+            }
+        } }
     ) {
-        item("play_shuffle") {
-            if (!editing.active) PlayShuffleButtons(
-                enabled = shown.isNotEmpty() && !editing.active,
+        item("sort_line") {
+            if (!editing.active) SongsSortLine(shown.size, sortLabel, sortMenu,
                 onPlay = { onPlayCollection(shownIds, false) },
-                onShuffle = { onPlayCollection(shownIds, true) }
-            )
+                onShuffle = { onPlayCollection(shownIds, true) })
         }
         if (shown.isEmpty()) {
             item("empty") {
@@ -274,9 +303,8 @@ internal fun SongListPage(
             }
         }
         itemsIndexed(shown, key = { _, song -> song.telegramMessageId }, contentType = { _, _ -> "song" }) { index, song ->
-            Column(librarySongPlacement(song.telegramMessageId)) {
-            LibrarySongRow(song = song, actions = actions, onClick = { onPlay(shownIds, index) })
-            if (index < shown.lastIndex) LibraryDivider(start = 88.dp)
+            Box(librarySongPlacement(song.telegramMessageId)) {
+                LibrarySongRow(song = song, actions = actions, onClick = { onPlay(shownIds, index) })
             }
         }
         if (editing.selecting) item("editing_space") { Spacer(Modifier.height(96.dp)) }
@@ -286,7 +314,49 @@ internal fun SongListPage(
     }
 }
 
-private const val SONG_LIST_HEADER_ITEMS = 3
+private val FilterStickyHeight = 52.dp
+
+/** Over the songs: how they're sorted (tap to change) and how many there are, with Shuffle and Play. */
+@Composable
+private fun SongsSortLine(count: Int, label: (@Composable () -> String)?, menu: (@Composable (close: () -> Unit) -> Unit)?,
+    onPlay: () -> Unit, onShuffle: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (label != null && menu != null) {
+            Box {
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true }.padding(vertical = 8.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(SmallIcons.Reorder, null, tint = ink, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label(), color = ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                LibraryFloatingMenu(expanded = open, onDismiss = { open = false }, alignStart = true) { menu { open = false } }
+            }
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(if (count > 0) songCount(count) else "", color = ink.copy(alpha = 0.5f), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 2.dp))
+        SongsRoundButton(MenuIcons.Shuffle, "Shuffle", count > 0, ink.copy(alpha = 0.09f), ink, onShuffle)
+        Spacer(Modifier.width(11.dp))
+        SongsRoundButton(MenuIcons.Play, "Play", count > 0, AppAccent, Color.White, onPlay)
+    }
+}
+
+@Composable
+private fun SongsRoundButton(icon: ImageVector, description: String, enabled: Boolean, fill: Color, tint: Color, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val press = remember { MutableInteractionSource() }
+    Box(
+        Modifier.pressIn(press, to = 0.92f).size(42.dp).alpha(if (enabled) 1f else 0.4f).clip(CircleShape).background(fill)
+            .clickable(press, indication = null, enabled = enabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, description, tint = tint, modifier = Modifier.size(21.dp)) }
+}
 
 @Composable
 fun LibrarySongsScreen(
@@ -338,43 +408,34 @@ fun LibrarySongsScreen(
             SongsFilter.YOUTUBE -> EmptyIcons.YouTube
             SongsFilter.DEVICE -> EmptyIcons.Phone
         },
-        menu = { close ->
+        filters = SongsFilter.entries.map { it.label },
+        filter = filter.ordinal,
+        onFilter = { viewModel.setSongsFilter(SongsFilter.entries[it]) },
+        sortLabel = { if (LocalLibraryEditing.current?.isCustom == true) "Custom" else sortField.label },
+        sortMenu = { close ->
             val custom = LocalLibraryEditing.current?.isCustom == true
-            val current = if (custom) "Custom" else sortField.label
-            LibrarySortMenu(current, gapBefore = false) {
-                SortMenuItem("Title", SmallIcons.Letters, sortField == SortField.TITLE) { viewModel.selectSortField(SortField.TITLE); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Artist", SmallIcons.Person, sortField == SortField.ARTIST) { viewModel.selectSortField(SortField.ARTIST); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Album", SmallIcons.Album, sortField == SortField.ALBUM) { viewModel.selectSortField(SortField.ALBUM); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Recently Added", SmallIcons.Recent, sortField == SortField.DATE_ADDED) { viewModel.selectSortField(SortField.DATE_ADDED); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Most Played", SmallIcons.MostPlayed, sortField == SortField.MOST_PLAYED) { viewModel.selectSortField(SortField.MOST_PLAYED); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Recently Played", SmallIcons.History, sortField == SortField.RECENTLY_PLAYED) { viewModel.selectSortField(SortField.RECENTLY_PLAYED); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Duration", SmallIcons.Duration, sortField == SortField.DURATION) { viewModel.selectSortField(SortField.DURATION); close() }
-                CustomSortMenuItem(close)
-                LibraryMenuGroupGap()
-                SortMenuItem("Ascending", SmallIcons.Up, ascending) { viewModel.setAscending(true); close() }
-                LibraryMenuDivider()
-                SortMenuItem("Descending", SmallIcons.Down, !ascending) { viewModel.setAscending(false); close() }
-                LibraryMenuGroupGap()
-                AlphabetIndexMenuItem(showIndex, usable = sortField.byName && !custom, unusableText = "Name sorts only") {
-                    viewModel.setShowAlphabetIndex(!showIndex); close()
-                }
-            }
+            LibraryMenuHeader("Sort by")
+            SortMenuItem("Title", SmallIcons.Letters, sortField == SortField.TITLE) { viewModel.selectSortField(SortField.TITLE); close() }
             LibraryMenuDivider()
-            LibrarySubmenu("Show", filter.label, gapBefore = false) {
-                // Counted only while this page of the menu is open.
-                val counts = remember(allSongs) { SongsFilter.entries.associateWith { f -> if (f == SongsFilter.ALL) allSongs.size else allSongs.count(f::matches) } }
-                SongsFilter.entries.forEachIndexed { i, f ->
-                    if (i == 1) LibraryMenuGroupGap() else if (i > 1) LibraryMenuDivider()
-                    LibraryMenuItem(f.label, null, checked = filter == f, detail = "${counts[f] ?: 0}") {
-                        viewModel.setSongsFilter(f); close()
-                    }
-                }
+            SortMenuItem("Artist", SmallIcons.Person, sortField == SortField.ARTIST) { viewModel.selectSortField(SortField.ARTIST); close() }
+            LibraryMenuDivider()
+            SortMenuItem("Album", SmallIcons.Album, sortField == SortField.ALBUM) { viewModel.selectSortField(SortField.ALBUM); close() }
+            LibraryMenuDivider()
+            SortMenuItem("Recently Added", SmallIcons.Recent, sortField == SortField.DATE_ADDED) { viewModel.selectSortField(SortField.DATE_ADDED); close() }
+            LibraryMenuDivider()
+            SortMenuItem("Most Played", SmallIcons.MostPlayed, sortField == SortField.MOST_PLAYED) { viewModel.selectSortField(SortField.MOST_PLAYED); close() }
+            LibraryMenuDivider()
+            SortMenuItem("Recently Played", SmallIcons.History, sortField == SortField.RECENTLY_PLAYED) { viewModel.selectSortField(SortField.RECENTLY_PLAYED); close() }
+            LibraryMenuDivider()
+            SortMenuItem("Duration", SmallIcons.Duration, sortField == SortField.DURATION) { viewModel.selectSortField(SortField.DURATION); close() }
+            CustomSortMenuItem(close)
+            LibraryMenuGroupGap()
+            SortMenuItem("Ascending", SmallIcons.Up, ascending) { viewModel.setAscending(true); close() }
+            LibraryMenuDivider()
+            SortMenuItem("Descending", SmallIcons.Down, !ascending) { viewModel.setAscending(false); close() }
+            LibraryMenuGroupGap()
+            AlphabetIndexMenuItem(showIndex, usable = sortField.byName && !custom, unusableText = "Name sorts only") {
+                viewModel.setShowAlphabetIndex(!showIndex); close()
             }
         }
     )
@@ -389,26 +450,32 @@ private fun SortMenuItem(label: String, icon: ImageVector, selected: Boolean, on
 @Composable
 fun LibraryAlbumsScreen(viewModel: LibraryViewModel, onBack: () -> Unit, onOpenAlbum: (String) -> Unit) {
     val albums by viewModel.albums.collectAsState()
-    var searchText by rememberSaveable { mutableStateOf("") }
-    val query = debounced(searchText)
+    val search = rememberTitleSearch()
+    val query = debounced(search.text)
     val shown = remember(albums, query) {
         if (query.isBlank()) albums else albums.filter { it.album.contains(query, true) || it.artist.contains(query, true) }
     }
     LargeTitleGrid(
         title = "Albums",
-        onBack = onBack,
-        stickyContent = { LibrarySearchField(searchText, "Search in Albums", { searchText = it }) }
+        onBack = { if (search.open) search.close() else onBack() },
+        barActions = { TitleSearchButton(search, "Albums") },
+        barSearch = search.bar("Albums")
     ) {
+        if (shown.isEmpty()) item("empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+            if (query.isBlank()) EmptyMessage("No albums yet", EmptyIcons.Album) else EmptyMessage("No results", EmptyIcons.Search)
+        }
         items(shown, key = { it.album }) { album -> AlbumGridItem(album) { onOpenAlbum(album.album) } }
     }
 }
 
 @Composable
 internal fun AlbumGridItem(album: AlbumSummary, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .pressIn(press)
+            .clickable(interactionSource = press, indication = null, onClick = onClick)
     ) {
         CoverTile(album.albumArtUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 12)
         Spacer(Modifier.height(8.dp))
@@ -514,19 +581,23 @@ internal fun autoPlaylistCovers(songs: List<SongEntity>): List<String> {
 @Composable
 fun LibraryArtistsScreen(viewModel: LibraryViewModel, onBack: () -> Unit, onOpenArtist: (String) -> Unit) {
     val artists by viewModel.artists.collectAsState()
-    var searchText by rememberSaveable { mutableStateOf("") }
-    val query = debounced(searchText)
+    val search = rememberTitleSearch()
+    val query = debounced(search.text)
     val shown = remember(artists, query) {
         if (query.isBlank()) artists else artists.filter { it.artist.contains(query, true) }
     }
     LargeTitleList(
         title = "Artists",
-        onBack = onBack,
-        stickyContent = { LibrarySearchField(searchText, "Search in Artists", { searchText = it }) }
+        onBack = { if (search.open) search.close() else onBack() },
+        titleInBar = true,
+        barActions = { TitleSearchButton(search, "Artists") },
+        barSearch = search.bar("Artists")
     ) {
-        itemsIndexed(shown, key = { _, artist -> artist.artist }) { index, artist ->
+        if (shown.isEmpty()) item("empty") {
+            if (query.isBlank()) EmptyMessage("No artists yet", EmptyIcons.Artist) else EmptyMessage("No results", EmptyIcons.Search)
+        }
+        itemsIndexed(shown, key = { _, artist -> artist.artist }) { _, artist ->
             ArtistRow(artist) { onOpenArtist(artist.artist) }
-            if (index < shown.lastIndex) LibraryDivider(start = 81.dp)
         }
     }
 }
@@ -536,21 +607,24 @@ private fun ArtistRow(artist: ArtistSummary, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(62.dp)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ArtistAvatar(artist.albumArtUrl, 48)
-        Text(
-            artist.artist,
-            color = ink,
-            fontSize = 17.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 16.dp)
-        )
-        ChevronIcon()
+        ArtistAvatar(artist.albumArtUrl, 56)
+        RowLines(artist.artist, songCount(artist.songCount), Modifier.weight(1f))
+    }
+}
+
+/** A row's name and the line under it, set as in the Library. */
+@Composable
+private fun RowLines(title: String, detail: String?, modifier: Modifier) {
+    Column(modifier.padding(start = 12.dp)) {
+        Text(title, color = ink, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (detail != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(detail, color = ink.copy(alpha = 0.55f), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -586,8 +660,8 @@ fun LibraryPlaylistsScreen(
             ?.let { value = it }
         app.discoveryRepository.accountPlaylists(session)?.let { value = it }
     }
-    var searchText by rememberSaveable { mutableStateOf("") }
-    val query = debounced(searchText)
+    val search = rememberTitleSearch()
+    val query = debounced(search.text)
     var showCreate by remember { mutableStateOf(false) }
     // Liked and Downloaded have their own buttons on the Library page.
     val telegram = SmartPlaylistKind.TELEGRAM
@@ -603,42 +677,43 @@ fun LibraryPlaylistsScreen(
 
     LargeTitleList(
         title = "Playlists",
-        onBack = onBack,
-        stickyContent = { LibrarySearchField(searchText, "Search in Playlists", { searchText = it }) }
+        onBack = { if (search.open) search.close() else onBack() },
+        titleInBar = true,
+        barActions = {
+            TitleSearchButton(search, "Playlists")
+            Spacer(Modifier.width(12.dp))
+            LibraryHeaderButton(MenuIcons.Add, "Create Playlist") { showCreate = true }
+        },
+        barSearch = search.bar("Playlists")
     ) {
-        item("create") {
-            PlaylistRow(label = "Create New Playlist…", tile = { IconTile(TileIcons.Add) }) { showCreate = true }
-            LibraryDivider(start = 96.dp)
-        }
+        if (query.isNotBlank() && shown.isEmpty() && shownYouTube.isEmpty() && !showTelegram)
+            item("empty") { EmptyMessage("No results", EmptyIcons.Search) }
         itemsIndexed(shownYouTube, key = { _, p -> p.browseId }) { _, playlist ->
             PlaylistRow(
                 label = playlist.title,
                 detail = "YouTube",
-                tile = { CoverTile(playlist.thumbnailUrl, Modifier.size(60.dp), corner = 8, placeholder = TileIcons.Queue) }
+                tile = { CoverTile(playlist.thumbnailUrl, Modifier.size(56.dp), corner = 6, placeholder = TileIcons.Queue) }
             ) {
                 ArtworkTints.hint(false, playlist.title, listOfNotNull(playlist.thumbnailUrl))
                 onOpenYouTubePlaylist(playlist.browseId, playlist.title, playlist.params)
             }
-            LibraryDivider(start = 96.dp)
         }
         if (showTelegram) item("telegram") {
             PlaylistRow(
                 label = telegram.label,
                 detail = if (showYouTube) "On this phone" else null,
                 tile = {
-                    if (telegramCovers.isEmpty()) IconTile(telegram.icon())
-                    else CoverTile(telegramCovers, Modifier.size(60.dp), corner = 8, placeholder = telegram.icon())
+                    if (telegramCovers.isEmpty()) IconTile(telegram.icon(), 56)
+                    else CoverTile(telegramCovers, Modifier.size(56.dp), corner = 6, placeholder = telegram.icon())
                 }
             ) { onOpenSmartPlaylist(telegram) }
-            if (shown.isNotEmpty()) LibraryDivider(start = 96.dp)
         }
-        itemsIndexed(shown, key = { _, p -> p.id }) { index, playlist ->
+        itemsIndexed(shown, key = { _, p -> p.id }) { _, playlist ->
             PlaylistRow(
                 label = playlist.name,
                 detail = if (showYouTube) "On this phone" else null,
-                tile = { CoverTile(playlist.covers, Modifier.size(60.dp), corner = 8, placeholder = TileIcons.Queue) }
+                tile = { CoverTile(playlist.covers, Modifier.size(56.dp), corner = 6, placeholder = TileIcons.Queue) }
             ) { onOpenPlaylist(playlist.id, playlist.name) }
-            if (index < shown.lastIndex) LibraryDivider(start = 96.dp)
         }
     }
 
@@ -661,17 +736,12 @@ private fun PlaylistRow(label: String, tile: @Composable () -> Unit, detail: Str
     Row(
         Modifier
             .fillMaxWidth()
-            .height(76.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         tile()
-        Column(Modifier.weight(1f).padding(start = 16.dp, end = 12.dp)) {
-            Text(label, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1)
-        }
-        ChevronIcon()
+        RowLines(label, detail, Modifier.weight(1f))
     }
 }
 
