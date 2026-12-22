@@ -185,7 +185,11 @@ fun HomeScreen(
     }
     BackHandler(enabled = selectedMood != null) { moodKey = null }
     // The big cards at the top: the first album, mix or playlist of each feed shelf.
-    val heroShelves = if (homeFeeds.youtube && newReleases.account.signedIn) newReleases.personal.orEmpty() else emptyList()
+    val hidden by app.discoveryRepository.hiddenFromHome.collectAsState()
+    val personal = remember(newReleases.personal, newReleases.account.signedIn, homeFeeds.youtube, hidden) {
+        if (homeFeeds.youtube && newReleases.account.signedIn) newReleases.personal.orEmpty().without(hidden) else emptyList()
+    }
+    val heroShelves = personal
     val heroSections = if (homeFeeds.youtube && !newReleases.account.signedIn) listOf(newReleases.section, newReleases.community) else emptyList()
     val heroes = remember(heroShelves, heroSections) { homeHeroes(heroShelves, heroSections) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -264,7 +268,6 @@ fun HomeScreen(
             }
         }
 
-        val personal = if (homeFeeds.youtube && newReleases.account.signedIn) newReleases.personal.orEmpty() else emptyList()
         personal.forEachIndexed { index, shelf -> youTubeShelf(shelf, index, onPlayTracks, onOpenCollection) }
 
 
@@ -361,6 +364,12 @@ fun HomeScreen(
     }
     }
 }
+
+/** The feed without what the account just said it isn't interested in; a shelf left empty goes too. */
+private fun List<com.abn3li.telemusic.data.browse.HomeShelf>.without(hidden: Set<String>) =
+    if (hidden.isEmpty()) this else map { shelf ->
+        shelf.copy(tracks = shelf.tracks.filterNot { it.videoId in hidden }, collections = shelf.collections.filterNot { it.browseId in hidden })
+    }.filter { it.tracks.isNotEmpty() || it.collections.isNotEmpty() }
 
 private const val COMMUNITY_SHELF_SIZE = 5
 
@@ -796,10 +805,12 @@ private fun QuickPicks(tracks: List<BrowseTrack>, onPlay: (List<BrowseTrack>, In
                                 modifier = Modifier.size(52.dp).feedArtworkBorder(RoundedCornerShape(8.dp)).coverEdge(RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(LibraryFieldColor))
                             if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(8.dp))
                         }
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
                             Text(track.title, color = if (current) AppAccent else ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(track.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        // The same ••• as every other song list; what it opens is a long press's menu.
+                        com.abn3li.telemusic.ui.download.YouTubeTrackMoreButton(track, onClick = { play(tracks, i) }, onDownload = null, downloading = false)
                     }
                 }
             }

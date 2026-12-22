@@ -92,6 +92,14 @@ class InnertubeBrowseClient(
         check(!response.has("error")) { "YouTube didn't change the subscription" }
     }
 
+    /** Tells YouTube Music what the account thinks of a Home item (see [FeedOpinion]). */
+    internal fun sendOpinion(token: String) {
+        val headers = checkNotNull(auth()) { "Sign in to YouTube first" }
+        val response = post("feedback", JSONObject().put("feedbackTokens", org.json.JSONArray().put(token)), headers)
+        val answers = response.optJSONArray("feedbackResponses")
+        check(answers?.optJSONObject(0)?.optBoolean("isProcessed") == true) { "YouTube didn't take the feedback" }
+    }
+
     internal fun renamePlaylist(playlistId: String, title: String) = editPlaylist(playlistId, listOf(
         JSONObject().put("action", "ACTION_SET_PLAYLIST_NAME").put("playlistName", title)
     ))

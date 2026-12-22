@@ -15,6 +15,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -64,7 +66,7 @@ import kotlinx.coroutines.delay
  * they come as Android's own toasts, as nothing of the app is there to show them.
  */
 object AppMessages {
-    internal class Message(val text: String, val long: Boolean)
+    internal class Message(val text: String, val long: Boolean, val action: String? = null, val onAction: () -> Unit = {})
 
     internal var current by mutableStateOf<Message?>(null)
     // The places on screen that can show one; a dialog's, being above the page, comes last.
@@ -73,12 +75,12 @@ object AppMessages {
     internal var dockHeight by mutableStateOf(0.dp)
     private val main = Handler(Looper.getMainLooper())
 
-    /** From any thread. A newer message takes the place of the one showing. */
-    fun show(context: Context, text: String, long: Boolean = false) {
+    /** From any thread, with a button ([action], "Undo") where it has one. A newer message takes the place of the one showing. */
+    fun show(context: Context, text: String, long: Boolean = false, action: String? = null, onAction: () -> Unit = {}) {
         val app = context.applicationContext
         val show = Runnable {
             if (hosts.isEmpty()) Toast.makeText(app, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
-            else current = Message(text, long)
+            else current = Message(text, long, action, onAction)
         }
         if (Looper.myLooper() == Looper.getMainLooper()) show.run() else main.post(show)
     }
@@ -92,6 +94,7 @@ object AppMessages {
         text.startsWith("Downloading") -> SmallIcons.Download
         text.startsWith("Link copied") -> SmallIcons.Link
         text.startsWith("Added") || text.startsWith("Downloaded") || text.startsWith("Saved") || text.startsWith("Created") -> SmallIcons.Check
+        text.startsWith("Removed from Home") -> SmallIcons.NotInterested
         text.startsWith("Needs internet") || text.contains("Offline Mode") -> SmallIcons.Offline
         text.startsWith("Couldn't") || text.startsWith("No app") -> SmallIcons.About
         else -> null
@@ -137,14 +140,14 @@ internal fun AppMessageHost(bottom: Dp? = null) {
                 AppMessages.dockHeight > 0.dp -> AppMessages.dockHeight + 14.dp
                 else -> 24.dp
             }
-            MessagePill(shown.text, Modifier.padding(horizontal = 24.dp)
+            MessagePill(shown.text, shown.action, { shown.onAction(); if (AppMessages.current === shown) AppMessages.current = null }, Modifier.padding(horizontal = 24.dp)
                 .padding(bottom = maxOf(edge + rest, if (keyboard > 0.dp) keyboard + 12.dp else 0.dp)))
         }
     }
 }
 
 @Composable
-private fun MessagePill(text: String, modifier: Modifier) {
+private fun MessagePill(text: String, action: String?, onAction: () -> Unit, modifier: Modifier) {
     // The open player is dark in either theme.
     val light = LocalPalette.current.isLight && !SystemBarsState.playerOpen
     val content = if (light) Color.Black else Color.White
@@ -161,5 +164,8 @@ private fun MessagePill(text: String, modifier: Modifier) {
         AppMessages.iconFor(text)?.let { Icon(it, contentDescription = null, tint = AppAccent, modifier = Modifier.size(18.dp)) }
         Text(text, color = content, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
             maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (action != null) Text(action, color = AppAccent, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onAction)
+                .padding(start = 9.dp, end = 3.dp, top = 6.dp, bottom = 6.dp))
     }
 }

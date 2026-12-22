@@ -10,8 +10,14 @@ data class BrowseTrack(
     val thumbnailUrl: String?,
     val durationSeconds: Int = 0,
     // Its place in a playlist the signed-in account can edit; null anywhere else.
-    val setVideoId: String? = null
+    val setVideoId: String? = null,
+    // What the signed-in Home offers to say about it; empty anywhere else.
+    val opinions: List<FeedOpinion> = emptyList()
 )
+
+/** Something YouTube Music lets the account say about an item of its Home feed ("Not interested"):
+ * the feed's own [label] and the [token] that says it, [undoToken] taking it back. */
+data class FeedOpinion(val label: String, val token: String, val undoToken: String?, val hides: Boolean)
 
 /** A card that links to another browse page (a playlist, an artist's channel, an album, a
  * chart) - not playable itself, only ever a destination for [InnertubeBrowseClient.browse]. */
@@ -22,7 +28,8 @@ data class BrowseCollection(
     val subtitle: String?,
     val thumbnailUrl: String?,
     val kind: BrowseKind,
-    val isPodcast: Boolean = false
+    val isPodcast: Boolean = false,
+    val opinions: List<FeedOpinion> = emptyList()
 )
 
 enum class BrowseKind { PLAYLIST, ARTIST, ALBUM, OTHER }

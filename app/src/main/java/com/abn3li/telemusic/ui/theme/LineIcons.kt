@@ -73,6 +73,9 @@ internal class LineIcons(private val shownAt: Float) {
         icon("Trash", lines("M4.2,6.8 H19.8 M9,6.6 V5.4 a1.8,1.8 0 0 1 1.8,-1.8 H13.2 a1.8,1.8 0 0 1 1.8,1.8 V6.6 " +
             "M6.2,6.8 L7,18.4 a2.2,2.2 0 0 0 2.2,2 H14.8 a2.2,2.2 0 0 0 2.2,-2 L17.8,6.8 M12,11 V16.2", shownAt))
     }
+    val NotInterested by lazy {
+        icon("NotInterested", lines("M12,3.8 A8.2,8.2 0 1 1 12,20.2 A8.2,8.2 0 1 1 12,3.8 Z M6.2,6.2 L17.8,17.8", shownAt))
+    }
     val AddToLibrary by lazy {
         icon("AddToLibrary", lines("${rect(3.8f, 3.8f, 16.4f, 16.4f, 4f)} M12,8.4 V15.6 M8.4,12 H15.6", shownAt))
     }

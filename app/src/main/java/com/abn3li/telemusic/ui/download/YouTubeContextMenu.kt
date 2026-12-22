@@ -177,6 +177,31 @@ internal fun YouTubeContextHost(content: @Composable () -> Unit) {
     }
 }
 
+/** What the account can tell YouTube about a Home item: "Not interested" takes it off Home, with Undo. */
+@Composable
+private fun OpinionItems(id: String, opinions: List<FeedOpinion>, onAction: (() -> Unit) -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as TgMusicApp
+    opinions.forEach { opinion ->
+        CardDivider()
+        CardItem(opinion.label, if (opinion.hides) MenuIcons.NotInterested else MenuIcons.Check) { onAction {
+            app.workScope.launch {
+                val sent = app.discoveryRepository.sendOpinion(id, opinion)
+                when {
+                    !sent -> AppMessages.show(app, "Couldn't tell YouTube. Pull down to refresh Home and try again.")
+                    !opinion.hides -> AppMessages.show(app, "Saved. You'll get more like this")
+                    opinion.undoToken == null -> AppMessages.show(app, "Removed from Home")
+                    else -> AppMessages.show(app, "Removed from Home", long = true, action = "Undo") {
+                        app.workScope.launch {
+                            if (!app.discoveryRepository.undoOpinion(id, opinion)) AppMessages.show(app, "Couldn't undo. Try again.")
+                        }
+                    }
+                }
+            }
+        } }
+    }
+}
+
 @Composable
 private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
     onOpen: (BrowseCollection) -> Unit, onPlay: (List<BrowseTrack>, Int, Boolean) -> Unit,
@@ -292,6 +317,7 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                         CardDivider()
                         CardItem("Remove from Playlist", MenuIcons.Trash, destructive = true) { onAction { remove(track) } }
                     }
+                    OpinionItems(track.videoId, track.opinions, onAction)
                 } else if (collection != null) {
                     CardItem("Open", MenuIcons.Open) { onAction(request.play) }
                     if (collection.kind == BrowseKind.ALBUM || collection.kind == BrowseKind.PLAYLIST) {
@@ -360,6 +386,7 @@ private fun YouTubeOptions(request: YouTubeMenuRequest, onDismiss: () -> Unit,
                         CardDivider()
                         CardItem("Share", MenuIcons.Share) { onAction { share(link) } }
                     }
+                    OpinionItems(collection.browseId, collection.opinions, onAction)
                     request.remove?.let { remove ->
                         CardDivider()
                         CardItem("Remove from Discover", MenuIcons.Trash, destructive = true) { onAction(remove) }

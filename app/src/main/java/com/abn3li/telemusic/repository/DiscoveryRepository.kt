@@ -15,6 +15,7 @@ import com.abn3li.telemusic.data.local.ImportedPlaylistDao
 import com.abn3li.telemusic.data.local.ImportedPlaylistEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** Coroutine-friendly front for [InnertubeBrowseClient] - every call in there blocks on a real
@@ -82,11 +83,38 @@ class DiscoveryRepository(
         return shelves.toMutableList().apply { add(minOf(NEW_RELEASES_POSITION, size), releases) }
     }
 
+    private val _hiddenFromHome = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+    /** Songs (by video id) and cards (by browse id) said to be not interesting since the app started:
+     * the feed already on the phone still lists them; YouTube leaves them out of the next one. */
+    val hiddenFromHome: kotlinx.coroutines.flow.StateFlow<Set<String>> = _hiddenFromHome
+
+    /** Tells YouTube the account's [opinion] of the item [id]; one that hides it takes it off Home
+     * at once, and puts it back if YouTube didn't take it. True once YouTube has. */
+    suspend fun sendOpinion(id: String, opinion: com.abn3li.telemusic.data.browse.FeedOpinion): Boolean {
+        if (opinion.hides) _hiddenFromHome.update { it + id }
+        val sent = tellYouTube(opinion.token)
+        if (!sent && opinion.hides) _hiddenFromHome.update { it - id }
+        return sent
+    }
+
+    /** Takes [opinion] back, on YouTube and on Home. */
+    suspend fun undoOpinion(id: String, opinion: com.abn3li.telemusic.data.browse.FeedOpinion): Boolean {
+        val sent = tellYouTube(opinion.undoToken ?: return false)
+        if (sent) _hiddenFromHome.update { it - id }
+        return sent
+    }
+
+    private suspend fun tellYouTube(token: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching { client.sendOpinion(token) }
+            .onFailure { e -> android.util.Log.w("DiscoveryRepo", "Feedback not taken: ${e.message}") }.isSuccess
+    }
+
     /** After signing in or out: what was read as the old account (or anonymously) goes. */
     fun forgetAccountContent() {
         synchronized(accountCacheLock) {
             accountGeneration.incrementAndGet()
             personalCache.clear()
+            _hiddenFromHome.value = emptySet()
             accountPlaylistsCache.clear()
             cachedNewReleases = null
             cachedCommunity = null
@@ -464,7 +492,9 @@ class DiscoveryRepository(
         // A signed-in Home shelf that has no page of its own: everything the shelf holds.
         if (browseId.startsWith(SHELF_BROWSE_PREFIX)) {
             val shelf = cachedPersonal?.firstOrNull { it.title == browseId.removePrefix(SHELF_BROWSE_PREFIX) }
-            return@withContext BrowseContent(tracks = shelf?.tracks.orEmpty(), collections = shelf?.collections.orEmpty())
+            val hidden = _hiddenFromHome.value
+            return@withContext BrowseContent(tracks = shelf?.tracks.orEmpty().filterNot { it.videoId in hidden },
+                collections = shelf?.collections.orEmpty().filterNot { it.browseId in hidden })
         }
         runCatching {
             val raw = client.browse(browseId, params)

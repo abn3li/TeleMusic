@@ -82,19 +82,37 @@ object BrowseParser {
             var listRows = false
             for (i in 0 until contents.length()) {
                 val item = contents.optJSONObject(i) ?: continue
-                item.opt("musicResponsiveListItemRenderer").obj()?.let { parseTrackRow(it) }?.let {
+                item.opt("musicResponsiveListItemRenderer").obj()?.let { row -> parseTrackRow(row)?.copy(opinions = parseOpinions(row)) }?.let {
                     listRows = true
                     tracks.putIfAbsent(it.videoId, it)
                 }
                 item.opt("musicTwoRowItemRenderer").obj()?.let { renderer ->
-                    parseTwoRowTrack(renderer)?.let { tracks.putIfAbsent(it.videoId, it) }
-                        ?: parseTwoRowCollection(renderer)?.let { cards.putIfAbsent(it.browseId + it.params.orEmpty(), it) }
+                    val opinions = parseOpinions(renderer)
+                    parseTwoRowTrack(renderer)?.let { tracks.putIfAbsent(it.videoId, it.copy(opinions = opinions)) }
+                        ?: parseTwoRowCollection(renderer)?.let { cards.putIfAbsent(it.browseId + it.params.orEmpty(), it.copy(opinions = opinions)) }
                 }
             }
             if (tracks.isEmpty() && cards.isEmpty()) null
             else HomeShelf(title, tracks.values.toList(), cards.values.toList(), strapline, listRows,
                 more?.optString("browseId")?.takeIf { it.isNotBlank() }, more?.optString("params")?.takeIf { it.isNotBlank() })
         }
+
+    /** "Not interested" (and "Interested", where the feed offers it) from an item's own menu. */
+    private fun parseOpinions(renderer: JSONObject): List<FeedOpinion> {
+        val items = renderer.opt("menu").obj()?.opt("menuRenderer").obj()?.opt("items").arr() ?: return emptyList()
+        return (0 until items.length()).mapNotNull { i ->
+            val item = items.optJSONObject(i)?.opt("menuServiceItemRenderer").obj() ?: return@mapNotNull null
+            val label = item.opt("text").obj()?.runs().orEmpty()
+            val hides = item.opt("icon").obj()?.optString("iconType") == "NOT_INTERESTED"
+            if (!hides && !label.equals("Interested", ignoreCase = true)) return@mapNotNull null
+            val feedback = item.opt("serviceEndpoint").obj()?.opt("feedbackEndpoint").obj() ?: return@mapNotNull null
+            val token = feedback.optString("feedbackToken").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            // Its Undo sits in the message YouTube Music would show after it.
+            val undo = collectRenderers(feedback.opt("actions"), "feedbackEndpoint").firstOrNull()
+                ?.optString("feedbackToken")?.takeIf { it.isNotBlank() }
+            FeedOpinion(label, token, undo, hides)
+        }
+    }
 
     /** A two-row card that plays (its own watch link): a song, or a video or podcast episode -
      * those play as audio too, since some songs only exist as videos. Null for one that opens
