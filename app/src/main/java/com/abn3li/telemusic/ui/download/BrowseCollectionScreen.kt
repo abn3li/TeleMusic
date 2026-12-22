@@ -565,7 +565,7 @@ internal fun LazyListScope.trackRows(
  * cards; an artist's picture is round. */
 @Composable
 internal fun CollectionCard(item: BrowseCollection, artworkBorder: Boolean = false,
-    modifier: Modifier = Modifier.width(142.dp), onClick: () -> Unit) {
+    modifier: Modifier = Modifier.width(142.dp), subtitle: String? = item.subtitle, onClick: () -> Unit) {
     val round = item.kind == BrowseKind.ARTIST
     val press = remember { MutableInteractionSource() }
     Column(
@@ -583,7 +583,7 @@ internal fun CollectionCard(item: BrowseCollection, artworkBorder: Boolean = fal
                 placeholder = if (round) TileIcons.Person else TileIcons.Album
             )
         }
-        BrowseCardLabels(item.title, item.subtitle, centered = round)
+        BrowseCardLabels(item.title, subtitle, centered = round)
     }
 }
 

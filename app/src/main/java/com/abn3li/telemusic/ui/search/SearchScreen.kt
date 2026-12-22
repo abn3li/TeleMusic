@@ -151,6 +151,7 @@ import com.abn3li.telemusic.ui.library.SongArtwork
 import com.abn3li.telemusic.ui.library.sayNotKept
 import com.abn3li.telemusic.ui.theme.secondInk
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.withFrameNanos
 import com.abn3li.telemusic.ui.library.SkeletonGroup
@@ -389,7 +390,7 @@ private fun ResultsScreen(
         if (selected != source) onSource(selected)
     }
     // A filter picked (or left with Back) starts its list from the top, on both pages.
-    val lists = SearchSource.entries.map { rememberLazyListState() }
+    val lists = listOf(rememberLazyListState(), rememberLazyListState())
     val shownSection = remember { arrayOf(section) }
     SideEffect {
         if (shownSection[0] != section) {
@@ -400,6 +401,8 @@ private fun ResultsScreen(
     val hasQuery = state.query.isNotBlank()
     val headerHeight = if (hasQuery) ResultsHeaderHeight + FiltersHeight else ResultsHeaderHeight
     val backdrop = rememberFrostedBackdrop()
+    // Whether the list on screen has gone under the header.
+    val under by remember(lists, pagerState) { derivedStateOf { lists[pagerState.currentPage].canScrollBackward } }
     val statusBar = frostedHeaderTopInset()
     // The keyboard's height, read from the root window (Compose's own IME insets stay stuck on
     // some Samsung builds after it closes - see SearchField). Reserved under the results so the
@@ -449,7 +452,7 @@ private fun ResultsScreen(
         }
         ResultsHeader(state.query, pagerSource, section.takeIf { hasQuery }, onSection, headerHeight, onQuery, onSearch, onCancel, { selected ->
             scope.launch { pagerState.animateScrollToPage(selected.ordinal) }
-        }, requestFocus, onFocusHandled, backdrop, statusBar, cancelAlways)
+        }, requestFocus, onFocusHandled, backdrop, statusBar, cancelAlways, under)
     }
 }
 
@@ -496,7 +499,7 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
 @Composable
 private fun ResultsHeader(query: String, source: SearchSource, section: ResultSection?, onSection: (ResultSection) -> Unit, height: Dp, onQuery: (String) -> Unit,
     onSearch: () -> Unit, onCancel: () -> Unit, onSource: (SearchSource) -> Unit,
-    requestFocus: Boolean, onFocusHandled: () -> Unit, backdrop: FrostedBackdrop, statusBar: Dp, cancelAlways: Boolean) {
+    requestFocus: Boolean, onFocusHandled: () -> Unit, backdrop: FrostedBackdrop, statusBar: Dp, cancelAlways: Boolean, under: Boolean) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -535,8 +538,11 @@ private fun ResultsHeader(query: String, source: SearchSource, section: ResultSe
         rootView.viewTreeObserver.addOnGlobalLayoutListener(listener)
         onDispose { rootView.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
     }
+    // The page's own colour until the list goes under it, then glass with a line below, like the title bars.
+    val line = ink.copy(alpha = 0.12f)
     Column(Modifier.fillMaxWidth().height(height + statusBar)
-        .frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
+        .then(if (!under) Modifier.background(paper) else Modifier.frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
+            .drawBehind { drawRect(line, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx())) })
         .padding(top = statusBar).padding(top = 4.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -647,8 +653,8 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
         }
     }
     if (step < 3) return
-    youtubeShelf("Albums", ResultSection.ALBUMS, state.albums, show, open)
-    youtubeShelf("Artists", ResultSection.ARTISTS, state.artists, show, open)
+    youtubeShelf("Albums", ResultSection.ALBUMS, state.albums, show, open) { it.albumLine(artist?.title) }
+    youtubeShelf("Artists", ResultSection.ARTISTS, state.artists, show, open) { it.subtitle?.listeners() }
     youtubeShelf("Playlists", ResultSection.PLAYLISTS, state.playlists, show, open)
 }
 
@@ -741,10 +747,10 @@ private fun LazyListScope.collectionRows(values: List<BrowseCollection>, empty: 
 }
 
 private fun LazyListScope.youtubeShelf(title: String, section: ResultSection, values: List<BrowseCollection>,
-    show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit) {
+    show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit, line: (BrowseCollection) -> String? = { it.subtitle }) {
     if (values.isEmpty()) return
     item("${section.name}_header") { SectionHeader(title) { show(section) } }
-    item("${section.name}_shelf") { CollectionShelf(values.take(SEARCH_SHELF_PREVIEW_LIMIT), open) }
+    item("${section.name}_shelf") { CollectionShelf(values.take(SEARCH_SHELF_PREVIEW_LIMIT), open, line) }
 }
 
 private fun <T> LazyListScope.libraryShelf(title: String, section: ResultSection, values: List<T>,
@@ -754,9 +760,9 @@ private fun <T> LazyListScope.libraryShelf(title: String, section: ResultSection
     item("${section.name}_shelf") { LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) { items(values) { card(it) } } }
 }
 
-@Composable private fun CollectionShelf(values: List<BrowseCollection>, open: (BrowseCollection) -> Unit) =
+@Composable private fun CollectionShelf(values: List<BrowseCollection>, open: (BrowseCollection) -> Unit, line: (BrowseCollection) -> String?) =
     LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-        itemsIndexed(values, key = { index, it -> "shelf_${index}_${it.browseId}" }) { _, item -> CollectionCard(item) { open(item) } }
+        itemsIndexed(values, key = { index, it -> "shelf_${index}_${it.browseId}" }) { _, item -> CollectionCard(item, subtitle = line(item)) { open(item) } }
     }
 
 /** A song found on YouTube Music, in the row its album and playlist pages use. */
@@ -790,7 +796,9 @@ private fun TopCard(title: String, line: String, press: MutableInteractionSource
 @Composable
 private fun CollectionTopCard(value: BrowseCollection, onPlay: (() -> Unit)?, open: (BrowseCollection) -> Unit) {
     val press = remember { MutableInteractionSource() }
-    TopCard(value.title, value.kindLine(), press, Modifier.youtubeCollectionActions(value, { open(value) }, interaction = press), onPlay = onPlay) {
+    // An artist's round picture says what it is, which leaves the listeners room to show whole.
+    val line = value.kindLine().let { if (value.kind == BrowseKind.ARTIST) it.substringAfter(" • ").substringAfter(" · ") else it }
+    TopCard(value.title, line, press, Modifier.youtubeCollectionActions(value, { open(value) }, interaction = press), onPlay = onPlay) {
         if (value.kind == BrowseKind.ARTIST) ArtistAvatar(value.thumbnailUrl, 92)
         else CoverTile(value.thumbnailUrl, Modifier.size(92.dp), 12, TileIcons.Album)
     }
@@ -818,11 +826,23 @@ private fun LoadingResults(section: ResultSection) {
     } }
 }
 
+/** The artist page's word for it. */
+private fun String.listeners() = replace("monthly audience", "monthly listeners")
+
+/** An album's line under its cover, short enough to show its year: without the artist the results are
+ * about ([about]), else without the "Album" that the shelf's title says. "Single" and "EP" stay. */
+private fun BrowseCollection.albumLine(about: String?): String? {
+    val parts = subtitle?.split(" • ") ?: return null
+    val short = parts.filterNot { it.trim().equals(about, ignoreCase = true) }
+    return (if (short.size < parts.size || parts.size < 3) short else parts.filterNot { it.trim().equals("Album", ignoreCase = true) })
+        .joinToString(" • ").ifEmpty { subtitle }
+}
+
 /** What it is and whose: "Album • Linkin Park • 2010". */
 private fun BrowseCollection.kindLine(): String {
     val label = kind.label()
     // YouTube's own line often starts with the kind already ("Album • Linkin Park • 2010").
-    val subtitle = subtitle?.takeIf { it.isNotBlank() }
+    val subtitle = subtitle?.takeIf { it.isNotBlank() }?.listeners()
     // ...or with a more exact kind ("Single • Metallica • 2020" for an album card): then it says it.
     val ownKind = subtitle?.substringBefore(" • ")?.trim()
     return when {
