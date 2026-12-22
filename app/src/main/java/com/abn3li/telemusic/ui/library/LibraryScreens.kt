@@ -75,6 +75,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.EmptyIcons
 
 /** Builds the song-row actions every library page shares. */
 @Composable
@@ -183,7 +184,8 @@ internal fun SongListPage(
     collectionKey: String = "list:$title",
     sortToken: String = "",
     customSortIncluded: Boolean = false,
-    emptyText: String = "No songs yet"
+    emptyText: String = "No songs yet",
+    emptyIcon: ImageVector = EmptyIcons.Note
 ) {
     val editing = rememberLibraryEditing(collectionKey, sortToken)
     val orderedSongs = remember(songs, editing.order, editing.isCustom, editing.draft, editing.reordering) { editing.ordered(songs) }
@@ -268,12 +270,7 @@ internal fun SongListPage(
         }
         if (shown.isEmpty()) {
             item("empty") {
-                Text(
-                    if (query.isBlank()) emptyText else "No results",
-                    color = ink.copy(alpha = 0.55f),
-                    fontSize = 17.sp,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-                )
+                if (query.isBlank()) EmptyMessage(emptyText, emptyIcon) else EmptyMessage("No results", EmptyIcons.Search)
             }
         }
         itemsIndexed(shown, key = { _, song -> song.telegramMessageId }, contentType = { _, _ -> "song" }) { index, song ->
@@ -333,6 +330,13 @@ fun LibrarySongsScreen(
             SongsFilter.TELEGRAM -> "No Telegram songs"
             SongsFilter.YOUTUBE -> "No YouTube songs"
             SongsFilter.DEVICE -> "No songs from this device"
+        },
+        emptyIcon = when (filter) {
+            SongsFilter.ALL -> EmptyIcons.Note
+            SongsFilter.DOWNLOADED -> EmptyIcons.Download
+            SongsFilter.TELEGRAM -> EmptyIcons.Telegram
+            SongsFilter.YOUTUBE -> EmptyIcons.YouTube
+            SongsFilter.DEVICE -> EmptyIcons.Phone
         },
         menu = { close ->
             val custom = LocalLibraryEditing.current?.isCustom == true

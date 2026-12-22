@@ -15,6 +15,9 @@ internal val SmallIcons = LineIcons(18f)
 /** The icons of the big tiles at the top of Settings, shown at 26 dp. */
 internal val TileIcons = LineIcons(26f)
 
+/** The quiet icon of a page with nothing in it, shown at 46 dp with a lighter line. */
+internal val EmptyIcons = LineIcons(34f)
+
 /**
  * The menus' and Settings' icons, drawn like the open player's ([com.abn3li.telemusic.ui.nowplaying.PlayerIcons]):
  * one 24-unit grid, rounded ends and joins, and lines about 1.9 dp thick at the size they're

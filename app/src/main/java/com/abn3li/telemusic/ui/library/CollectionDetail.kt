@@ -120,6 +120,7 @@ import kotlinx.coroutines.launch
 import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.message.AppMessages
 import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.EmptyIcons
 
 /** Navigation and playback hooks every detail page needs. */
 class LibraryCallbacks(
@@ -699,6 +700,11 @@ fun SmartPlaylistDetailScreen(kind: SmartPlaylistKind, viewModel: LibraryViewMod
             }
         } } else null,
         emptyText = if (cachedTab) "Songs you play all the way through stay here and play without internet." else "No songs here yet",
+        emptyIcon = when (kind) {
+            SmartPlaylistKind.LIKED -> EmptyIcons.Star
+            SmartPlaylistKind.DOWNLOADED -> EmptyIcons.Download
+            SmartPlaylistKind.TELEGRAM -> EmptyIcons.Telegram
+        },
         songSubtitle = if (cachedTab) { song -> cachedSongs?.sizes?.get(song.telegramMessageId)?.let { "${song.artist} · ${size(it)}" } } else null,
         onRemoveFromCache = if (cachedTab) { song ->
             scope.launch {
@@ -826,6 +832,7 @@ private fun PlaylistLikePage(
     // Rows above the songs.
     listHeader: (LazyListScope.() -> Unit)? = null,
     emptyText: String = "No songs here yet",
+    emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = EmptyIcons.Note,
     // A song's second line, when it isn't just its artist (null: the artist).
     songSubtitle: ((SongEntity) -> String?)? = null,
     // Set on the Cached list: the song card offers Remove from Cache.
@@ -895,6 +902,7 @@ private fun PlaylistLikePage(
         callbacks = callbacks,
         indexKey = if (showIndex && byTitle) { song -> song.title } else null,
         emptyText = emptyText,
+        emptyIcon = emptyIcon,
         menuEnd = menuEnd,
         menu = { close ->
             menu(close)
@@ -1044,7 +1052,7 @@ internal fun SectionHeader(title: String, onMore: (() -> Unit)?) {
             modifier = Modifier.weight(1f, fill = false))
         if (onMore != null) {
             Spacer(Modifier.width(4.dp))
-            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = ink.copy(alpha = 0.55f), modifier = Modifier.size(26.dp))
+            Icon(com.abn3li.telemusic.ui.theme.MenuIcons.Chevron, null, tint = ink.copy(alpha = 0.55f), modifier = Modifier.size(26.dp))
         }
     }
 }
@@ -1080,6 +1088,7 @@ internal fun CollectionDetailPage(
     // Under the Play / Shuffle buttons.
     heroFooter: (@Composable ColumnScope.() -> Unit)? = null,
     emptyText: String = "No songs here yet",
+    emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = EmptyIcons.Note,
     coverHero: Boolean = false,
     body: LazyListScope.(shown: List<SongEntity>, searching: Boolean) -> Unit
 ) {
@@ -1104,6 +1113,7 @@ internal fun CollectionDetailPage(
     loaded = loaded,
     onBack = { if (editing.active) editing.cancel() else callbacks.onBack() },
     emptyText = emptyText,
+    emptyIcon = emptyIcon,
     matches = { song, query -> song.title.contains(query, true) || song.artist.contains(query, true) || song.album.orEmpty().contains(query, true) },
     favorite = favorite,
     onFavorite = onFavorite,
@@ -1189,6 +1199,7 @@ internal fun <T> DetailPageScaffold(
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     indexKey: ((T) -> String)? = null,
     emptyText: String = "No songs here yet",
+    emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = EmptyIcons.Note,
     // False when the page has other content below (an artist's album shelves): no empty-list
     // message over it. An in-page search with no matches still says "No results".
     showEmptyText: Boolean = true,
@@ -1429,15 +1440,9 @@ internal fun <T> DetailPageScaffold(
             }
             if (loaded && shown.isEmpty() && (searching || showEmptyText)) {
                 item("empty") {
-                    Text(
-                        if (searching) "No results" else emptyText,
-                        color = ink.copy(alpha = 0.55f),
-                        fontSize = 15.sp,
-                        // Under the centred cover, the line sits in the middle too.
-                        textAlign = if (coverHero) TextAlign.Center else null,
-                        modifier = Modifier.then(if (coverHero) Modifier.fillMaxWidth() else Modifier)
-                            .padding(horizontal = 24.dp, vertical = 16.dp)
-                    )
+                    // Close under the page's picture and buttons.
+                    if (searching) EmptyMessage("No results", EmptyIcons.Search, space = 40.dp)
+                    else EmptyMessage(emptyText, emptyIcon, space = 40.dp)
                 }
             }
             if (!loaded) holdPlace(place)

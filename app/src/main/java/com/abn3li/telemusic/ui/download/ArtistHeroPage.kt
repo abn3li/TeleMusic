@@ -112,6 +112,8 @@ import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.theme.MenuIcons
 import com.abn3li.telemusic.ui.library.pressIn
+import com.abn3li.telemusic.ui.library.EmptyMessage
+import com.abn3li.telemusic.ui.theme.EmptyIcons
 
 /**
  * An artist's page: their photo fills the top of the screen (behind the
@@ -752,7 +754,7 @@ internal fun heroTopInset(): Dp =
 /** An in-page search that matched nothing. */
 @Composable
 internal fun NoResults() {
-    Text("No results", color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+    EmptyMessage("No results", EmptyIcons.Search, space = 40.dp)
 }
 
 

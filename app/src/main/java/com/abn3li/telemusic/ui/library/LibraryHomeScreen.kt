@@ -375,13 +375,17 @@ fun LibraryHomeScreen(
         }
         if (shown.isEmpty()) {
             item("empty") {
-                Text(when (filter) {
+                EmptyMessage(when (filter) {
                     null -> "Songs and playlists you add appear here."
                     LibraryFilter.ARTISTS -> "Artists you follow appear here. Open an artist and tap ••• then Follow."
                     LibraryFilter.ALBUMS -> "Albums you add appear here. Open an album and tap ••• then Add to Library."
                     else -> "Nothing here yet."
-                },
-                    color = ink.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+                }, when (filter) {
+                    LibraryFilter.ARTISTS -> EmptyIcons.Artist
+                    LibraryFilter.ALBUMS -> EmptyIcons.Album
+                    LibraryFilter.PLAYLISTS -> EmptyIcons.Queue
+                    null -> EmptyIcons.Note
+                })
             }
         }
         if (grid) {

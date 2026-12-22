@@ -41,8 +41,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.abn3li.telemusic.ui.library.rowEntrance
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -79,6 +77,8 @@ import com.abn3li.telemusic.ui.message.AppMessages
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.library.pressIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.abn3li.telemusic.ui.library.EmptyMessage
+import com.abn3li.telemusic.ui.theme.EmptyIcons
 
 /**
  * One YouTube page - an album, playlist, chart or artist opened from Discovery or search, laid
@@ -341,12 +341,7 @@ fun BrowseCollectionScreen(
         if (state.isLoading) item("loading") { CenteredSpinner() }
         if (!state.isLoading && tracks.isEmpty()) {
             item("empty") {
-                Text(
-                    state.errorMessage ?: "Nothing here",
-                    color = ink.copy(alpha = 0.55f),
-                    fontSize = 15.sp,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-                )
+                EmptyMessage(state.errorMessage ?: "Nothing here", if (state.errorMessage != null) EmptyIcons.About else EmptyIcons.Note, space = 40.dp)
             }
         }
         if (progress != null) {

@@ -55,6 +55,7 @@ import com.abn3li.telemusic.ui.library.DestructiveRed
 import com.abn3li.telemusic.ui.library.GroupLabelColor
 import com.abn3li.telemusic.ui.library.SwipeToPlayNext
 import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.EmptyIcons
 
 /** The Search tab's paste-a-link dialog, wired to [viewModel]: a YouTube playlist link is pinned into
  * Discovery, a Spotify link is imported into the Library. */
@@ -159,9 +160,7 @@ internal fun CenteredSpinner() {
 
 @Composable
 internal fun CenteredMessage(text: String) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = GroupLabelColor, fontSize = 15.sp)
-    }
+    com.abn3li.telemusic.ui.library.EmptyMessage(text, if (text.startsWith("Couldn't")) EmptyIcons.About else EmptyIcons.Search)
 }
 
 
