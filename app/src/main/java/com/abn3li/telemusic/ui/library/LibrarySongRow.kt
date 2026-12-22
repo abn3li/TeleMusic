@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
+import com.abn3li.telemusic.ui.theme.secondInk
 import androidx.compose.ui.draw.alpha
 import com.abn3li.telemusic.ui.theme.appFontFamily
 import com.abn3li.telemusic.ui.theme.LocalPalette
@@ -276,7 +277,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
                         }
                         if (marks.isNotEmpty()) Spacer(Modifier.width(4.dp))
-                        Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = if (likeTrackRows) TextUnit.Unspecified else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else secondInk(0.5f), fontSize = 13.sp, lineHeight = if (likeTrackRows) TextUnit.Unspecified else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

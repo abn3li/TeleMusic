@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
+import com.abn3li.telemusic.ui.theme.secondInk
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -1218,10 +1219,6 @@ internal fun <T> DetailPageScaffold(
     val fixedHeroPx = with(LocalDensity.current) { heroHeight.toPx() }
     var heroHeightPx by remember(fixedHeroPx) { androidx.compose.runtime.mutableFloatStateOf(fixedHeroPx) }
     val coverSize = (configuration.screenWidthDp.dp * 0.75f).coerceIn(200.dp, 320.dp)
-    // A coloured playlist page fades from a lighter shade of its colour at the top to a deeper one below.
-    val pagePaper = paper
-    val fadeTop = remember(pagePaper, coverHero, tinted) { if (coverHero && tinted) pagePaper.atLightness { (it + 0.14f).coerceAtMost(0.44f) } else pagePaper }
-    val fadeBottom = remember(pagePaper, coverHero, tinted) { if (coverHero && tinted) pagePaper.atLightness { it * 0.55f } else pagePaper }
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     // Where the list was when the page was left, if it's being come back to.
@@ -1297,7 +1294,7 @@ internal fun <T> DetailPageScaffold(
                 )
                 layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
             }
-            .then(if (coverHero && tinted) Modifier.background(Brush.verticalGradient(listOf(pagePaper, fadeBottom))) else Modifier.background(paper))
+            .background(paper)
     ) {
         val barsLayer = remember { PlayingBarsLayer() }
         val entrance = rememberRowEntrance()
@@ -1326,10 +1323,9 @@ internal fun <T> DetailPageScaffold(
                         }
                     }.clipToBounds().graphicsLayer { alpha = heroAlpha.value }) {
                         if (coverHero) Box(
-                            // A little light from above, as if the cover glowed onto the page.
-                            Modifier.matchParentSize().background(
-                                if (tinted) Brush.verticalGradient(0f to fadeTop, 1f to pagePaper)
-                                else Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
+                            // A coloured page is one flat colour; a plain one gets a little light from above.
+                            if (tinted) Modifier else Modifier.matchParentSize().background(
+                                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
                             )
                         ) else {
                         Box(
@@ -1402,7 +1398,7 @@ internal fun <T> DetailPageScaffold(
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     subtitle,
-                                    color = ink,
+                                    color = secondInk(1f),
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
@@ -1414,7 +1410,7 @@ internal fun <T> DetailPageScaffold(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 detailLine,
-                                color = ink.copy(alpha = 0.6f),
+                                color = secondInk(0.6f),
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,
                                 textAlign = TextAlign.Center,

@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
+import com.abn3li.telemusic.ui.theme.secondInk
 import androidx.compose.foundation.layout.offset
 import com.abn3li.telemusic.ui.download.youtubeTrackActions
 import com.abn3li.telemusic.ui.download.youtubeCollectionActions
@@ -1033,7 +1034,7 @@ private data class HomeCoverEntry(val artwork: String?, val title: String, val s
 private fun CoverCaption(entry: HomeCoverEntry, current: Boolean, top: Dp) {
     Text(entry.title, color = if (current) AppAccent else ink.copy(alpha = 0.9f), fontSize = 13.sp, lineHeight = 17.sp,
         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = top).oneLine(17.sp, 13.sp))
-    if (!entry.subtitle.isNullOrBlank()) Text(entry.subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.55f),
+    if (!entry.subtitle.isNullOrBlank()) Text(entry.subtitle, color = if (current) AppAccent.copy(alpha = 0.75f) else secondInk(0.55f),
         fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.oneLine(16.sp, 13.sp))
 }
 

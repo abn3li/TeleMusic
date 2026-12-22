@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.download
 
+import com.abn3li.telemusic.ui.theme.secondInk
 import com.abn3li.telemusic.ui.library.pressScale
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,7 +70,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
 import com.abn3li.telemusic.ui.library.drawBarDisc
 import androidx.compose.ui.graphics.Brush
-import com.abn3li.telemusic.ui.library.atLightness
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -318,9 +318,6 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
     // A cover hero is as tall as what it holds: measured once it's laid out.
     var heroPx by remember(fixedHeroPx) { mutableFloatStateOf(fixedHeroPx) }
     val coverSize = (LocalConfiguration.current.screenWidthDp.dp * 0.75f).coerceIn(200.dp, 320.dp)
-    // A coloured playlist page fades from a lighter shade of its colour at the top to a deeper one below.
-    val fadeTop = remember(tint, coverHero, tinted) { if (coverHero && tinted) tint.atLightness { (it + 0.14f).coerceAtMost(0.44f) } else tint }
-    val fadeBottom = remember(tint, coverHero, tinted) { if (coverHero && tinted) tint.atLightness { it * 0.55f } else tint }
     val listState = rememberLazyListState()
     // Where the list was when the page was left, if it's being come back to.
     val place = remember { listState.firstVisibleItemIndex }
@@ -362,7 +359,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                 )
                 layout(placeable.width, constraints.maxHeight) { placeable.place(0, -extra) }
             }
-            .then(if (coverHero && tinted) Modifier.background(Brush.verticalGradient(listOf(tint, fadeBottom))) else Modifier.background(tint))
+            .background(tint)
     ) {
         val barsLayer = remember { PlayingBarsLayer() }
         val entrance = com.abn3li.telemusic.ui.library.rememberRowEntrance()
@@ -380,10 +377,9 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                     else Modifier.height(heroHeight)
                 ).clipToBounds()) {
                     if (coverHero) Box(
-                        // A little light from above, as if the cover glowed onto the page.
-                        Modifier.matchParentSize().background(
-                            if (tinted) Brush.verticalGradient(0f to fadeTop, 1f to tint)
-                            else Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
+                        // A coloured page is one flat colour; a plain one gets a little light from above.
+                        if (tinted) Modifier else Modifier.matchParentSize().background(
+                            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.7f to Color.Transparent)
                         )
                     ) else {
                     Box(
@@ -472,7 +468,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 subtitle,
-                                color = pageInk,
+                                color = secondInk(1f),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
@@ -484,7 +480,7 @@ com.abn3li.telemusic.ui.library.ArtworkTintedPage(
                         // A playlist's line keeps its place while it loads, so the buttons don't jump down when it arrives.
                         if (!detail.isNullOrBlank() || coverHero) {
                             Spacer(Modifier.height(4.dp))
-                            Text(detail.orEmpty(), color = pageInk.copy(alpha = 0.6f), fontSize = 15.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(detail.orEmpty(), color = secondInk(0.6f), fontSize = 15.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fadeBeforeBar(barBottom))
                         }
                         Spacer(Modifier.height(24.dp))
@@ -657,11 +653,11 @@ private fun LatestReleaseCard(item: BrowseCollection, onClick: () -> Unit) {
     ) {
         Thumbnail(item.thumbnailUrl, Modifier.size(92.dp), corner = 12, requestPx = 300)
         Column(Modifier.padding(start = 16.dp)) {
-            Text("LATEST RELEASE", color = ink.copy(alpha = 0.55f), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            Text("LATEST RELEASE", color = secondInk(0.55f), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Spacer(Modifier.height(4.dp))
             Text(item.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             item.subtitle?.let {
-                Text(it, color = ink.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it, color = secondInk(0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

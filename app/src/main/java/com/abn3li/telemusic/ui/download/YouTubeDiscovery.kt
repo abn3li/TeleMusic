@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.download
 
+import com.abn3li.telemusic.ui.theme.secondInk
 import com.abn3li.telemusic.ui.library.sayNotKept
 import androidx.compose.ui.draw.alpha
 import com.abn3li.telemusic.ui.library.LocalCollectionPlayback
@@ -143,7 +144,7 @@ internal fun TrackResultRow(
                     androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
                 }
                 com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.YouTubeMark)
-                Text(artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(artist, color = if (current) AppAccent.copy(alpha = 0.75f) else secondInk(0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         // The same ••• as a library song: Download is in its menu.

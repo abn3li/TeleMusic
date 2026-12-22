@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The colour an album, playlist or artist page takes from its artwork: the
- * artwork's main colour, deepened so white text reads on it. Worked out once per artwork from a
+ * artwork's main colour, set deep so white text reads on it. Worked out once per artwork from a
  * tiny copy and kept on the phone, so every later visit opens on it.
  */
 internal object ArtworkTints {
@@ -44,7 +44,10 @@ internal object ArtworkTints {
 
     /** Starts reading the kept colours, so they're there when the first page opens. */
     fun init(context: android.content.Context) {
-        saved = context.getSharedPreferences("artwork_tints", android.content.Context.MODE_PRIVATE)
+        // Named anew when the colours are picked another way; the old ones are of no use.
+        saved = context.getSharedPreferences("page_tints", android.content.Context.MODE_PRIVATE)
+        if (java.io.File(context.dataDir, "shared_prefs/artwork_tints.xml").exists())
+            kotlin.concurrent.thread { context.deleteSharedPreferences("artwork_tints") }
     }
 
     private fun keyOf(urls: List<String>) = urls.joinToString("|") { pictureId(it) }
@@ -111,12 +114,16 @@ internal object ArtworkTints {
         return Color(argb)
     }
 
-    /** The artwork's strongest colour: colourful pixels are grouped by hue and the heaviest
-     * group wins, so a cover with red and blue gives red or blue, not the brown between them.
-     * Mostly grey artwork keeps its plain average. Then set to a depth where white text stays clear. */
+    /**
+     * The colour most of the artwork is made of, set to one deep tone: the covers stand out on it
+     * and white text stays clear. A colour counts by how much of the picture it covers and how clearly
+     * it's seen there, so a dull brown doesn't win over a plain red. Artwork with no colour to speak
+     * of gives a plain grey, never an invented tint.
+     */
     private fun pageColorOf(bitmaps: List<Bitmap>): Int {
         val bins = 18
-        val binR = DoubleArray(bins); val binG = DoubleArray(bins); val binB = DoubleArray(bins); val binW = DoubleArray(bins)
+        val binR = DoubleArray(bins); val binG = DoubleArray(bins); val binB = DoubleArray(bins); val binN = IntArray(bins)
+        val binSeen = DoubleArray(bins)
         var plainR = 0.0; var plainG = 0.0; var plainB = 0.0; var count = 0
         val hsl = FloatArray(3)
         for (bitmap in bitmaps) {
@@ -126,39 +133,41 @@ internal object ArtworkTints {
                 if ((p ushr 24) < 200) continue
                 val pr = (p shr 16) and 0xFF; val pg = (p shr 8) and 0xFF; val pb = p and 0xFF
                 plainR += pr; plainG += pg; plainB += pb; count++
+                // Black, white and grey to the eye, whatever hue the numbers give them.
+                val seen = maxOf(pr, pg, pb) - minOf(pr, pg, pb)
+                if (seen < VISIBLE_COLOUR) continue
                 ColorUtils.RGBToHSL(pr, pg, pb, hsl)
-                if (hsl[1] < 0.18f || hsl[2] < 0.10f || hsl[2] > 0.92f) continue
-                val w = hsl[1] * hsl[1] * (1.0 - kotlin.math.abs(hsl[2] - 0.5) * 1.4)
                 val bin = ((hsl[0] / 360f) * bins).toInt().coerceIn(0, bins - 1)
-                binR[bin] += pr * w; binG[bin] += pg * w; binB[bin] += pb * w; binW[bin] += w
+                binR[bin] += pr.toDouble(); binG[bin] += pg.toDouble(); binB[bin] += pb.toDouble(); binN[bin]++
+                binSeen[bin] += seen.toDouble()
             }
         }
-        // A hue's weight counts its neighbours a little, so a colour split across two bins still wins.
-        var best = -1; var bestScore = 0.0; var total = 0.0
-        for (i in 0 until bins) {
-            total += binW[i]
-            val score = binW[i] + 0.5 * (binW[(i + 1) % bins] + binW[(i + bins - 1) % bins])
-            if (score > bestScore) { bestScore = score; best = i }
+        if (count == 0) return ColorUtils.HSLToColor(floatArrayOf(0f, 0f, GREY_DEPTH))
+        // A hue counts with its neighbours, so a colour split across two groups still wins.
+        fun around(i: Int) = binN[i] + binN[(i + 1) % bins] + binN[(i + bins - 1) % bins]
+        val best = (0 until bins).maxBy { binSeen[it] + 0.5 * (binSeen[(it + 1) % bins] + binSeen[(it + bins - 1) % bins]) }
+        if (binN[best] > 0 && around(best) >= count * ENOUGH_COLOUR) {
+            val n = binN[best]
+            ColorUtils.RGBToHSL((binR[best] / n).toInt(), (binG[best] / n).toInt(), (binB[best] / n).toInt(), hsl)
+            hsl[1] = hsl[1].coerceIn(0.26f, 0.55f)
+            hsl[2] = COLOUR_DEPTH
+            // Green and yellow look brighter than red or blue at the same depth: taken down to match.
+            while (ColorUtils.calculateLuminance(ColorUtils.HSLToColor(hsl)) > BRIGHTEST && hsl[2] > 0.08f) hsl[2] -= 0.005f
+        } else {
+            ColorUtils.RGBToHSL((plainR / count).toInt(), (plainG / count).toInt(), (plainB / count).toInt(), hsl)
+            hsl[1] = hsl[1].coerceAtMost(0.08f)
+            hsl[2] = GREY_DEPTH
         }
-        // How much colour the artwork has: plenty (a bold cover), a little (a soft photo - blonde
-        // hair, skin, a warm room), or none (black and white).
-        val colour = if (count > 0) total / count else 0.0
-        val colourful = colour > 0.03
-        val soft = !colourful && colour > 0.003
-        val (fr, fg, fb) = when {
-            (colourful || soft) && best >= 0 && binW[best] > 0.0 -> Triple(binR[best] / binW[best], binG[best] / binW[best], binB[best] / binW[best])
-            count > 0 -> Triple(plainR / count, plainG / count, plainB / count)
-            else -> Triple(40.0, 40.0, 46.0)
-        }
-        ColorUtils.RGBToHSL(fr.toInt(), fg.toInt(), fb.toInt(), hsl)
-        hsl[1] = when {
-            colourful -> hsl[1].coerceIn(0.38f, 0.68f)
-            soft -> hsl[1].coerceIn(0.24f, 0.40f)
-            else -> hsl[1].coerceAtMost(0.12f)
-        }
-        hsl[2] = hsl[2].coerceIn(0.17f, 0.28f)
         return ColorUtils.HSLToColor(hsl)
     }
+
+    // How far apart a pixel's channels are before it looks coloured, out of 255.
+    private const val VISIBLE_COLOUR = 28
+    // How much of the artwork one colour has to cover to be the page's.
+    private const val ENOUGH_COLOUR = 0.14
+    private const val COLOUR_DEPTH = 0.14f
+    private const val GREY_DEPTH = 0.11f
+    private const val BRIGHTEST = 0.019
 }
 
 /** The dark palette on a page coloured [tint]: cards, dividers and text sit on that colour. */
@@ -171,7 +180,16 @@ internal fun tintedPalette(tint: Color): AppPalette = DarkPalette.copy(
     groupedBackground = tint,
     groupedCard = Color.White.copy(alpha = 0.10f).compositeOver(tint),
     glassTint = tint,
+    second = secondLineOn(tint),
 )
+
+/** A pale tint of the page's own hue for its second lines; near white on a grey page. */
+private fun secondLineOn(tint: Color): Color {
+    val hsl = FloatArray(3).also { ColorUtils.colorToHSL(tint.toArgb(), it) }
+    hsl[1] = if (hsl[1] < 0.12f) hsl[1] else hsl[1].coerceIn(0.22f, 0.42f)
+    hsl[2] = 0.76f
+    return Color(ColorUtils.HSLToColor(hsl))
+}
 
 /** One name for a picture whatever size its link asks for; a file on the phone also by when it was
  * written, as a new picture can take the same name. */
@@ -316,13 +334,4 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBarDisc(collap
         drawRect(Color.White.copy(alpha = 0.14f * over))
     }
     if (over < 1f) drawRect(ink.copy(alpha = 0.08f * (1f - over)))
-}
-
-/** This colour at another lightness, its hue and saturation kept: the lighter top and deeper
- * bottom of a playlist page's fade. */
-internal fun Color.atLightness(lightness: (Float) -> Float): Color {
-    val hsl = FloatArray(3)
-    ColorUtils.colorToHSL(android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt()), hsl)
-    hsl[2] = lightness(hsl[2]).coerceIn(0f, 1f)
-    return Color(ColorUtils.HSLToColor(hsl))
 }

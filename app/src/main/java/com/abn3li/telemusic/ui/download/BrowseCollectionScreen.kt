@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.download
 
+import com.abn3li.telemusic.ui.theme.secondInk
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.LaunchedEffect
 import com.abn3li.telemusic.ui.library.LibrarySortMenu
@@ -165,7 +166,7 @@ fun BrowseCollectionScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(collection.title, color = ink.copy(alpha = 0.9f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     collection.subtitle?.let {
-                        Text(it, color = ink.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = secondInk(0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -393,7 +394,7 @@ fun BrowseCollectionScreen(
             item("album_footer") {
                 // More by is fetched only once someone reaches the end of the album.
                 LaunchedEffect(Unit) { viewModel.loadMoreBy() }
-                if (lines.isNotEmpty()) Text(lines.joinToString("\n"), color = ink.copy(alpha = 0.55f), fontSize = 13.sp, lineHeight = 18.sp,
+                if (lines.isNotEmpty()) Text(lines.joinToString("\n"), color = secondInk(0.55f), fontSize = 13.sp, lineHeight = 18.sp,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
             }
             if (state.moreBy.isNotEmpty()) {
@@ -617,7 +618,7 @@ private fun BrowseCardLabels(title: String, subtitle: String?, centered: Boolean
         subtitle?.let {
             Text(
                 it,
-                color = ink.copy(alpha = 0.6f),
+                color = secondInk(0.6f),
                 fontSize = 13.sp,
                 lineHeight = CardSubtitleLineHeight,
                 maxLines = 1,

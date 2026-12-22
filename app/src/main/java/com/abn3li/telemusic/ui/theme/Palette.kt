@@ -42,6 +42,8 @@ data class AppPalette(
     /** The frosted bars' colour on this page; null keeps the theme's own glass. A page coloured
      * from its artwork sets its colour here, so the bars blend into it instead of darkening it. */
     val glassTint: Color? = null,
+    /** Second lines (an artist under a title) on a page coloured from its artwork; null fades [ink]. */
+    val second: Color? = null,
 ) {
     /** This palette for a Settings-style page of grouped cards. */
     fun groupedPage(): AppPalette = copy(background = groupedBackground, field = groupedCard)
@@ -79,6 +81,10 @@ val LocalPalette = staticCompositionLocalOf { DarkPalette }
 /** Main text/icon colour of the current theme. */
 internal val ink: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.ink
+
+/** Second lines: the page's own pale tint, else the text colour at [alpha]. */
+@Composable @ReadOnlyComposable
+internal fun secondInk(alpha: Float): Color = LocalPalette.current.let { it.second ?: it.ink.copy(alpha = alpha) }
 
 /** Page background of the current theme. */
 internal val paper: Color
