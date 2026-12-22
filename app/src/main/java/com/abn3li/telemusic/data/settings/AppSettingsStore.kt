@@ -42,7 +42,7 @@ data class PlayerEffects(
     val animatedBackground: Boolean = true,
     val animatedCovers: Boolean = true,
     val animatedCoversOnMobileData: Boolean = false,
-    // Experimental: the cover page shows the song on a spinning record.
+    // The Vinyl player style: the cover page shows the song on a spinning record.
     val vinylPlayer: Boolean = false
 )
 

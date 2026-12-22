@@ -417,23 +417,29 @@ fun SettingsScreen(
                 }
             }
             SettingsPage.PLAYER -> LargeTitleList(title = "Player", onBack = ::closePage, grouped = true) {
-                item("background") {
-                    GroupHeader("Background")
+                item("style") {
+                    GroupHeader("Player Style")
+                    GroupCard {
+                        PlayerStylePicker(playerEffects.vinylPlayer) { vinyl -> app.settingsStore.updatePlayerEffects { it.copy(vinylPlayer = vinyl) } }
+                    }
+                }
+                item("effects") {
+                    GroupHeader("Effects")
                     GroupCard {
                         GroupRow(
                             title = "Animated Background",
                             icon = { GroupIcon(SmallIcons.Picture, TilePurple) },
                             trailing = { GroupSwitch(playerEffects.animatedBackground, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedBackground = on) } }) }
                         )
-                    }
-                }
-                item("covers") {
-                    GroupHeader("Animated Covers")
-                    GroupCard {
+                        GroupDivider(start = 57.dp)
+                        // The record shows no clips. The choice is kept for when Classic is back.
+                        val classic = !playerEffects.vinylPlayer
                         GroupRow(
                             title = "Animated Covers",
+                            desc = if (classic) null else "Only with Classic",
+                            enabled = classic,
                             icon = { GroupIcon(SmallIcons.Video, TileOrange) },
-                            trailing = { GroupSwitch(playerEffects.animatedCovers, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedCovers = on) } }) }
+                            trailing = { GroupSwitch(playerEffects.animatedCovers, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedCovers = on) } }, enabled = classic) }
                         )
                         // Belongs to Animated Covers, so it sits under it like Translate To does.
                         AnimatedVisibility(playerEffects.animatedCovers) {
@@ -441,24 +447,14 @@ fun SettingsScreen(
                                 GroupDivider(start = 57.dp)
                                 GroupRow(
                                     title = "Use Mobile Data",
+                                    enabled = classic,
                                     icon = { Spacer(Modifier.size(29.dp)) },
-                                    trailing = { GroupSwitch(playerEffects.animatedCoversOnMobileData, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedCoversOnMobileData = on) } }) }
+                                    trailing = { GroupSwitch(playerEffects.animatedCoversOnMobileData, { on -> app.settingsStore.updatePlayerEffects { it.copy(animatedCoversOnMobileData = on) } }, enabled = classic) }
                                 )
                             }
                         }
                     }
-                    SettingsNote("The song is looked up on Apple Music, Tidal and a community list. Effects use more battery.")
-                }
-                item("experimental") {
-                    GroupHeader("Experimental")
-                    GroupCard {
-                        GroupRow(
-                            title = "Vinyl Player",
-                            icon = { GroupIcon(SmallIcons.Album, TileGrey) },
-                            trailing = { GroupSwitch(playerEffects.vinylPlayer, { on -> app.settingsStore.updatePlayerEffects { it.copy(vinylPlayer = on) } }) }
-                        )
-                    }
-                    SettingsNote("The song plays on a spinning record. Still being worked on, so it may change.")
+                    SettingsNote("Animated covers are looked up on Apple Music, Tidal and a community list. Effects use more battery.")
                 }
             }
             SettingsPage.LYRICS -> LargeTitleList(title = "Lyrics", onBack = ::closePage, grouped = true) {

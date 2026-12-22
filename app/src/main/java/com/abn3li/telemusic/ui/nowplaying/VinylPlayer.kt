@@ -85,7 +85,7 @@ private const val SPIN_DEG_PER_SEC = 200f
 private const val SPIN_EASE = 3.2f
 
 /**
- * Experimental cover page: the song on a record that turns while it plays, a tonearm that sets
+ * The Vinyl player style's cover page: the song on a record that turns while it plays, a tonearm that sets
  * down on play and lifts on pause, the controls in a column on the right.
  *
  * The record is drawn once and only its layer turns, so a playing frame redraws nothing. The

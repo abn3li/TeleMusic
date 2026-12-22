@@ -190,7 +190,7 @@ internal fun GroupValue(text: String?, showChevron: Boolean = true) {
 @Composable
 internal fun GroupSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val haptics = LocalHapticFeedback.current
-    val track by animateColorAsState(if (checked) AppAccent else if (LocalPalette.current.isLight) Color(0xFFE9E9EA) else Color(0xFF39393D), label = "switchTrack")
+    val track by animateColorAsState(if (checked && enabled) AppAccent else if (LocalPalette.current.isLight) Color(0xFFE9E9EA) else Color(0xFF39393D), label = "switchTrack")
     val thumbOffset by animateDpAsState(
         if (checked) 20.dp else 0.dp,
         spring(dampingRatio = 0.65f, stiffness = 500f),
