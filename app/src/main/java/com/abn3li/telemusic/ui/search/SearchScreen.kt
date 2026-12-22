@@ -152,8 +152,12 @@ import com.abn3li.telemusic.ui.library.sayNotKept
 import com.abn3li.telemusic.ui.theme.secondInk
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import com.abn3li.telemusic.ui.library.SkeletonGroup
 
 private const val YOUTUBE_SEARCH_DELAY_MS = 700L
+// The steps new results come in by: the best match, two songs, the rest of the songs, the shelves.
+private const val RESULT_STEPS = 3
 private const val SEARCH_SHELF_PREVIEW_LIMIT = 7
 private val ResultsHeaderHeight = 112.dp
 // The filter buttons under the switch, and the space over them.
@@ -367,6 +371,13 @@ private fun ResultsScreen(
 ) {
     val context = LocalContext.current
     val loading = state.isSearching || state.searchedQuery != state.query.trim()
+    // Results that arrive on screen are built over a few frames, top first: all at once they held the
+    // screen for three. Coming back to them shows everything at once, so the place in the list is kept.
+    var resultStep by remember { mutableIntStateOf(if (loading) 0 else RESULT_STEPS) }
+    LaunchedEffect(loading) {
+        if (loading) resultStep = 0
+        else while (resultStep < RESULT_STEPS) { withFrameNanos { }; resultStep++ }
+    }
     val pagerState = rememberPagerState(
         initialPage = if (source == SearchSource.YOUTUBE) 0 else 1,
         pageCount = { SearchSource.entries.size }
@@ -421,7 +432,7 @@ private fun ResultsScreen(
                 // The open keyboard covers the mini player, so it takes the mini player's place.
                 bottom = maxOf(LocalMiniPlayerInset.current, with(density) { keyboardPx.toDp() }) + 24.dp)) {
                 if (!hasQuery) searchStart(page, start, openCollection)
-                else if (page == 0) youtubeResults(section, state, loading, onSection, openCollection, play, playNext, download, callbacks.onTogglePlayPause)
+                else if (page == 0) youtubeResults(section, state, loading, resultStep, onSection, openCollection, play, playNext, download, callbacks.onTogglePlayPause)
                 else libraryResults(section, library, actions, callbacks, onSection, openPlaylist) { saved ->
                     // Offline, a saved album or artist opens the Library's own page instead.
                     val online = com.abn3li.telemusic.ui.library.LibraryFollows.isOnline(context)
@@ -589,7 +600,7 @@ private fun ResultsHeader(query: String, source: SearchSource, section: ResultSe
     }
 }
 
-private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeDownloadUiState, loading: Boolean,
+private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeDownloadUiState, loading: Boolean, step: Int,
     show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit, play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit, togglePlay: () -> Unit) {
     state.actionError?.let { item("action_error") { Text(it, color = DestructiveRed, fontSize = 15.sp, modifier = Modifier.padding(16.dp, 8.dp)) } }
     if (loading) { item("loading") { LoadingResults(section) }; return }
@@ -628,12 +639,14 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
             }
         }
     }
+    if (step < 1) return
     if (state.results.isNotEmpty()) {
         item("songs_header") { SectionHeader("Songs") { show(ResultSection.SONGS) } }
-        itemsIndexed(state.results.take(4), key = { index, it -> "song_preview_${index}_${it.videoId}" }) { index, song ->
+        itemsIndexed(state.results.take(if (step < 2) 2 else 4), key = { index, it -> "song_preview_${index}_${it.videoId}" }) { index, song ->
             YoutubeSongRow(song, state, play, playNext, download)
         }
     }
+    if (step < 3) return
     youtubeShelf("Albums", ResultSection.ALBUMS, state.albums, show, open)
     youtubeShelf("Artists", ResultSection.ARTISTS, state.artists, show, open)
     youtubeShelf("Playlists", ResultSection.PLAYLISTS, state.playlists, show, open)
@@ -787,7 +800,7 @@ private fun CollectionTopCard(value: BrowseCollection, onPlay: (() -> Unit)?, op
 @Composable
 private fun LoadingResults(section: ResultSection) {
     if (section != ResultSection.OVERVIEW) { SkeletonSongRows(8, round = section == ResultSection.ARTISTS); return }
-    Column {
+    SkeletonGroup { Column {
         Row(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LibraryFieldColor).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             SkeletonBlock(Modifier.size(92.dp), CircleShape)
@@ -802,7 +815,7 @@ private fun LoadingResults(section: ResultSection) {
             SkeletonBlock(Modifier.width(90.dp).height(22.dp))
         }
         SkeletonSongRows(4)
-    }
+    } }
 }
 
 /** What it is and whose: "Album • Linkin Park • 2010". */

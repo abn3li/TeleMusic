@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abn3li.telemusic.ui.theme.ink
 
+/** The light's place, 0 to 1, shared by the blocks of one [SkeletonGroup]. */
+private val LocalSkeletonSweep = staticCompositionLocalOf<State<Float>?> { null }
+
+@Composable
+private fun rememberSweep(): State<Float> = rememberInfiniteTransition(label = "skeleton").animateFloat(
+    0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "sweep"
+)
+
+/** Placeholders shown together: one sweep moves the light over all of them, so a screen full of
+ * blocks costs one animation instead of one each. */
+@Composable
+internal fun SkeletonGroup(content: @Composable () -> Unit) {
+    if (LocalSkeletonSweep.current != null) content()
+    else CompositionLocalProvider(LocalSkeletonSweep provides rememberSweep(), content = content)
+}
+
 /**
  * A grey block in the shape of what's still loading, with a soft light sweeping across it. The
  * sweep is read only while drawing, so nothing recomposes while it moves, and it stops the
@@ -43,9 +62,7 @@ import com.abn3li.telemusic.ui.theme.ink
 internal fun SkeletonBlock(modifier: Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
     val base = ink.copy(alpha = 0.07f)
     val light = ink.copy(alpha = 0.14f)
-    val sweep = rememberInfiniteTransition(label = "skeleton").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "sweep"
-    )
+    val sweep = LocalSkeletonSweep.current ?: rememberSweep()
     Box(
         modifier.clip(shape).drawWithCache {
             val span = size.width.coerceAtLeast(1f)
@@ -60,7 +77,7 @@ internal fun SkeletonBlock(modifier: Modifier, shape: Shape = RoundedCornerShape
 /** Song rows still loading: the same 64 dp rows, 52 dp artwork and margins as the rows that
  * replace them, so nothing moves when they arrive. */
 @Composable
-internal fun SkeletonSongRows(count: Int = 6, art: Dp = 52.dp, round: Boolean = false, modifier: Modifier = Modifier) {
+internal fun SkeletonSongRows(count: Int = 6, art: Dp = 52.dp, round: Boolean = false, modifier: Modifier = Modifier) = SkeletonGroup {
     val widths = floatArrayOf(0.62f, 0.48f, 0.7f, 0.55f, 0.4f, 0.66f, 0.5f, 0.58f)
     Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }) {
         repeat(count) { i ->
@@ -81,7 +98,7 @@ internal fun SkeletonSongRows(count: Int = 6, art: Dp = 52.dp, round: Boolean = 
 /** A shelf still loading: its header in the section header's own place (24 dp above, a 48 dp row,
  * 8 dp below) and a row of [tile] covers [gap] apart, the sizes of the shelf that replaces it. */
 @Composable
-internal fun SkeletonShelf(tile: Dp = 140.dp, gap: Dp = 16.dp, modifier: Modifier = Modifier) {
+internal fun SkeletonShelf(tile: Dp = 140.dp, gap: Dp = 16.dp, modifier: Modifier = Modifier) = SkeletonGroup {
     Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }) {
         Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).heightIn(min = 48.dp),
             contentAlignment = Alignment.CenterStart) {
@@ -103,7 +120,7 @@ internal fun SkeletonShelf(tile: Dp = 140.dp, gap: Dp = 16.dp, modifier: Modifie
 
 /** Square tiles three to a row, still loading (a mood's playlists). */
 @Composable
-internal fun SkeletonTileRows(rows: Int = 2, modifier: Modifier = Modifier) {
+internal fun SkeletonTileRows(rows: Int = 2, modifier: Modifier = Modifier) = SkeletonGroup {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(rows) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
