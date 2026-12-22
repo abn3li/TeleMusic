@@ -1,8 +1,20 @@
 package com.abn3li.telemusic.ui.navigation
 
 import com.abn3li.telemusic.ui.theme.appFontFamily
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -15,9 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -45,11 +54,13 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -64,6 +75,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.ui.library.CalmSpinner
 import com.abn3li.telemusic.ui.nowplaying.NowPlayingUiState
@@ -71,6 +83,7 @@ import com.abn3li.telemusic.ui.nowplaying.PlayerTransition
 import com.abn3li.telemusic.ui.nowplaying.CARD_BLEND
 import com.abn3li.telemusic.ui.nowplaying.DOCK_OVER_CARD
 import com.abn3li.telemusic.ui.theme.LocalPalette
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 internal val ClassicDockInset = 128.dp
@@ -373,9 +386,14 @@ private fun ClassicMiniPlayer(
     val latestPrevious by rememberUpdatedState(onPrevious)
     val latestState by rememberUpdatedState(state)
     val swipeTravel = remember { floatArrayOf(0f) }
+    // Which way the last swipe went, so the title leaves with the finger.
+    var forwards by remember { mutableStateOf(true) }
+    LaunchedEffect(song.telegramMessageId) { forwards = true }
     val drag = rememberDraggableState { delta -> swipeTravel[0] += delta }
     val density = LocalDensity.current
     val threshold = with(density) { 44.dp.toPx() }
+    val titleIn = with(density) { 18.dp.roundToPx() }
+    val titleOut = with(density) { 14.dp.roundToPx() }
     // A touch lights the glass and presses its content in, with a tick on the tap itself, so the
     // player answers the finger before it starts opening.
     val interaction = remember { MutableInteractionSource() }
@@ -411,7 +429,7 @@ private fun ClassicMiniPlayer(
             .clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.MusicNote, null, tint = ink.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
-            AsyncImage(song.displayArtwork, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            MiniCover(song.displayArtwork)
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)
             .draggable(drag, Orientation.Horizontal, onDragStopped = { velocity ->
@@ -421,6 +439,7 @@ private fun ClassicMiniPlayer(
                     com.abn3li.telemusic.crash.CrashTrail.note(if (forward) "Mini player swiped to next" else "Mini player swiped to previous")
                     if ((forward && latestState.hasNext) || (!forward && latestState.hasPrevious)) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        forwards = forward
                         if (forward) latestNext() else latestPrevious()
                     }
                 }
@@ -428,31 +447,116 @@ private fun ClassicMiniPlayer(
             })
             .miniRestingSpot(transition, press::value) { miniText = it }
             .graphicsLayer { alpha = if (transition?.textFlying?.invoke() == true) 0f else 1f }) {
-            Text(song.title, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                fontFamily = appFontFamily, letterSpacing = 0.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(song.artist.orEmpty(), color = ink.copy(alpha = 0.6f), fontSize = 11.sp,
-                fontFamily = appFontFamily, letterSpacing = 0.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AnimatedContent(
+                targetState = MiniTitle(song.telegramMessageId, song.title, song.artist.orEmpty()),
+                // A changed name of the same song is just shown.
+                contentKey = { it.songId },
+                transitionSpec = {
+                    val way = if (forwards) 1 else -1
+                    (fadeIn(tween(280, 90)) + slideInHorizontally(tween(280, 90)) { way * titleIn }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { -way * titleOut }) using null
+                },
+                modifier = Modifier.clipToBounds(),
+                label = "miniTitle"
+            ) { (_, title, artist) ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(title, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        fontFamily = appFontFamily, letterSpacing = 0.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp,
+                        fontFamily = appFontFamily, letterSpacing = 0.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
-        Box(Modifier.size(40.dp)
+        // Pause remains usable during buffering, including a quality upgrade.
+        val glyph = when {
+            state.isBuffering || state.loadingSongId == song.telegramMessageId -> null
+            state.isPlaying -> PlayerIcons.Pause
+            else -> PlayerIcons.Play
+        }
+        MiniButton(onPlayPause, Modifier
             .miniRestingSpot(transition, press::value) { miniPlay = it }
-            .graphicsLayer { alpha = if (transition?.playFlying?.invoke() == true) 0f else 1f }
-            .clickable(remember { MutableInteractionSource() }, indication = null) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPlayPause()
-            }, contentAlignment = Alignment.Center) {
-            // Pause remains usable during buffering, including a quality upgrade.
-            if (state.isBuffering || state.loadingSongId == song.telegramMessageId) {
-                CalmSpinner(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            } else Icon(if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                if (state.isPlaying) "Pause" else "Play", tint = ink, modifier = Modifier.size(32.dp))
+            .graphicsLayer { alpha = if (transition?.playFlying?.invoke() == true) 0f else 1f }) {
+            AnimatedContent(
+                targetState = glyph,
+                transitionSpec = {
+                    (scaleIn(tween(240), 0.3f) + fadeIn(tween(240))) togetherWith (scaleOut(tween(170), 0.3f) + fadeOut(tween(170))) using null
+                },
+                contentAlignment = Alignment.Center,
+                label = "miniPlayPause"
+            ) { shown ->
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    if (shown == null) CalmSpinner(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    else Icon(shown, if (shown === PlayerIcons.Pause) "Pause" else "Play", tint = ink, modifier = Modifier.size(32.dp))
+                }
+            }
         }
         if (!compact) Spacer(Modifier.width(8.dp))
-        if (!compact) Box(Modifier.size(40.dp)
-            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = state.hasNext,
-                onClick = onNext), contentAlignment = Alignment.Center) {
+        if (!compact) MiniButton({ forwards = true; onNext() }, enabled = state.hasNext) {
             Icon(PlayerIcons.Next, "Next", tint = ink.copy(alpha = if (state.hasNext) 1f else 0.35f),
                 modifier = Modifier.size(32.dp))
         }
     }
 }
+
+private data class MiniTitle(val songId: Long, val title: String, val artist: String)
+
+/** A mini-player button: it shrinks under the finger and springs back, with a tick, like the open
+ * player's own buttons. */
+@Composable
+private fun MiniButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed) 0.82f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "miniButton")
+    // The scale sits inside [modifier], whose measured place is the button at rest.
+    Box(modifier.size(40.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+        .clickable(interaction, indication = null, enabled = enabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick()
+        }, contentAlignment = Alignment.Center, content = content)
+}
+
+/** One cover in [MiniCover]'s stack. [ready] once its picture can be drawn (or can't load). */
+private class MiniCoverLayer(val url: String?, shown: Boolean) {
+    var ready by mutableStateOf(false)
+    val fade = Animatable(if (shown) 1f else 0f)
+}
+
+/**
+ * The mini player's cover. A new song's picture fades in over the last one once it has loaded;
+ * if it takes long, the last one leaves first, so the wrong cover doesn't stay up.
+ */
+@Composable
+private fun MiniCover(url: String?) {
+    val context = LocalContext.current
+    val layers = remember { mutableStateListOf(MiniCoverLayer(url, shown = true)) }
+    LaunchedEffect(url) { if (layers.last().url != url) layers.add(MiniCoverLayer(url, shown = false)) }
+    for (layer in layers) key(layer) {
+        fun dropOlder() { layers.removeRange(0, layers.indexOf(layer).coerceAtLeast(0)) }
+        LaunchedEffect(layer) {
+            if (layer.url.isNullOrEmpty()) { dropOlder(); return@LaunchedEffect }
+            delay(COVER_WAIT_MS)
+            if (!layer.ready) dropOlder()
+        }
+        if (layer.ready) LaunchedEffect(layer) {
+            layer.fade.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            dropOlder()
+        }
+        if (!layer.url.isNullOrEmpty()) AsyncImage(
+            // Its fade is this one, not the image loader's as well.
+            model = remember(layer) { ImageRequest.Builder(context).data(layer.url).crossfade(false).build() },
+            contentDescription = null, contentScale = ContentScale.Crop,
+            onSuccess = { layer.ready = true }, onError = { layer.ready = true; dropOlder() },
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val f = layer.fade.value
+                alpha = f
+                val grown = 1.12f - 0.12f * f
+                scaleX = grown; scaleY = grown
+            }
+        )
+    }
+}
+
+private const val COVER_WAIT_MS = 500L
