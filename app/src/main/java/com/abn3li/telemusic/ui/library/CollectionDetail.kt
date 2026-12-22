@@ -1616,16 +1616,14 @@ private fun DetailTopBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (favorite != null) {
+                        // Until it's tapped the star just shows how things stand: the songs are still
+                        // being read when the page opens, and that must not make it pop.
+                        var tapped by remember { mutableStateOf(false) }
                         Box(
-                            Modifier.size(34.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onFavorite),
+                            Modifier.size(34.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { tapped = true; onFavorite() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                if (favorite) TileIcons.StarFilled else TileIcons.Star,
-                                contentDescription = "Favorite",
-                                tint = if (favorite) AppAccent else barInk,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            StarMark(favorite, of = if (tapped) null else favorite, "Favorite", if (favorite) AppAccent else barInk, 22.dp)
                         }
                         if (menu != null) {
                             Spacer(Modifier.width(1.dp).height(18.dp).background(barInk.copy(alpha = 0.25f)))

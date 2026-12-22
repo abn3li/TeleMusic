@@ -77,6 +77,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.library.StarMark
 
 // 33⅓ turns a minute.
 private const val SPIN_DEG_PER_SEC = 200f
@@ -466,7 +467,8 @@ private fun VinylControls(
         }
         val favorite = state.song?.isFavorite == true
         VinylButton(if (favorite) PlayerIcons.StarFilled else PlayerIcons.Star,
-            if (favorite) "Remove from favorites" else "Add to favorites", 42.dp, 20.dp) {
+            if (favorite) "Remove from favorites" else "Add to favorites", 42.dp, 20.dp,
+            star = favorite to state.song?.telegramMessageId) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             viewModel.toggleFavorite()
         }
@@ -499,6 +501,8 @@ private fun VinylButton(
     filled: Boolean = false,
     inverted: Boolean = false,
     enabled: Boolean = true,
+    // The favorite button: whether it's on, and for which song.
+    star: Pair<Boolean, Long?>? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -513,7 +517,9 @@ private fun VinylButton(
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription, tint = if (light) Color.Black else Color.White, modifier = Modifier.size(iconSize))
+        val tint = if (light) Color.Black else Color.White
+        if (star != null) StarMark(star.first, star.second, contentDescription, tint, iconSize)
+        else Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(iconSize))
     }
 }
 

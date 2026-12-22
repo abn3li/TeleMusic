@@ -104,6 +104,7 @@ import java.io.File
 import kotlin.math.roundToInt
 import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.library.StarMark
 
 /** Opening and closing: the card looks nearly in place after about 150 ms (its edges reach the
  * screen's well before the movement ends), then eases in over the rest, done by about 350 ms.
@@ -1150,6 +1151,7 @@ private fun PlayerPageArea(
             Box(Modifier.offset(x = 9.dp)) {
                 PlayerActionButtons(
                     isFavorite = song?.isFavorite == true,
+                    songId = song?.telegramMessageId,
                     overflowOpen = overflowOpen,
                     onFavorite = { viewModel.toggleFavorite() },
                     onOverflow = onOpenOverflow,
@@ -1208,6 +1210,7 @@ private fun PlayerPageArea(
             }
             PlayerActionButtons(
                 isFavorite = song?.isFavorite == true,
+                songId = song?.telegramMessageId,
                 overflowOpen = overflowOpen,
                 onFavorite = { viewModel.toggleFavorite() },
                 onOverflow = onOpenOverflow
@@ -1423,6 +1426,7 @@ internal fun ArtistNameButton(
 @Composable
 private fun PlayerActionButtons(
     isFavorite: Boolean,
+    songId: Long?,
     overflowOpen: Boolean,
     onFavorite: () -> Unit,
     onOverflow: () -> Unit,
@@ -1448,6 +1452,7 @@ private fun PlayerActionButtons(
             contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
             inverted = false,
             plain = plain,
+            star = isFavorite to songId,
             onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onFavorite()
@@ -1472,6 +1477,8 @@ private fun CircleActionButton(
     contentDescription: String,
     inverted: Boolean,
     plain: Boolean = false,
+    // The favorite button: whether it's on, and for which song.
+    star: Pair<Boolean, Long?>? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -1495,7 +1502,9 @@ private fun CircleActionButton(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(if (plain && !inverted) 26.dp else 20.dp))
+        val glyph = if (plain && !inverted) 26.dp else 20.dp
+        if (star != null) StarMark(star.first, star.second, contentDescription, tint, glyph)
+        else Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(glyph))
     }
 }
 
