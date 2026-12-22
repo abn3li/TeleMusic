@@ -173,6 +173,18 @@ internal sealed interface SongRowLeading {
 }
 
 private val RowMinHeight = 64.dp
+/** An album's song with its title alone, in the library and on YouTube's pages alike. */
+internal val AlbumRowMinHeight = 52.dp
+
+/** How long a song is, at the end of an album's row; nothing when it isn't known. */
+@Composable
+internal fun SongLength(seconds: Int) {
+    if (seconds <= 0) return
+    val text = if (seconds >= 3600) "%d:%02d:%02d".format(java.util.Locale.US, seconds / 3600, seconds / 60 % 60, seconds % 60)
+        else "%d:%02d".format(java.util.Locale.US, seconds / 60, seconds % 60)
+    Text(text, color = secondInk(0.45f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(end = 6.dp),
+        style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+}
 
 /**
  * One song: artwork (or a track number), title, artist. Swipe right to "Play next"; long-press
@@ -219,6 +231,8 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     // Kept across a rotation, so Edit Info stays open when the phone turns.
     var editOpen by androidx.compose.runtime.saveable.rememberSaveable(song.telegramMessageId) { mutableStateOf(false) }
     val albumTrack = leading is SongRowLeading.TrackNumber
+    // An album's song by the album's own artist: one line, so a lower row.
+    val oneLine = albumTrack && subtitle == null
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(song.telegramMessageId, song.youtubeVideoId)
     val kept = LocalKeptSongs.current?.has(song) ?: true
@@ -238,7 +252,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     ) { swipeModifier ->
         Row(
             swipeModifier
-                .heightIn(min = RowMinHeight)
+                .heightIn(min = if (oneLine) AlbumRowMinHeight else RowMinHeight)
                 .fillMaxWidth()
                 .alpha(if (kept) 1f else NotKeptAlpha)
                 .combinedClickable(
@@ -249,7 +263,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                         openMenu()
                     }
                 )
-                .padding(start = horizontalPadding, end = if (editing) horizontalPadding else (horizontalPadding - 10.dp).coerceAtLeast(0.dp), top = 6.dp, bottom = 6.dp),
+                .padding(start = horizontalPadding, end = if (editing) horizontalPadding else (horizontalPadding - 10.dp).coerceAtLeast(0.dp), top = if (oneLine) 4.dp else 6.dp, bottom = if (oneLine) 4.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             when (leading) {
@@ -280,6 +294,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
                     }
                 }
             }
+            if (albumTrack) SongLength(song.durationSeconds)
             when {
                 song.telegramMessageId in actions.downloadingIds ->
                     CalmSpinner(color = ink.copy(alpha = 0.5f), strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
@@ -408,7 +423,7 @@ internal fun SongArtwork(song: SongEntity, size: Dp, corner: Dp, modifier: Modif
     var fullFailed by remember(song.telegramMessageId) { mutableStateOf(false) }
     val art = if (size >= LARGE_TILE && !fullFailed) song.displayArtwork else song.listArtwork
     Box(
-        modifier.size(size).clip(RoundedCornerShape(corner)).background(LocalPalette.current.raised),
+        modifier.size(size).coverEdge(RoundedCornerShape(corner)).clip(RoundedCornerShape(corner)).background(LocalPalette.current.raised),
         contentAlignment = Alignment.Center
     ) {
         Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.size(size * 0.45f))

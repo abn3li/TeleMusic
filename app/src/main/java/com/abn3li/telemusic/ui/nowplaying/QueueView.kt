@@ -74,6 +74,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.abn3li.telemusic.ui.library.coverEdge
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -324,7 +328,7 @@ private fun SuggestionsList(state: NowPlayingUiState, viewModel: NowPlayingViewM
                     ) {
                         AsyncImage(
                             track.thumbnailUrl, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f))
+                            modifier = Modifier.size(48.dp).coverEdge(RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f))
                         )
                         Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
                             Text(track.title, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -586,6 +590,7 @@ private fun QueueRow(
             Box(
                 Modifier
                     .size(48.dp)
+                    .coverEdge(RoundedCornerShape(6.dp))
                     .clip(RoundedCornerShape(6.dp))
                     .background(Color.White.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center

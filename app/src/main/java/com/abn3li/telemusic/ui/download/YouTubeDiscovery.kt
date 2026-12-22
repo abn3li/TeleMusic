@@ -9,6 +9,9 @@ import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.paper
 import com.abn3li.telemusic.ui.theme.ink
+import com.abn3li.telemusic.ui.library.AlbumRowMinHeight
+import com.abn3li.telemusic.ui.library.SongLength
+import com.abn3li.telemusic.ui.library.coverEdge
 import com.abn3li.telemusic.ui.library.CalmSpinner
 import com.abn3li.telemusic.repository.SpotifyImportState
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,7 +87,7 @@ internal fun ImportPlaylistPrompt(viewModel: DiscoveryViewModel, onClose: () -> 
 @Composable
 internal fun Thumbnail(url: String?, modifier: Modifier, corner: Int, requestPx: Int) {
     val context = LocalContext.current
-    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
+    Box(modifier.coverEdge(RoundedCornerShape(corner.dp)).clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
         Icon(TileIcons.Note, null, tint = ink.copy(alpha = 0.3f), modifier = Modifier.fillMaxSize(0.4f))
         val gate = com.abn3li.telemusic.ui.library.LocalArtworkGate.current
         if (url != null && (gate == null || gate.open)) {
@@ -107,10 +110,13 @@ internal fun TrackResultRow(
     onPlayNext: () -> Unit,
     ownMark: Pair<androidx.compose.ui.graphics.vector.ImageVector, Color>? = null,
     // An album's song: its number in place of the cover every row would repeat.
-    number: Int? = null
+    number: Int? = null,
+    // The album's own artist: a song of theirs doesn't repeat the name.
+    albumArtist: String? = null
 ) {
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(null, track.videoId)
+    val oneLine = number != null && artist.equals(albumArtist, ignoreCase = true)
     // One that's yours plays from your own copy, which its own row answers for.
     val kept = ownMark != null || com.abn3li.telemusic.ui.library.LocalKeptSongs.current?.hasVideo(track.videoId) ?: true
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -119,10 +125,10 @@ internal fun TrackResultRow(
     Row(
         swipeModifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = if (oneLine) AlbumRowMinHeight else 64.dp)
             .alpha(if (kept) 1f else com.abn3li.telemusic.ui.library.NotKeptAlpha)
             .youtubeTrackActions(track, { if (kept) onPlayClick() else context.sayNotKept() }, onDownloadClick)
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 8.dp, top = if (oneLine) 4.dp else 6.dp, bottom = if (oneLine) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (number != null) Box(Modifier.width(28.dp).height(44.dp), contentAlignment = Alignment.Center) {
@@ -136,7 +142,7 @@ internal fun TrackResultRow(
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
             Text(title, color = if (current) AppAccent else ink, fontSize = 17.sp,
                 fontWeight = if (number != null) FontWeight.Medium else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!oneLine) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Also yours (Telegram or the phone): its mark first, and it plays from there.
                 if (ownMark != null) {
                     val (icon, tint) = ownMark
@@ -147,6 +153,10 @@ internal fun TrackResultRow(
                 Text(artist, color = if (current) AppAccent.copy(alpha = 0.75f) else secondInk(0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        // With no second line, the mark of your own copy stands before the length.
+        if (oneLine && ownMark != null) androidx.compose.material3.Icon(ownMark.first, contentDescription = "In your library",
+            tint = ownMark.second, modifier = Modifier.padding(end = 6.dp).size(13.dp))
+        if (number != null) SongLength(track.durationSeconds)
         // The same ••• as a library song: Download is in its menu.
         YouTubeTrackMoreButton(track, onPlayClick, onDownloadClick, downloading = isDownloading)
     }

@@ -385,7 +385,7 @@ fun BrowseCollectionScreen(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp))
             }
         }
-        trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload, numbered = albumPage)
+        trackRows(tracks, state, onPlayTracks, onPlayNext, onDownload, numbered = albumPage, albumArtist = artistName)
         // An album ends with its year, song count and length, then the artist's other releases.
         if (albumPage && !state.isLoading && tracks.isNotEmpty()) {
             val year = header?.subtitle?.let { Regex("""\b(19|20)\d{2}\b""").find(it)?.value }
@@ -536,7 +536,8 @@ internal fun LazyListScope.trackRows(
     onPlay: (List<BrowseTrack>, Int, Boolean) -> Unit,
     onPlayNext: (BrowseTrack) -> Unit,
     onDownload: (BrowseTrack) -> Unit,
-    numbered: Boolean = false
+    numbered: Boolean = false,
+    albumArtist: String? = null
 ) {
     itemsIndexed(tracks, key = { _, t -> t.videoId }, contentType = { _, _ -> "track" }) { index, track ->
         androidx.compose.foundation.layout.Column(Modifier.rowEntrance(index)) {
@@ -551,7 +552,8 @@ internal fun LazyListScope.trackRows(
             // The whole list is the queue, starting here: Next/Previous work as in the library.
             onPlayClick = { onPlay(tracks, index, false) },
             onPlayNext = { onPlayNext(track) },
-            number = if (numbered) index + 1 else null
+            number = if (numbered) index + 1 else null,
+            albumArtist = albumArtist
         )
         // Covers keep songs apart; an album's numbered list has none, so it has lines.
         if (numbered && index < tracks.lastIndex) LibraryDivider(start = 56.dp)

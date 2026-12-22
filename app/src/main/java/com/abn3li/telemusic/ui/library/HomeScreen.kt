@@ -841,7 +841,7 @@ private fun QuickPicks(tracks: List<BrowseTrack>, onPlay: (List<BrowseTrack>, In
                         Box {
                             coil.compose.AsyncImage(model = track.thumbnailUrl, contentDescription = null,
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                modifier = Modifier.size(46.dp).feedArtworkBorder(RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp)).background(LibraryFieldColor))
+                                modifier = Modifier.size(46.dp).feedArtworkBorder(RoundedCornerShape(9.dp)).coverEdge(RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp)).background(LibraryFieldColor))
                             if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(9.dp))
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -982,7 +982,7 @@ private fun ListenAgainGrid(
             Box {
                 coil.compose.AsyncImage(model = entry.artwork, contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
+                    modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).coverEdge(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
                 if (current) PlayingBadge(playback.isPlaying)
             }
             CoverCaption(entry, current, top = 6.dp)
@@ -1085,7 +1085,7 @@ private fun HomeCoverShelf(
             Box {
                 coil.compose.AsyncImage(model = entry.artwork, contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
+                    modifier = Modifier.size(coverWidth).feedArtworkBorder(RoundedCornerShape(12.dp)).coverEdge(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(LibraryFieldColor))
                 if (current) PlayingBadge(playback.isPlaying)
             }
             CoverCaption(entry, current, top = 8.dp)

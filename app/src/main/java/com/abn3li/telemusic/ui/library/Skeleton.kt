@@ -81,7 +81,7 @@ internal fun SkeletonSongRows(count: Int = 6, art: Dp = 52.dp, round: Boolean = 
     val widths = floatArrayOf(0.62f, 0.48f, 0.7f, 0.55f, 0.4f, 0.66f, 0.5f, 0.58f)
     Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }) {
         repeat(count) { i ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 SkeletonBlock(Modifier.size(art), if (round) CircleShape else RoundedCornerShape(8.dp))
                 Spacer(Modifier.width(12.dp))

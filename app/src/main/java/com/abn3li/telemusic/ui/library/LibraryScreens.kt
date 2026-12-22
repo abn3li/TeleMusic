@@ -503,7 +503,7 @@ internal fun CoverTile(urls: List<String>, modifier: Modifier, corner: Int, plac
     // there's no picture at all.
     var shown by remember(urls) { mutableStateOf(false) }
     var failed by remember(urls) { mutableStateOf(false) }
-    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
+    Box(modifier.coverEdge(RoundedCornerShape(corner.dp)).clip(RoundedCornerShape(corner.dp)).background(LocalPalette.current.raised), contentAlignment = Alignment.Center) {
         if (urls.isEmpty() || failed) Icon(placeholder, null, tint = ink.copy(alpha = 0.25f), modifier = Modifier.fillMaxSize(0.42f))
         else if (!shown) SkeletonBlock(Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape)
         CoverImages(urls, Modifier.fillMaxSize(), onShown = { shown = true }, onFailed = { failed = true })
@@ -630,7 +630,7 @@ private fun RowLines(title: String, detail: String?, modifier: Modifier) {
 
 @Composable
 internal fun ArtistAvatar(url: String?, sizeDp: Int, modifier: Modifier = Modifier) {
-    Box(modifier.size(sizeDp.dp).clip(CircleShape).background(Color(0xFF8E8E93)), contentAlignment = Alignment.BottomCenter) {
+    Box(modifier.size(sizeDp.dp).coverEdge(CircleShape).clip(CircleShape).background(Color(0xFF8E8E93)), contentAlignment = Alignment.BottomCenter) {
         Icon(Icons.Rounded.Person, null, tint = Color(0xFFE5E5EA), modifier = Modifier.fillMaxSize(0.8f))
         if (!url.isNullOrEmpty()) {
             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
