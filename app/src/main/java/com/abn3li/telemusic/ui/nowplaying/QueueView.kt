@@ -126,20 +126,14 @@ internal fun QueuePage(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 26.dp)
-                .padding(top = 4.dp)
-                .height(58.dp),
+                .padding(top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("Playing Next", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                val total = nextInQueue.size + upNext.size
-                Text(
-                    "$total ${if (total == 1) "song" else "songs"}",
-                    color = Color.White.copy(alpha = 0.45f),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
+            val total = nextInQueue.size + upNext.size
+            if (canSuggest) QueueTabs(shownTab, total, Modifier.weight(1f), onSelect = { tab = it })
+            else Text(queueLabel(QueueTab.UP_NEXT.label, total), color = Color.White, fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
             QueueModeToggle(
                 icon = PlayerIcons.Shuffle,
                 contentDescription = "Shuffle",
@@ -155,7 +149,6 @@ internal fun QueuePage(
             )
         }
 
-        if (canSuggest) QueueTabs(shownTab, onSelect = { tab = it })
         if (shownTab == QueueTab.SUGGESTIONS) {
             SuggestionsList(state, viewModel, onOpenPage)
             return@Column
@@ -194,7 +187,7 @@ internal fun QueuePage(
             state = listState,
             modifier = Modifier.fillMaxSize().fadedEdges()
         ) {
-            item(key = "queue_top") { Spacer(Modifier.height(8.dp)) }
+            item(key = "queue_top") { Spacer(Modifier.height(if (nextInQueue.isEmpty()) 16.dp else 8.dp)) } // clear of the soft edge
             if (nextInQueue.isNotEmpty()) {
                 item(key = "header_next") {
                     QueueSectionHeader("Next in Queue", onClear = { viewModel.clearNextInQueue() })
@@ -209,7 +202,8 @@ internal fun QueuePage(
                 )
             }
             if (upNext.isNotEmpty()) {
-                item(key = "header_up") { QueueSectionHeader("Up Next") }
+                // On its own it's what the tab above already says; it only parts the two lists.
+                if (nextInQueue.isNotEmpty()) item(key = "header_up") { QueueSectionHeader("Up Next") }
                 queueSection(
                     section = QueueSection.UP_NEXT,
                     songs = upNext,
@@ -240,15 +234,18 @@ private fun Modifier.fadedEdges(): Modifier = this
         )
     }
 
-/** Up Next / You Might Like, as one rounded switch under the header. */
+/** "Up Next 16", the count dimmer. */
+private fun queueLabel(label: String, count: Int) = buildAnnotatedString {
+    append(label)
+    if (count > 0) withStyle(SpanStyle(color = Color.White.copy(alpha = 0.5f))) { append(" $count") }
+}
+
+/** Up Next with its count / You Might Like, as one rounded switch beside Shuffle and Repeat. */
 @Composable
-private fun QueueTabs(selected: QueueTab, onSelect: (QueueTab) -> Unit) {
+private fun QueueTabs(selected: QueueTab, count: Int, modifier: Modifier, onSelect: (QueueTab) -> Unit) {
     val haptics = LocalHapticFeedback.current
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 26.dp)
-            .padding(top = 6.dp, bottom = 4.dp)
+        modifier
             .height(36.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha = 0.1f))
@@ -271,7 +268,8 @@ private fun QueueTabs(selected: QueueTab, onSelect: (QueueTab) -> Unit) {
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text(tab.label, color = Color.White.copy(alpha = if (on) 1f else 0.6f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(queueLabel(tab.label, if (tab == QueueTab.UP_NEXT) count else 0), color = Color.White.copy(alpha = if (on) 1f else 0.6f),
+                    fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
