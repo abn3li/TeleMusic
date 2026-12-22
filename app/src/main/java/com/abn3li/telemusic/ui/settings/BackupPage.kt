@@ -113,7 +113,7 @@ internal fun BackupPage(app: TgMusicApp, onBack: () -> Unit) {
         settings.backupChatTitle = newTitle
     }
 
-    LargeTitleList(title = "Backup", onBack = onBack, grouped = true) {
+    LargeTitleList(title = "Backup", onBack = onBack, grouped = true, titleInBar = true) {
         item("destination") {
             GroupHeader("Back Up To")
             GroupCard {

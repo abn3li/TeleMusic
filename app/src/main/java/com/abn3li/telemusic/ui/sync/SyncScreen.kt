@@ -153,7 +153,7 @@ fun SyncScreen(onBack: () -> Unit) {
     LargeTitleList(
         title = "Sync",
         onBack = onBack,
-        grouped = true,
+        grouped = true, titleInBar = true,
         stickyContent = if (ready) {
             { LibrarySearchField(state.searchQuery, "Search Chats", viewModel::setSearchQuery) }
         } else null

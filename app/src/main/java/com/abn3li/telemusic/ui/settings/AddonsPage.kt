@@ -68,7 +68,7 @@ internal fun AddonsPage(app: TgMusicApp, onBack: () -> Unit) {
         return
     }
 
-    LargeTitleList(title = "Addons", onBack = onBack, grouped = true) {
+    LargeTitleList(title = "Addons", onBack = onBack, grouped = true, titleInBar = true) {
         item("builtin") {
             Spacer(Modifier.height(8.dp))
             FlacQualitySettingsGroup(builtIn = true)
@@ -181,7 +181,7 @@ private fun AddonDetailPage(app: TgMusicApp, addon: InstalledAddon, onBack: () -
     var message by remember { mutableStateOf<String?>(null) }
     var confirmRemove by remember { mutableStateOf(false) }
 
-    LargeTitleList(title = addon.manifest.name, onBack = onBack, grouped = true) {
+    LargeTitleList(title = addon.manifest.name, onBack = onBack, grouped = true, titleInBar = true) {
         item("about") {
             Spacer(Modifier.height(8.dp))
             GroupCard {

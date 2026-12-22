@@ -282,7 +282,7 @@ fun SettingsScreen(
 
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().drawWithContent { if (!pageCovers) drawContent() }) {
-    LargeTitleList(title = "Settings", onBack = onBack, grouped = true) {
+    LargeTitleList(title = "Settings", onBack = onBack, grouped = true, titleInBar = true) {
         item("tiles") { DataTiles() }
         item("accounts") {
             GroupHeader("Accounts")
@@ -357,7 +357,7 @@ fun SettingsScreen(
         }
     ) { stack ->
         when (stack.lastOrNull()) {
-            SettingsPage.HOME -> LargeTitleList(title = "Home", onBack = ::closePage, grouped = true) {
+            SettingsPage.HOME -> LargeTitleList(title = "Home", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("feeds") {
                     GroupHeader("Feeds")
                     GroupCard {
@@ -374,7 +374,7 @@ fun SettingsScreen(
             SettingsPage.SYNC -> SyncPage(app, onBack = ::closePage, onSignIn = onYouTubeSignIn)
             SettingsPage.BACKUP -> BackupPage(app, onBack = ::closePage)
             SettingsPage.ADDONS -> AddonsPage(app, onBack = ::closePage)
-            SettingsPage.APPEARANCE -> LargeTitleList(title = "Appearance", onBack = ::closePage, grouped = true) {
+            SettingsPage.APPEARANCE -> LargeTitleList(title = "Appearance", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("theme") {
                     Spacer(Modifier.height(8.dp))
                     GroupCard {
@@ -415,7 +415,7 @@ fun SettingsScreen(
                     GroupFooter("Shown on your home screen. It can take a few seconds to change.")
                 }
             }
-            SettingsPage.PLAYER -> LargeTitleList(title = "Player", onBack = ::closePage, grouped = true) {
+            SettingsPage.PLAYER -> LargeTitleList(title = "Player", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("style") {
                     GroupHeader("Player Style")
                     GroupCard {
@@ -456,7 +456,7 @@ fun SettingsScreen(
                     SettingsNote("Animated covers are looked up on Apple Music, Tidal and a community list. Effects use more battery.")
                 }
             }
-            SettingsPage.LYRICS -> LargeTitleList(title = "Lyrics", onBack = ::closePage, grouped = true) {
+            SettingsPage.LYRICS -> LargeTitleList(title = "Lyrics", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("lyrics") {
                     GroupHeader("Lyrics")
                     GroupCard {
@@ -505,7 +505,7 @@ fun SettingsScreen(
                     SettingsNote("Lyrics Blur and Word Motion use more battery.")
                 }
             }
-            SettingsPage.AUDIO -> LargeTitleList(title = "Audio Quality", onBack = ::closePage, grouped = true) {
+            SettingsPage.AUDIO -> LargeTitleList(title = "Audio Quality", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("audio") {
                     Spacer(Modifier.height(8.dp))
                     NowPlayingOutput()
@@ -513,13 +513,13 @@ fun SettingsScreen(
                     YouTubeQualitySettingsGroup()
                 }
             }
-            SettingsPage.BIT_PERFECT -> LargeTitleList(title = "Bit-Perfect", onBack = ::closePage, grouped = true) {
+            SettingsPage.BIT_PERFECT -> LargeTitleList(title = "Bit-Perfect", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("modes") {
                     Spacer(Modifier.height(8.dp))
                     BitPerfectModes()
                 }
             }
-            SettingsPage.LIBRARY -> LargeTitleList(title = "Library", onBack = ::closePage, grouped = true) {
+            SettingsPage.LIBRARY -> LargeTitleList(title = "Library", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("library") {
                     Spacer(Modifier.height(8.dp))
                     GroupCard {
@@ -564,7 +564,7 @@ fun SettingsScreen(
                     storageActionStatus?.let { GroupFooter(it) }
                 }
             }
-            SettingsPage.STORAGE -> LargeTitleList(title = "Storage", onBack = ::closePage, grouped = true) {
+            SettingsPage.STORAGE -> LargeTitleList(title = "Storage", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("cache") {
                     GroupHeader("Cache")
                     GroupCard {
@@ -594,7 +594,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            SettingsPage.CONNECTION -> LargeTitleList(title = "Connection", onBack = ::closePage, grouped = true) {
+            SettingsPage.CONNECTION -> LargeTitleList(title = "Connection", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("network") {
                     GroupHeader("DNS")
                     GroupCard {
@@ -625,7 +625,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            SettingsPage.ABOUT -> LargeTitleList(title = "About", onBack = ::closePage, grouped = true) {
+            SettingsPage.ABOUT -> LargeTitleList(title = "About", onBack = ::closePage, grouped = true, titleInBar = true) {
                 item("about") {
                     Spacer(Modifier.height(8.dp))
                     GroupCard {
@@ -896,7 +896,7 @@ private fun OptionsPage(
     onPick: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    LargeTitleList(title = title, onBack = onBack, grouped = true) {
+    LargeTitleList(title = title, onBack = onBack, grouped = true, titleInBar = true) {
         item("options") {
             Spacer(Modifier.height(8.dp))
             GroupCard {
@@ -914,7 +914,7 @@ private fun OptionsPage(
 @Composable
 private fun LyricsSourcesPage(off: Set<String>, onChange: (Set<String>) -> Unit, onBack: () -> Unit) {
     val on = LyricsProvider.entries.count { it.name !in off }
-    LargeTitleList(title = "Lyrics Sources", onBack = onBack, grouped = true) {
+    LargeTitleList(title = "Lyrics Sources", onBack = onBack, grouped = true, titleInBar = true) {
         item("sources") {
             Spacer(Modifier.height(8.dp))
             GroupCard {
@@ -940,7 +940,7 @@ private fun LyricsSourcesPage(off: Set<String>, onChange: (Set<String>) -> Unit,
 /** The language the Translate button on the lyrics translates into. */
 @Composable
 private fun TranslateToPage(selected: String, onPick: (String) -> Unit, onBack: () -> Unit) {
-    LargeTitleList(title = "Translate Lyrics To", onBack = onBack, grouped = true) {
+    LargeTitleList(title = "Translate Lyrics To", onBack = onBack, grouped = true, titleInBar = true) {
         item("languages") {
             Spacer(Modifier.height(8.dp))
             GroupCard {

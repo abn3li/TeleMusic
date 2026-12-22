@@ -164,7 +164,7 @@ fun SpotifyLibraryScreen(onBack: () -> Unit, onOpenPlaylist: (Long, String) -> U
         if (filter.isBlank()) all else all.filter { it.title.contains(filter.trim(), ignoreCase = true) }
     }
 
-    LargeTitleList(title = "Spotify", onBack = onBack, grouped = true) {
+    LargeTitleList(title = "Spotify", onBack = onBack, grouped = true, titleInBar = true) {
         item("search") {
             GroupCard(Modifier.padding(top = 4.dp)) {
                 GroupTextField(value = filter, onValueChange = { filter = it }, placeholder = "Search")
