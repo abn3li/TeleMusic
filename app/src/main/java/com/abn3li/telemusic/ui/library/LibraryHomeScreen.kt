@@ -470,8 +470,9 @@ internal fun LibraryHeaderButton(icon: ImageVector, description: String, onClick
 }
 
 @Composable
-internal fun FilterRow(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    LazyRow(Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(horizontal = 16.dp),
+internal fun FilterRow(state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().height(36.dp), state, contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 

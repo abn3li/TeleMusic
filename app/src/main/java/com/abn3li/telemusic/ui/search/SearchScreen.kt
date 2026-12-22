@@ -6,13 +6,11 @@ import com.abn3li.telemusic.ui.library.AccountBadge
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
-import com.abn3li.telemusic.ui.library.SectionLink
 import androidx.compose.runtime.CompositionLocalProvider
 import com.abn3li.telemusic.ui.library.PlayingBarsLayer
 import com.abn3li.telemusic.ui.library.LocalPlayingBarsLayer
 import com.abn3li.telemusic.ui.library.playingBarsLayer
 import com.abn3li.telemusic.ui.library.LocalCollectionPlayback
-import com.abn3li.telemusic.ui.library.PlayingMark
 import com.abn3li.telemusic.ui.download.youtubeTrackActions
 import com.abn3li.telemusic.ui.download.youtubeCollectionActions
 
@@ -63,8 +61,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -123,15 +119,12 @@ import com.abn3li.telemusic.ui.download.YouTubeDownloadUiState
 import com.abn3li.telemusic.ui.download.YouTubeDownloadViewModel
 import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.ArtistAvatar
-import com.abn3li.telemusic.ui.library.CalmSpinner
 import com.abn3li.telemusic.ui.library.CoverTile
 import com.abn3li.telemusic.ui.library.DestructiveRed
 import com.abn3li.telemusic.ui.library.GroupLabelColor
 import com.abn3li.telemusic.ui.library.LargeTitleList
 import com.abn3li.telemusic.ui.library.LibraryCallbacks
-import com.abn3li.telemusic.ui.library.LibraryDivider
 import com.abn3li.telemusic.ui.library.LibraryFieldColor
-import com.abn3li.telemusic.ui.library.SwipeToPlayNext
 import com.abn3li.telemusic.ui.library.LibrarySongActions
 import com.abn3li.telemusic.ui.library.LibrarySongRow
 import com.abn3li.telemusic.ui.library.LibraryViewModel
@@ -147,12 +140,27 @@ import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 import com.abn3li.telemusic.ui.library.pressIn
+import com.abn3li.telemusic.ui.download.TrackResultRow
+import com.abn3li.telemusic.ui.library.FilterChip
+import com.abn3li.telemusic.ui.library.FilterRow
+import com.abn3li.telemusic.ui.library.LocalKeptSongs
+import com.abn3li.telemusic.ui.library.SectionHeader
+import com.abn3li.telemusic.ui.library.SkeletonBlock
+import com.abn3li.telemusic.ui.library.SkeletonSongRows
+import com.abn3li.telemusic.ui.library.SongArtwork
+import com.abn3li.telemusic.ui.library.sayNotKept
+import com.abn3li.telemusic.ui.theme.secondInk
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.SideEffect
 
 private const val YOUTUBE_SEARCH_DELAY_MS = 700L
 private const val SEARCH_SHELF_PREVIEW_LIMIT = 7
 private val ResultsHeaderHeight = 112.dp
+// The filter buttons under the switch, and the space over them.
+private val FiltersHeight = 48.dp
 
 private enum class SearchSource { YOUTUBE, LIBRARY }
+/** The filter over the results; OVERVIEW shows the best match and some of everything. */
 private enum class ResultSection { OVERVIEW, SONGS, ALBUMS, ARTISTS, PLAYLISTS }
 
 private data class LibraryMatches(
@@ -235,7 +243,7 @@ fun SearchScreen(
         }
     }
     // Saveable: opening a result leaves this screen, and Back should land on the same page
-    // (YouTube Music / Your Library) and list (overview / See all) as before.
+    // (YouTube Music / Your Library) and filter as before.
     var source by rememberSaveable { mutableStateOf(if (startInLibrary) SearchSource.LIBRARY else SearchSource.YOUTUBE) }
     var section by rememberSaveable { mutableStateOf(ResultSection.OVERVIEW) }
     // Library's search opens ready to type. Save the handled request so returning from a
@@ -251,7 +259,8 @@ fun SearchScreen(
         }
     }
     LaunchedEffect(query, source) {
-        section = ResultSection.OVERVIEW
+        // The filter stays while the words change; a new search starts with everything.
+        if (query.isEmpty()) section = ResultSection.OVERVIEW
         if (query.isNotEmpty() && source == SearchSource.YOUTUBE) {
             delay(YOUTUBE_SEARCH_DELAY_MS); search.search()
         }
@@ -368,6 +377,17 @@ private fun ResultsScreen(
         val selected = SearchSource.entries[pagerState.currentPage]
         if (selected != source) onSource(selected)
     }
+    // A filter picked (or left with Back) starts its list from the top, on both pages.
+    val lists = SearchSource.entries.map { rememberLazyListState() }
+    val shownSection = remember { arrayOf(section) }
+    SideEffect {
+        if (shownSection[0] != section) {
+            shownSection[0] = section
+            lists.forEach { it.requestScrollToItem(0) }
+        }
+    }
+    val hasQuery = state.query.isNotBlank()
+    val headerHeight = if (hasQuery) ResultsHeaderHeight + FiltersHeight else ResultsHeaderHeight
     val backdrop = rememberFrostedBackdrop()
     val statusBar = frostedHeaderTopInset()
     // The keyboard's height, read from the root window (Compose's own IME insets stay stuck on
@@ -397,11 +417,11 @@ private fun ResultsScreen(
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().playingBarsLayer(barsLayer).then(
             if (!SystemBarsState.playerOpen) Modifier.frostedBackdropSource(backdrop, paper) else Modifier
         )) { page ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = ResultsHeaderHeight + statusBar,
+            LazyColumn(Modifier.fillMaxSize(), state = lists[page], contentPadding = PaddingValues(top = headerHeight + statusBar,
                 // The open keyboard covers the mini player, so it takes the mini player's place.
                 bottom = maxOf(LocalMiniPlayerInset.current, with(density) { keyboardPx.toDp() }) + 24.dp)) {
-                if (state.query.isBlank()) searchStart(page, start, openCollection)
-                else if (page == 0) youtubeResults(section, state, loading, onSection, openCollection, play, playNext, download)
+                if (!hasQuery) searchStart(page, start, openCollection)
+                else if (page == 0) youtubeResults(section, state, loading, onSection, openCollection, play, playNext, download, callbacks.onTogglePlayPause)
                 else libraryResults(section, library, actions, callbacks, onSection, openPlaylist) { saved ->
                     // Offline, a saved album or artist opens the Library's own page instead.
                     val online = com.abn3li.telemusic.ui.library.LibraryFollows.isOnline(context)
@@ -416,7 +436,7 @@ private fun ResultsScreen(
             }
         }
         }
-        ResultsHeader(state.query, pagerSource, onQuery, onSearch, onCancel, { selected ->
+        ResultsHeader(state.query, pagerSource, section.takeIf { hasQuery }, onSection, headerHeight, onQuery, onSearch, onCancel, { selected ->
             scope.launch { pagerState.animateScrollToPage(selected.ordinal) }
         }, requestFocus, onFocusHandled, backdrop, statusBar, cancelAlways)
     }
@@ -424,7 +444,6 @@ private fun ResultsScreen(
 
 /** What Search shows before anything is typed: the last searches, and on the YouTube Music page
  * a few categories to open straight away. */
-@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollection: (BrowseCollection) -> Unit) {
     if (start.recents.isEmpty()) item("search_hint") {
         Text(if (page == 0) "Search songs, artists, albums and playlists on YouTube Music."
@@ -436,7 +455,7 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
                 .clickable(remember { MutableInteractionSource() }, null, onClick = start.onClear)
                 .padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
         }) }
-        itemsIndexed(start.recents, key = { _, it -> "recent_$it" }) { index, text ->
+        items(start.recents, key = { "recent_$it" }) { text ->
             val focusManager = LocalFocusManager.current
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { focusManager.clearFocus(); start.onPick(text) }
                 .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -448,28 +467,23 @@ private fun LazyListScope.searchStart(page: Int, start: SearchStart, openCollect
                     Icon(SmallIcons.Cancel, "Remove", tint = ink.copy(.4f), modifier = Modifier.size(17.dp))
                 }
             }
-            if (index < start.recents.lastIndex) LibraryDivider(52.dp)
         }
     }
     if (page == 0 && start.genres.isNotEmpty()) {
         item("browse_header") { Header("Browse", compact = true) }
-        item("browse_chips") {
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                start.genres.forEach { genre ->
-                    Box(Modifier.clip(CircleShape).background(LibraryFieldColor)
-                        .youtubeCollectionActions(genre) { openCollection(genre) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(genre.title, color = ink.copy(.9f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
+        itemsIndexed(start.genres.chunked(2), key = { index, _ -> "browse_row_$index" }) { row, pair ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEachIndexed { i, genre ->
+                    GenreTile(genre, GenreColors[(row * 2 + i) % GenreColors.size], Modifier.weight(1f), small = true) { openCollection(genre) }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String) -> Unit,
+private fun ResultsHeader(query: String, source: SearchSource, section: ResultSection?, onSection: (ResultSection) -> Unit, height: Dp, onQuery: (String) -> Unit,
     onSearch: () -> Unit, onCancel: () -> Unit, onSource: (SearchSource) -> Unit,
     requestFocus: Boolean, onFocusHandled: () -> Unit, backdrop: FrostedBackdrop, statusBar: Dp, cancelAlways: Boolean) {
     val focus = remember { FocusRequester() }
@@ -510,18 +524,24 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
         rootView.viewTreeObserver.addOnGlobalLayoutListener(listener)
         onDispose { rootView.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
     }
-    Column(Modifier.fillMaxWidth().height(ResultsHeaderHeight + statusBar)
+    Column(Modifier.fillMaxWidth().height(height + statusBar)
         .frostedSurface(backdrop, shape = RectangleShape, drawBorder = false)
-        .padding(top = statusBar).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 8.dp),
+        .padding(top = statusBar).padding(top = 4.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(LibraryFieldColor).padding(horizontal = 12.dp),
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.weight(1f).height(44.dp).clip(CircleShape).background(LibraryFieldColor).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(MenuIcons.Search, null, tint = ink.copy(.55f), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp))
                 BasicTextField(fieldValue, { value ->
                     fieldValue = value
                     onQuery(value.text)
                 }, Modifier.weight(1f).focusRequester(focus), textStyle = TextStyle(ink, fontSize = 17.sp, fontFamily = appFontFamily),
+                    decorationBox = { field ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (fieldValue.text.isEmpty()) Text("Search", color = ink.copy(.5f), fontSize = 17.sp, maxLines = 1)
+                            field()
+                        }
+                    },
                     cursorBrush = SolidColor(AppAccent), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
                         onSearch()
@@ -541,11 +561,11 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
                 onCancel()
             })
         }
-        Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(9.dp)).background(LibraryFieldColor).padding(2.dp),
+        Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp).clip(CircleShape).background(LibraryFieldColor).padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             SearchSource.entries.forEach { item ->
                 val selected = item == source
-                Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(7.dp))
+                Box(Modifier.weight(1f).height(34.dp).clip(CircleShape)
                     .background(if (selected) LocalPalette.current.raised else Color.Transparent)
                     .clickable(remember { MutableInteractionSource() }, null) { onSource(item) }, contentAlignment = Alignment.Center) {
                     Text(if (item == SearchSource.YOUTUBE) "YouTube Music" else "Your Library",
@@ -553,15 +573,27 @@ private fun ResultsHeader(query: String, source: SearchSource, onQuery: (String)
                 }
             }
         }
+        if (section != null) {
+            val filters = rememberLazyListState()
+            // A filter opened from its section's title may be past the edge: bring it in.
+            LaunchedEffect(section) { filters.animateScrollToItem((section.ordinal - 1).coerceAtLeast(0)) }
+            FilterRow(filters) {
+                items(ResultSection.entries, key = { it.name }) { item ->
+                    // As in the Library: the picked one tapped again shows everything.
+                    FilterChip(item.title(), null, selected = item == section) {
+                        onSection(if (item == section) ResultSection.OVERVIEW else item)
+                    }
+                }
+            }
+        }
     }
 }
 
 private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeDownloadUiState, loading: Boolean,
-    show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit, play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
+    show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit, play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit, togglePlay: () -> Unit) {
     state.actionError?.let { item("action_error") { Text(it, color = DestructiveRed, fontSize = 15.sp, modifier = Modifier.padding(16.dp, 8.dp)) } }
-    if (loading) { item("loading") { CenteredSpinner() }; return }
+    if (loading) { item("loading") { LoadingResults(section) }; return }
     if (section != ResultSection.OVERVIEW) {
-        item("section_title") { Header(section.title(), compact = true) }
         when (section) {
             ResultSection.SONGS -> songRows(state.results, state, play, playNext, download)
             ResultSection.ALBUMS -> collectionRows(state.albums, "No albums found", open)
@@ -570,22 +602,36 @@ private fun LazyListScope.youtubeResults(section: ResultSection, state: YouTubeD
             else -> Unit
         }; return
     }
-    val top = buildList<Any> {
-        state.artists.firstOrNull()?.let(::add); state.results.firstOrNull()?.let(::add)
-        state.albums.firstOrNull()?.let(::add); state.playlists.firstOrNull()?.let(::add)
-    }.take(3)
-    if (top.isEmpty()) { item("empty") { CenteredMessage(state.errorMessage ?: "Nothing found on YouTube Music") }; return }
-    item("top_header") { Header("Top Results", compact = true) }
-    itemsIndexed(top) { index, value ->
-        when (value) {
-            is YtDlpSearchResult -> YoutubeSongRow(value, state, "Song · ", play, playNext, download)
-            is BrowseCollection -> CollectionRow(value, open)
+    val artist = state.artists.firstOrNull()?.takeIf { a ->
+        a.title.matches(state.searchedQuery) || state.results.take(5).count { it.artist.contains(a.title, true) } >= 3
+    }
+    val top: Any? = artist ?: state.results.firstOrNull() ?: state.artists.firstOrNull() ?: state.albums.firstOrNull() ?: state.playlists.firstOrNull()
+    if (top == null) { item("empty") { CenteredMessage(state.errorMessage ?: "Nothing found on YouTube Music") }; return }
+    item("top") {
+        val kept = LocalKeptSongs.current
+        when (top) {
+            is YtDlpSearchResult -> {
+                val context = LocalContext.current
+                val playback = LocalCollectionPlayback.current
+                val current = playback.isCurrent(null, top.videoId)
+                val open = { if (kept?.hasVideo(top.videoId) != false) play(top) else context.sayNotKept() }
+                val press = remember { MutableInteractionSource() }
+                TopCard(top.title, "Song · ${top.artist}", press,
+                    Modifier.youtubeTrackActions(BrowseTrack(top.videoId, top.title, top.artist, top.thumbnailUrl, top.durationSeconds),
+                        open, { download(top) }, interaction = press),
+                    current, current && playback.isPlaying, if (current) togglePlay else open) { Thumbnail(top.thumbnailUrl, Modifier.size(92.dp), 12, 300) }
+            }
+            is BrowseCollection -> {
+                val songs = if (top.kind == BrowseKind.ARTIST) state.results.firstOrNull {
+                    it.artist.contains(top.title, true) && kept?.hasVideo(it.videoId) != false } else null
+                CollectionTopCard(top, songs?.let { { play(it) } }, open)
+            }
         }
     }
     if (state.results.isNotEmpty()) {
-        item("songs_header") { Header("Songs", { show(ResultSection.SONGS) }) }
+        item("songs_header") { SectionHeader("Songs") { show(ResultSection.SONGS) } }
         itemsIndexed(state.results.take(4), key = { index, it -> "song_preview_${index}_${it.videoId}" }) { index, song ->
-            YoutubeSongRow(song, state, "", play, playNext, download)
+            YoutubeSongRow(song, state, play, playNext, download)
         }
     }
     youtubeShelf("Albums", ResultSection.ALBUMS, state.albums, show, open)
@@ -597,36 +643,57 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
     callbacks: LibraryCallbacks, show: (ResultSection) -> Unit, openPlaylist: (Long, String) -> Unit, openSaved: (BrowseCollection) -> Unit) {
     if (data.isEmpty) { item("empty") { CenteredMessage("Nothing in your library matches") }; return }
     if (section != ResultSection.OVERVIEW) {
-        item("section_title") { Header(section.title(), compact = true) }
         when (section) {
             ResultSection.SONGS -> librarySongs(data.songs, actions, callbacks)
-            ResultSection.ALBUMS -> { savedRows(data.saved(BrowseKind.ALBUM), openSaved); itemsIndexed(data.albums) { i, a -> CollectionRow(a.album, "Album · ${a.artist}", false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) } } }
-            ResultSection.ARTISTS -> { savedRows(data.saved(BrowseKind.ARTIST), openSaved); itemsIndexed(data.artists) { i, a -> CollectionRow(a.artist, "Artist · ${a.songCount} songs", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) } } }
-            ResultSection.PLAYLISTS -> { savedRows(data.saved(BrowseKind.PLAYLIST), openSaved); itemsIndexed(data.playlists) { i, p -> CollectionRow(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) } } }
+            ResultSection.ALBUMS -> {
+                if (data.albums.isEmpty() && data.saved(BrowseKind.ALBUM).isEmpty()) item("no_collections") { CenteredMessage("No albums found") }
+                savedRows(data.saved(BrowseKind.ALBUM), openSaved); itemsIndexed(data.albums) { i, a -> CollectionRow(a.album, "Album · ${a.artist}", false, a.albumArtUrl) { callbacks.onOpenAlbum(a.album) } } }
+            ResultSection.ARTISTS -> {
+                if (data.artists.isEmpty() && data.saved(BrowseKind.ARTIST).isEmpty()) item("no_collections") { CenteredMessage("No artists found") }
+                savedRows(data.saved(BrowseKind.ARTIST), openSaved); itemsIndexed(data.artists) { i, a -> CollectionRow(a.artist, "Artist · ${a.songCount} songs", true, a.albumArtUrl) { callbacks.onOpenArtist(a.artist) } } }
+            ResultSection.PLAYLISTS -> {
+                if (data.playlists.isEmpty() && data.saved(BrowseKind.PLAYLIST).isEmpty()) item("no_collections") { CenteredMessage("No playlists found") }
+                savedRows(data.saved(BrowseKind.PLAYLIST), openSaved); itemsIndexed(data.playlists) { i, p -> CollectionRow(p.name, "Playlist", false, null, covers = p.covers) { openPlaylist(p.id, p.name) } } }
             else -> Unit
         }; return
     }
-    val top = buildList<Any> {
-        (data.saved(BrowseKind.ARTIST).firstOrNull() ?: data.artists.firstOrNull())?.let(::add); data.songs.firstOrNull()?.let(::add)
-        (data.saved(BrowseKind.ALBUM).firstOrNull() ?: data.albums.firstOrNull())?.let(::add)
-        (data.playlists.firstOrNull() ?: data.saved(BrowseKind.PLAYLIST).firstOrNull())?.let(::add)
-    }.take(3)
-    item("top_header") { Header("Top Results", compact = true) }
-    itemsIndexed(top) { index, value ->
-        when (value) {
-            is SongEntity -> LibrarySongRow(value, actions, { callbacks.onPlay(data.songs.map { it.telegramMessageId }, data.songs.indexOf(value)) },
-                subtitle = "Song · ${value.artist}", horizontalPadding = 18.dp)
-            is AlbumSummary -> CollectionRow(value.album, "Album · ${value.artist}", false, value.albumArtUrl) { callbacks.onOpenAlbum(value.album) }
-            is ArtistSummary -> CollectionRow(value.artist, "Artist · ${value.songCount} songs", true, value.albumArtUrl) { callbacks.onOpenArtist(value.artist) }
-            is PlaylistSummary -> CollectionRow(value.name, "Playlist", false, null, covers = value.covers) { openPlaylist(value.id, value.name) }
-            is BrowseCollection -> CollectionRow(value, openSaved)
+    val top: Any? = data.saved(BrowseKind.ARTIST).firstOrNull() ?: data.artists.firstOrNull() ?: data.songs.firstOrNull()
+        ?: data.saved(BrowseKind.ALBUM).firstOrNull() ?: data.albums.firstOrNull() ?: data.playlists.firstOrNull() ?: data.saved(BrowseKind.PLAYLIST).firstOrNull()
+    item("top") {
+        val kept = LocalKeptSongs.current
+        // Plays the songs found that are [name]'s, when there are any that can play.
+        fun playAll(name: (SongEntity) -> String?, title: String): (() -> Unit)? {
+            val ids = data.songs.filter { name(it)?.contains(title, true) == true && kept?.has(it) != false }.map { it.telegramMessageId }
+            return if (ids.isEmpty()) null else { { callbacks.onPlay(ids, 0) } }
+        }
+        val press = remember { MutableInteractionSource() }
+        when (top) {
+            is SongEntity -> {
+                val context = LocalContext.current
+                val playback = LocalCollectionPlayback.current
+                val current = playback.isCurrent(top.telegramMessageId, top.youtubeVideoId)
+                val open = { if (kept?.has(top) != false) callbacks.onPlay(data.songs.map { it.telegramMessageId }, data.songs.indexOf(top)) else context.sayNotKept() }
+                TopCard(top.title, "Song · ${top.artist}", press, Modifier.clickable(press, indication = null, onClick = open),
+                    current, current && playback.isPlaying, if (current) callbacks.onTogglePlayPause else open) { SongArtwork(top, 92.dp, 12.dp) }
+            }
+            is AlbumSummary -> TopCard(top.album, "Album · ${top.artist}", press, Modifier.clickable(press, indication = null) { callbacks.onOpenAlbum(top.album) },
+                onPlay = playAll({ it.album }, top.album)) { CoverTile(top.albumArtUrl, Modifier.size(92.dp), 12, TileIcons.Album) }
+            is ArtistSummary -> TopCard(top.artist, "Artist · ${top.songCount} songs", press, Modifier.clickable(press, indication = null) { callbacks.onOpenArtist(top.artist) },
+                onPlay = playAll({ it.artist }, top.artist)) { ArtistAvatar(top.albumArtUrl, 92) }
+            is PlaylistSummary -> TopCard(top.name, "Playlist", press, Modifier.clickable(press, indication = null) { openPlaylist(top.id, top.name) },
+                onPlay = null) { CoverTile(top.covers, Modifier.size(92.dp), 12, TileIcons.Queue) }
+            is BrowseCollection -> CollectionTopCard(top, when (top.kind) {
+                BrowseKind.ARTIST -> playAll({ it.artist }, top.title)
+                BrowseKind.ALBUM -> playAll({ it.album }, top.title)
+                else -> null
+            }, openSaved)
         }
     }
     if (data.songs.isNotEmpty()) {
-        item("songs_header") { Header("Songs", { show(ResultSection.SONGS) }) }
+        item("songs_header") { SectionHeader("Songs") { show(ResultSection.SONGS) } }
         val ids = data.songs.map { it.telegramMessageId }
         itemsIndexed(data.songs.take(4), key = { _, it -> it.telegramMessageId }) { i, song ->
-            LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 18.dp)
+            LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 16.dp, likeTrackRows = true)
         }
     }
     val savedCard: @Composable (Any) -> Unit = { c -> if (c is BrowseCollection) MediaCard(c.title, c.subtitle?.substringAfter(" • ", c.kind.label()) ?: c.kind.label(), c.kind == BrowseKind.ARTIST, c.thumbnailUrl) { openSaved(c) } }
@@ -638,14 +705,14 @@ private fun LazyListScope.libraryResults(section: ResultSection, data: LibraryMa
 private fun LazyListScope.songRows(songs: List<YtDlpSearchResult>, state: YouTubeDownloadUiState,
     play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
     if (songs.isEmpty()) item("no_songs") { CenteredMessage("No songs found") }
-    itemsIndexed(songs, key = { index, it -> "song_${index}_${it.videoId}" }) { i, song -> YoutubeSongRow(song, state, "", play, playNext, download) }
+    itemsIndexed(songs, key = { index, it -> "song_${index}_${it.videoId}" }) { i, song -> YoutubeSongRow(song, state, play, playNext, download) }
 }
 
 private fun LazyListScope.librarySongs(songs: List<SongEntity>, actions: LibrarySongActions, callbacks: LibraryCallbacks) {
     if (songs.isEmpty()) item("no_songs") { CenteredMessage("No songs found") }
     val ids = songs.map { it.telegramMessageId }
     itemsIndexed(songs, key = { _, it -> it.telegramMessageId }) { i, song ->
-        LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 18.dp)
+        LibrarySongRow(song, actions, { callbacks.onPlay(ids, i) }, horizontalPadding = 16.dp, likeTrackRows = true)
     }
 }
 
@@ -663,75 +730,107 @@ private fun LazyListScope.collectionRows(values: List<BrowseCollection>, empty: 
 private fun LazyListScope.youtubeShelf(title: String, section: ResultSection, values: List<BrowseCollection>,
     show: (ResultSection) -> Unit, open: (BrowseCollection) -> Unit) {
     if (values.isEmpty()) return
-    item("${section.name}_header") { Header(title, { show(section) }) }
+    item("${section.name}_header") { SectionHeader(title) { show(section) } }
     item("${section.name}_shelf") { CollectionShelf(values.take(SEARCH_SHELF_PREVIEW_LIMIT), open) }
 }
 
 private fun <T> LazyListScope.libraryShelf(title: String, section: ResultSection, values: List<T>,
     show: (ResultSection) -> Unit, card: @Composable (T) -> Unit) {
     if (values.isEmpty()) return
-    item("${section.name}_header") { Header(title, { show(section) }) }
-    item("${section.name}_shelf") { LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) { items(values) { card(it) } } }
+    item("${section.name}_header") { SectionHeader(title) { show(section) } }
+    item("${section.name}_shelf") { LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) { items(values) { card(it) } } }
 }
 
 @Composable private fun CollectionShelf(values: List<BrowseCollection>, open: (BrowseCollection) -> Unit) =
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         itemsIndexed(values, key = { index, it -> "shelf_${index}_${it.browseId}" }) { _, item -> CollectionCard(item) { open(item) } }
     }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** A song found on YouTube Music, in the row its album and playlist pages use. */
 @Composable
 private fun YoutubeSongRow(result: YtDlpSearchResult, state: YouTubeDownloadUiState,
-    prefix: String, play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) {
-    val downloading = result.videoId in state.downloadingIds
-    val playback = LocalCollectionPlayback.current
-    val current = playback.isCurrent(null, result.videoId)
-    // Tap plays, swipe right queues it next, hold opens the menu - like a library song row.
-    SwipeToPlayNext({ playNext(result) }) { swipeModifier ->
-    Row(swipeModifier.fillMaxWidth().heightIn(min = 60.dp).youtubeTrackActions(BrowseTrack(result.videoId, result.title,
-        result.artist, result.thumbnailUrl, result.durationSeconds), { play(result) }, { download(result) }).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box {
-            Thumbnail(result.thumbnailUrl, Modifier.size(50.dp), 8, 150)
-            if (current) PlayingMark(playback.isPlaying, Color.White, RoundedCornerShape(8.dp))
-        }
-        Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Text(result.title, color = if (current) AppAccent else ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                com.abn3li.telemusic.ui.library.SourceMark(com.abn3li.telemusic.ui.library.YouTubeMark)
-                Text(prefix + result.artist, color = if (current) AppAccent.copy(alpha = 0.75f) else ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        // The same ••• as a library song: Download is in its menu.
-        com.abn3li.telemusic.ui.download.YouTubeTrackMoreButton(BrowseTrack(result.videoId, result.title, result.artist,
-            result.thumbnailUrl, result.durationSeconds), { play(result) }, { download(result) }, downloading = downloading)
+    play: (YtDlpSearchResult) -> Unit, playNext: (YtDlpSearchResult) -> Unit, download: (YtDlpSearchResult) -> Unit) =
+    TrackResultRow(BrowseTrack(result.videoId, result.title, result.artist, result.thumbnailUrl, result.durationSeconds),
+        result.title, result.artist, result.thumbnailUrl, isDownloading = result.videoId in state.downloadingIds,
+        onDownloadClick = { download(result) }, onPlayClick = { play(result) }, onPlayNext = { playNext(result) })
 
-    }
+/** The best match, over the rest of the results: a large picture, what it is, and Play when there's
+ * something of it to play. [actions] is what tapping and holding the card do. */
+@Composable
+private fun TopCard(title: String, line: String, press: MutableInteractionSource, actions: Modifier,
+    current: Boolean = false, playing: Boolean = false, onPlay: (() -> Unit)?, picture: @Composable () -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).fillMaxWidth().pressIn(press, to = 0.97f)
+        .clip(RoundedCornerShape(20.dp)).background(LibraryFieldColor).then(actions).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        picture()
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(title, color = if (current) AppAccent else ink, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(line, color = secondInk(0.55f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (onPlay != null) Box(Modifier.size(44.dp).clip(CircleShape).background(AppAccent).clickable(onClick = onPlay), contentAlignment = Alignment.Center) {
+            Icon(if (playing) PlayerIcons.Pause else PlayerIcons.Play, if (playing) "Pause" else "Play $title", tint = Color.White, modifier = Modifier.size(22.dp))
+        } else Icon(PlayerIcons.ChevronSmall, null, tint = ink.copy(.35f), modifier = Modifier.padding(end = 4.dp).size(14.dp))
     }
 }
 
-@Composable private fun CollectionRow(value: BrowseCollection, open: (BrowseCollection) -> Unit) {
-    val label = value.kind.label()
+@Composable
+private fun CollectionTopCard(value: BrowseCollection, onPlay: (() -> Unit)?, open: (BrowseCollection) -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    TopCard(value.title, value.kindLine(), press, Modifier.youtubeCollectionActions(value, { open(value) }, interaction = press), onPlay = onPlay) {
+        if (value.kind == BrowseKind.ARTIST) ArtistAvatar(value.thumbnailUrl, 92)
+        else CoverTile(value.thumbnailUrl, Modifier.size(92.dp), 12, TileIcons.Album)
+    }
+}
+
+/** The results on their way, in the shape of what the filter shows. */
+@Composable
+private fun LoadingResults(section: ResultSection) {
+    if (section != ResultSection.OVERVIEW) { SkeletonSongRows(8, round = section == ResultSection.ARTISTS); return }
+    Column {
+        Row(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LibraryFieldColor).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBlock(Modifier.size(92.dp), CircleShape)
+            Column(Modifier.padding(start = 16.dp)) {
+                SkeletonBlock(Modifier.width(130.dp).height(16.dp), RoundedCornerShape(4.dp))
+                Spacer(Modifier.height(8.dp))
+                SkeletonBlock(Modifier.width(60.dp).height(11.dp), RoundedCornerShape(4.dp))
+            }
+        }
+        // The place of the Songs title.
+        Box(Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp).height(48.dp), contentAlignment = Alignment.CenterStart) {
+            SkeletonBlock(Modifier.width(90.dp).height(22.dp))
+        }
+        SkeletonSongRows(4)
+    }
+}
+
+/** What it is and whose: "Album • Linkin Park • 2010". */
+private fun BrowseCollection.kindLine(): String {
+    val label = kind.label()
     // YouTube's own line often starts with the kind already ("Album • Linkin Park • 2010").
-    val subtitle = value.subtitle?.takeIf { it.isNotBlank() }
+    val subtitle = subtitle?.takeIf { it.isNotBlank() }
     // ...or with a more exact kind ("Single • Metallica • 2020" for an album card): then it says it.
     val ownKind = subtitle?.substringBefore(" • ")?.trim()
-    val line = when {
+    return when {
         subtitle == null -> label
         ownKind != null && ownKind.lowercase() in KIND_WORDS -> subtitle
         else -> "$label · $subtitle"
     }
-    CollectionRow(value.title, line, value.kind == BrowseKind.ARTIST, value.thumbnailUrl,
-        remote = value) { open(value) }
 }
+
+@Composable private fun CollectionRow(value: BrowseCollection, open: (BrowseCollection) -> Unit) =
+    CollectionRow(value.title, value.kindLine(), value.kind == BrowseKind.ARTIST, value.thumbnailUrl,
+        remote = value) { open(value) }
 
 @Composable
 private fun CollectionRow(title: String, subtitle: String, round: Boolean, art: String?, remote: BrowseCollection? = null, covers: List<String> = listOfNotNull(art), onClick: () -> Unit) {
     val actions = if (remote != null) Modifier.youtubeCollectionActions(remote, onClick) else Modifier.clickable(onClick = onClick)
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(actions).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (round) ArtistAvatar(art, 50) else CoverTile(covers, Modifier.size(50.dp), 8, TileIcons.Queue)
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).then(actions).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (round) ArtistAvatar(art, 52) else CoverTile(covers, Modifier.size(52.dp), 8, TileIcons.Queue)
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
             Text(title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = secondInk(0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(PlayerIcons.ChevronSmall, null, tint = ink.copy(.35f), modifier = Modifier.size(14.dp))
     }
@@ -759,18 +858,18 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
 }
 
 /** A category: its colour as a soft diagonal gradient with a faint round light in the corner,
- * the name at the top. Drawn shapes only - nothing to load. */
-@Composable private fun GenreTile(collection: BrowseCollection, colors: Pair<Color, Color>, modifier: Modifier, click: () -> Unit) {
+ * the name at the top. [small] is the Search page's: lower, plain, the name in the middle. Drawn shapes only - nothing to load. */
+@Composable private fun GenreTile(collection: BrowseCollection, colors: Pair<Color, Color>, modifier: Modifier, small: Boolean = false, click: () -> Unit) {
     val press = remember { MutableInteractionSource() }
-    Box(modifier.height(80.dp).pressIn(press).clip(RoundedCornerShape(12.dp))
+    Box(modifier.height(if (small) 64.dp else 80.dp).pressIn(press).clip(RoundedCornerShape(if (small) 14.dp else 12.dp))
         .drawBehind {
             drawRect(Brush.linearGradient(listOf(colors.first, colors.second), start = androidx.compose.ui.geometry.Offset.Zero,
                 end = androidx.compose.ui.geometry.Offset(size.width, size.height)))
-            drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.75f,
+            if (!small) drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.75f,
                 center = androidx.compose.ui.geometry.Offset(size.width * 0.95f, size.height * 1.05f))
         }
-        .youtubeCollectionActions(collection, click, interaction = press).padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.TopStart) {
-        Text(collection.title, color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        .youtubeCollectionActions(collection, click, interaction = press).padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = if (small) Alignment.CenterStart else Alignment.TopStart) {
+        Text(collection.title, color = Color.White, fontSize = if (small) 15.sp else 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -801,14 +900,14 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
     }
 
 @Composable
-private fun Header(title: String, seeAll: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null, compact: Boolean = false) {
+private fun Header(title: String, action: (@Composable () -> Unit)? = null, compact: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (compact) 16.dp else 22.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        seeAll?.let { SectionLink("See all", "See all $title", it) }; action?.invoke()
+        Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, modifier = Modifier.weight(1f))
+        action?.invoke()
     }
 }
 
-private fun ResultSection.title() = name.lowercase().replaceFirstChar { it.uppercase() }
+private fun ResultSection.title() = if (this == ResultSection.OVERVIEW) "Top" else name.lowercase().replaceFirstChar { it.uppercase() }
 private fun BrowseKind.label() = when (this) { BrowseKind.ARTIST -> "Artist"; BrowseKind.ALBUM -> "Album"; BrowseKind.PLAYLIST -> "Playlist"; BrowseKind.OTHER -> "YouTube Music" }
 // Light corner to dark corner of each tile, brighter than plain fills so the page doesn't sit heavy.
 private val GenreColors = listOf(
@@ -816,6 +915,9 @@ private val GenreColors = listOf(
     Color(0xFFE07A2A) to Color(0xFF9C4A12), Color(0xFF3B7BE0) to Color(0xFF1D4A96),
     Color(0xFF17A37A) to Color(0xFF0B6148), Color(0xFF8C4FD6) to Color(0xFF52248F),
     Color(0xFFE0368A) to Color(0xFF8F1754), Color(0xFF7DA22A) to Color(0xFF4A6312))
+
+/** Whether this name is what was searched for: one holds the other. */
+private fun String.matches(query: String) = isNotBlank() && query.isNotBlank() && (contains(query, true) || query.contains(this, true))
 
 // Words YouTube Music starts a card's line with to say what it is.
 private val KIND_WORDS = setOf("album", "single", "ep", "playlist", "artist", "song", "video", "podcast", "episode", "profile", "mix")
