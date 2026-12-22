@@ -276,4 +276,19 @@ internal class LineIcons(private val shownAt: Float) {
     }
     val Clear by lazy { icon("Clear", lines("${circle(12f, 12f, 8.6f)} M9.2,9.2 L14.8,14.8 M14.8,9.2 L9.2,14.8", shownAt)) }
     val Kept by lazy { icon("Kept", lines("${circle(12f, 12f, 8.6f)} M12,7.6 V15.8 M8.6,12.6 L12,16 L15.4,12.6", shownAt)) }
+
+    // ---- Welcome ----
+    val Sparkle by lazy {
+        icon("Sparkle", lines("M10,5.4 C10.7,9.6 12.4,11.3 16.6,12 C12.4,12.7 10.7,14.4 10,18.6 C9.3,14.4 7.6,12.7 3.4,12 " +
+            "C7.6,11.3 9.3,9.6 10,5.4 Z M18.4,3.6 V7.6 M16.4,5.6 H20.4 M18.8,16.8 V19.8 M17.3,18.3 H20.3", shownAt))
+    }
+    val Car by lazy {
+        icon("Car", lines("M4.2,11.6 L6,6.8 a2.4,2.4 0 0 1 2.2,-1.6 H15.8 a2.4,2.4 0 0 1 2.2,1.6 L19.8,11.6 " +
+            "${rect(3.6f, 11.4f, 16.8f, 6.2f, 2.2f)} M6.4,17.8 V19.8 M17.6,17.8 V19.8", shownAt),
+            solid(circle(7.4f, 14.5f, 1.2f)), solid(circle(16.6f, 14.5f, 1.2f)))
+    }
+    val Widgets by lazy {
+        icon("Widgets", lines("${rect(3.8f, 3.8f, 16.4f, 7.2f, 2.2f)} ${rect(3.8f, 14f, 6.4f, 6.2f, 1.8f)} " +
+            "${rect(13.8f, 14f, 6.4f, 6.2f, 1.8f)}", shownAt))
+    }
 }

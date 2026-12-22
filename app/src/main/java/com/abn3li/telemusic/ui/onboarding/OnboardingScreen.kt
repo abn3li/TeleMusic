@@ -36,23 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,6 +70,10 @@ import com.abn3li.telemusic.ui.library.LibraryTileColor
 import com.abn3li.telemusic.data.settings.releaseFolderAccess
 import com.abn3li.telemusic.data.settings.takeFolderAccess
 import com.abn3li.telemusic.ui.settings.readableFolderName
+import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
 
 private const val STEP_WELCOME = 0
 private const val STEP_FEATURES = 1
@@ -187,13 +174,13 @@ private fun WelcomeStep(onNext: () -> Unit) {
             StepTitle("Welcome to TeleMusic", "Your music from Telegram, YouTube and Spotify, together in one player.")
             Spacer(Modifier.height(24.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GroupCardColor)) {
-                SourceRow(Icons.AutoMirrored.Rounded.Send, "Telegram", "Play songs from your channels and chats")
+                SourceRow(TileIcons.Telegram, "Telegram", "Play songs from your channels and chats")
                 RowDivider()
-                SourceRow(Icons.Rounded.Subscriptions, "YouTube Music", "Stream or download any song")
+                SourceRow(TileIcons.YouTube, "YouTube Music", "Stream or download any song")
                 RowDivider()
-                SourceRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Spotify playlists", "Bring your playlists and Liked Songs")
+                SourceRow(TileIcons.AddToPlaylist, "Spotify playlists", "Bring your playlists and Liked Songs")
                 RowDivider()
-                SourceRow(Icons.Rounded.Folder, "On this phone", "Add your own music files")
+                SourceRow(TileIcons.Folder, "On this phone", "Add your own music files")
             }
         }
     }
@@ -206,16 +193,16 @@ private fun FeaturesStep(onBack: () -> Unit, onNext: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureRow(
-                Triple(Icons.Rounded.Lyrics, "Synced lyrics", "Sing along, line by line"),
-                Triple(Icons.Rounded.Download, "Play offline", "Download songs and whole playlists")
+                Triple(TileIcons.Lyrics, "Synced lyrics", "Sing along, line by line"),
+                Triple(TileIcons.Download, "Play offline", "Download songs and whole playlists")
             )
             FeatureRow(
-                Triple(Icons.Rounded.AutoAwesome, "Made for You", "Daily mixes from what you play"),
-                Triple(Icons.Rounded.DirectionsCar, "In the car", "Android Auto, Bluetooth and lock screen")
+                Triple(TileIcons.Sparkle, "Made for You", "Daily mixes from what you play"),
+                Triple(TileIcons.Car, "In the car", "Android Auto, Bluetooth and lock screen")
             )
             FeatureRow(
-                Triple(Icons.Rounded.Widgets, "Widgets", "Control music from your home screen"),
-                Triple(Icons.Rounded.Lock, "Private", "No sign-up. Your music stays on your phone")
+                Triple(TileIcons.Widgets, "Widgets", "Control music from your home screen"),
+                Triple(TileIcons.Lock, "Private", "No sign-up. Your music stays on your phone")
             )
         }
     }
@@ -237,7 +224,7 @@ private fun NotificationsStep(onBack: () -> Unit, onNext: () -> Unit) {
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = OnGreen, modifier = Modifier.size(20.dp))
+                    Icon(MenuIcons.Check, contentDescription = null, tint = OnGreen, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Notifications are on", color = OnGreen, fontSize = 15.sp)
                 }
@@ -331,7 +318,7 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceCard(
-                icon = Icons.Rounded.Folder,
+                icon = TileIcons.Folder,
                 title = "A folder on your phone",
                 desc = "Your file manager and other music apps can see the songs",
                 selected = useFolder,
@@ -350,7 +337,7 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = GroupLabelColor, modifier = Modifier.size(18.dp))
+                    Icon(SmallIcons.Folder, contentDescription = null, tint = GroupLabelColor, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(
                         folder?.let { readableFolderName(Uri.parse(it)) } ?: "No folder chosen yet",
@@ -364,7 +351,7 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
                 }
             }
             ChoiceCard(
-                icon = Icons.Rounded.Lock,
+                icon = TileIcons.Lock,
                 title = "Inside TeleMusic",
                 desc = "Private to the app, removed if you uninstall it",
                 selected = !useFolder,
@@ -396,7 +383,7 @@ private fun StepLayout(
                 Modifier.offset(x = (-10).dp).size(44.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, contentDescription = "Back", tint = AppAccent, modifier = Modifier.size(22.dp))
+                Icon(TileIcons.Back, contentDescription = "Back", tint = AppAccent, modifier = Modifier.size(22.dp))
             }
         } else {
             Spacer(Modifier.height(44.dp))
@@ -539,7 +526,7 @@ private fun ChoiceCard(
             Spacer(Modifier.width(12.dp))
             if (selected) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(AppAccent), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(17.dp))
+                    Icon(SmallIcons.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(17.dp))
                 }
             } else {
                 Box(Modifier.size(22.dp).border(2.dp, Color(0xFF48484A), CircleShape))
@@ -569,18 +556,18 @@ private fun PlayerNotificationPreview() {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(MixDaily), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                Icon(TileIcons.Note, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Song title", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 Text("Artist", color = GroupLabelColor, fontSize = 15.sp)
             }
-            Icon(Icons.Rounded.SkipPrevious, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(PlayerIcons.Previous, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Rounded.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(PlayerIcons.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(PlayerIcons.Next, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(12.dp))
         ProgressBar(0.38f, Color.White)
@@ -598,7 +585,7 @@ private fun DownloadNotificationPreview() {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconTile(Icons.Rounded.Download, size = 36.dp)
+        IconTile(TileIcons.Download, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Downloading 12 of 40 songs", color = Color.White, fontSize = 15.sp)
