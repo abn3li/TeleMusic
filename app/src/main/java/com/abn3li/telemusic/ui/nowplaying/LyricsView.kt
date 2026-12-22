@@ -194,16 +194,8 @@ internal fun LyricsPage(
 
     Box(modifier.fillMaxSize()) {
         when {
-            state.isFetchingLyrics -> Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                if (active) CalmSpinner(color = Color.White.copy(alpha = 0.8f), strokeWidth = 2.5.dp)
-                else Spacer(Modifier.size(48.dp))
-                Spacer(Modifier.height(14.dp))
-                Text("Searching lyrics…", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
-            }
+            state.isFetchingLyrics -> com.abn3li.telemusic.ui.library.SkeletonLyrics(moving = active,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 36.dp))
 
             state.lyricLines.isNotEmpty() -> SyncedLyrics(
                 lines = state.lyricLines,

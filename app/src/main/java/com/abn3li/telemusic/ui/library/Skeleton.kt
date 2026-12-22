@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +118,24 @@ internal fun SkeletonShelf(tile: Dp = 140.dp, gap: Dp = 16.dp, modifier: Modifie
         }
     }
 }
+
+/** Lyrics still being looked for: lines in the size and place of the ones that replace them.
+ * [moving] is false while the page is off screen, so nothing is animated for it. */
+@Composable
+internal fun SkeletonLyrics(moving: Boolean, modifier: Modifier = Modifier) {
+    val lines = @Composable {
+        Column(modifier.fillMaxWidth().semantics { contentDescription = "Searching lyrics" }, verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            for (verse in LyricLineWidths) Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                for (width in verse) SkeletonBlock(Modifier.fillMaxWidth(width).height(26.dp), RoundedCornerShape(9.dp))
+            }
+        }
+    }
+    if (moving) SkeletonGroup(lines)
+    else CompositionLocalProvider(LocalSkeletonSweep provides StillSweep, content = lines)
+}
+
+private val LyricLineWidths = listOf(listOf(0.82f, 0.58f), listOf(0.9f, 0.74f, 0.4f), listOf(0.78f), listOf(0.86f, 0.5f))
+private val StillSweep: State<Float> = mutableFloatStateOf(0f)
 
 /** Square tiles three to a row, still loading (a mood's playlists). */
 @Composable
