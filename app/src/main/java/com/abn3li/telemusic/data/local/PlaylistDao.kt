@@ -50,6 +50,12 @@ interface PlaylistDao {
     @Insert
     suspend fun insert(playlist: PlaylistEntity): Long
 
+    @Query("DELETE FROM playlists")
+    suspend fun deleteAll()
+
+    @Query("DELETE FROM playlist_song_cross_ref")
+    suspend fun deleteAllEntries()
+
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun delete(id: Long)
 
@@ -58,9 +64,6 @@ interface PlaylistDao {
 
     @Query("SELECT coverImagePath FROM playlists WHERE id = :id")
     suspend fun coverImagePath(id: Long): String?
-
-    @Query("SELECT coverImagePath FROM playlists WHERE coverImagePath IS NOT NULL")
-    suspend fun coverImagePaths(): List<String>
 
     /** A merged-away song's cover choice follows its playlist places to [to]. */
     @Query("UPDATE playlists SET coverSongId = :to WHERE coverSongId = :from")

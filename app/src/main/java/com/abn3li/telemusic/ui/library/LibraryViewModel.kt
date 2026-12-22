@@ -162,15 +162,21 @@ class LibraryViewModel(
         _songsFilter.value = filter
     }
 
-    private val _pinnedKeys = MutableStateFlow(repository.pinnedPlaylists.let { pins ->
+    private fun readPins(): List<String> = repository.pinnedPlaylists.let { pins ->
         // Once: Songs, Liked, Telegram and Downloads start pinned on top (each can be unpinned).
         if (repository.defaultPinsAdded) pins
         else (DEFAULT_PINS + pins.filterNot { it in DEFAULT_PINS || it == "page:recent" }).also {
             repository.pinnedPlaylists = it
             repository.defaultPinsAdded = true
         }
-    })
+    }
+    private val _pinnedKeys = MutableStateFlow(readPins())
     val pinnedKeys: StateFlow<List<String>> = _pinnedKeys
+
+    init {
+        // After a reset the first pins are back.
+        viewModelScope.launch { repository.libraryResets.drop(1).collect { _pinnedKeys.value = readPins() } }
+    }
 
 
     fun togglePin(key: String) {
@@ -222,6 +228,7 @@ class LibraryViewModel(
     }
 
     fun downloadSongs(songs: List<SongEntity>) = viewModelScope.launch {
+        com.abn3li.telemusic.repository.LibraryWork.enter()
         val pending = songs.filter { !it.isExplicitDownload && !it.isLocalImport && it.telegramMessageId !in _downloadingIds.value }
         val ids = pending.map { it.telegramMessageId }.toSet()
         _downloadingIds.value = _downloadingIds.value + ids
@@ -249,6 +256,7 @@ class LibraryViewModel(
         if (pending.isEmpty()) return
         playlistDownloadJobs[playlistId] = viewModelScope.launch {
             try {
+                com.abn3li.telemusic.repository.LibraryWork.enter()
                 pending.forEachIndexed { index, song ->
                     _playlistDownloads.update { it + (playlistId to (index to pending.size)) }
                     _downloadingIds.update { it + song.telegramMessageId }

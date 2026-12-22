@@ -154,6 +154,7 @@ class YouTubeDownloadViewModel(
             if (result.videoId in _uiState.value.downloadingIds || result.videoId in _uiState.value.downloadedIds) return@launch
             _uiState.update { it.copy(downloadingIds = it.downloadingIds + result.videoId) }
             try {
+                com.abn3li.telemusic.repository.LibraryWork.enter()
                 val destDir = File(context.filesDir, "youtube_downloads")
                 val songId = ytDlpStableSongId(result.videoId)
                 val downloaded = ytDlpRepository.download(result.videoId, destDir, songId.toString(), DownloadQuality.BEST.formatSelector).getOrThrow()

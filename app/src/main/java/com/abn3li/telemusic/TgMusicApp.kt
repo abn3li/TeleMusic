@@ -19,9 +19,13 @@ import com.abn3li.telemusic.repository.LyricsTranslator
 import com.abn3li.telemusic.repository.MetadataRepository
 import com.abn3li.telemusic.repository.MusicRepository
 import com.abn3li.telemusic.repository.ThumbnailGenerator
+import com.abn3li.telemusic.repository.LibraryWork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -144,22 +148,57 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             startTelegram()
         }
 
+        // The app was closed in the middle of a reset: it's finished first.
+        val reset = if (settingsStore.libraryResetPending) resetLibrary() else null
+
         // One-shot catch-up for songs enriched before the thumbnail cache existed - runs once
         // in the background at startup rather than blocking the Library screen's first load.
-        appScope.launch { musicRepository.backfillThumbnails() }
-        appScope.launch { musicRepository.normalizeArtistCredits() }
-        appScope.launch { musicRepository.reconcileOrphanedTdlibFiles() }
-        appScope.launch { musicRepository.migrateDownloadsToSingleCopy() }
-        appScope.launch { musicRepository.enforceCacheLimit() }
-        appScope.launch { musicRepository.upgradeYouTubeArtwork() }
-        appScope.launch { musicRepository.clearDeletedPlaylistSongs() }
-        appScope.launch { musicRepository.assignMissingYouTubeAlbums() }
-        appScope.launch { musicRepository.backfillLyricsCache() }
+        appScope.launch { reset?.join(); musicRepository.backfillThumbnails() }
+        appScope.launch { reset?.join(); musicRepository.normalizeArtistCredits() }
+        appScope.launch { reset?.join(); musicRepository.reconcileOrphanedTdlibFiles() }
+        appScope.launch { reset?.join(); musicRepository.migrateDownloadsToSingleCopy() }
+        appScope.launch { reset?.join(); musicRepository.enforceCacheLimit() }
+        appScope.launch { reset?.join(); musicRepository.upgradeYouTubeArtwork() }
+        appScope.launch { reset?.join(); musicRepository.clearDeletedPlaylistSongs() }
+        appScope.launch { reset?.join(); musicRepository.assignMissingYouTubeAlbums() }
+        appScope.launch { reset?.join(); musicRepository.backfillLyricsCache() }
         // The Search tab's categories: ready from the saved copy before Search is opened, then
         // refreshed once in the background (nothing waits on it).
         appScope.launch { discoveryRepository.preloadGenres() }
         // Widgets show the last played song until something plays (no-op with no widget).
         com.abn3li.telemusic.widget.MusicWidgets.refresh(this)
+    }
+
+    private val _libraryResetting = MutableStateFlow(false)
+    /** The library is being emptied right now. */
+    val libraryResetting: StateFlow<Boolean> = _libraryResetting
+
+    /**
+     * Resets the library (see MusicRepository.clearLibrary). Runs on its own, whatever screen is
+     * open, and is finished at the next start if the app is closed meanwhile. Null when a reset
+     * is already running.
+     */
+    fun resetLibrary(): Job? {
+        if (!_libraryResetting.compareAndSet(expect = false, update = true)) return null
+        return appScope.launch(Dispatchers.IO) {
+            val done = runCatching {
+                settingsStore.libraryResetPending = true
+                LibraryWork.close()
+                withContext(Dispatchers.Main) {
+                    playbackController.clear()
+                    playbackQueue.clear()
+                }
+                musicRepository.clearLibrary()
+                if (!credentialsStore.hasCredentials()) tdlibManager.deleteLeftoverData()
+            }.onFailure { android.util.Log.e("TgMusicApp", "library reset failed", it) }.isSuccess
+            // Cleared after a failure too: a later start must never empty a library filled since.
+            settingsStore.libraryResetPending = false
+            LibraryWork.open()
+            _libraryResetting.value = false
+            withContext(Dispatchers.Main) { com.abn3li.telemusic.widget.MusicWidgets.refresh(this@TgMusicApp) }
+            com.abn3li.telemusic.ui.message.AppMessages.show(this@TgMusicApp,
+                if (done) "Library reset" else "Couldn't finish resetting the library. Try again.", long = !done)
+        }
     }
 
     private fun startTelegram() = tdlibManager.start(

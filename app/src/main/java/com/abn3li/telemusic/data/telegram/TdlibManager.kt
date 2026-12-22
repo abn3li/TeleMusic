@@ -632,9 +632,19 @@ class TdlibManager(private val context: Context) {
         file.local.path.takeIf { file.local.isDownloadingCompleted && it.isNotEmpty() }
     }.getOrNull()
 
+    /** Asks for the whole file. When TDLib says it already has it but the file is gone (deleted
+     * without it), it's told so and asked again. */
+    private suspend fun requestDownload(fileId: Int, priority: Int, synchronous: Boolean): TdApi.File {
+        val file = sendSuspend(TdApi.DownloadFile(fileId, priority, 0, 0, synchronous)) as TdApi.File
+        val gone = file.local.isDownloadingCompleted && (file.local.path.isNullOrBlank() || !java.io.File(file.local.path).exists())
+        if (!gone) return file
+        runCatching { sendSuspend(TdApi.DeleteFile(fileId)) }
+        return sendSuspend(TdApi.DownloadFile(fileId, priority, 0, 0, synchronous)) as TdApi.File
+    }
+
     /** Full blocking download - used only for the explicit "Download" button, not streaming. */
     suspend fun downloadFile(fileId: Int): String {
-        sendSuspend(TdApi.DownloadFile(fileId, 1, 0, 0, true))
+        requestDownload(fileId, 1, synchronous = true)
         var file = sendSuspend(TdApi.GetFile(fileId)) as TdApi.File
         var attempts = 0
         while (!file.local.isDownloadingCompleted && attempts < 120) {
@@ -655,7 +665,7 @@ class TdlibManager(private val context: Context) {
     suspend fun beginStreamingDownload(fileId: Int): TdApi.File {
         return try {
             if (downloadsStarted.add(fileId)) {
-                val file = sendSuspend(TdApi.DownloadFile(fileId, 32, 0, 0, false)) as TdApi.File
+                val file = requestDownload(fileId, 32, synchronous = false)
                 fileProgress[fileId] = file
                 file
             } else {
@@ -749,6 +759,29 @@ class TdlibManager(private val context: Context) {
             } ?: cont.resumeWithException(TelegramNotSetUpException())
         }
 
+    /** Deletes every song file Telegram downloaded, through TDLib so it knows they're gone and
+     * fetches them again when asked. What's still downloading stops. */
+    suspend fun deleteAudioFiles() {
+        for (fileId in downloadsStarted.toList()) runCatching { sendSuspend(TdApi.CancelDownloadFile(fileId, false)) }
+        withTimeoutOrNull(DELETE_FILES_TIMEOUT_MS) {
+            runCatching {
+                sendSuspend(TdApi.OptimizeStorage().apply {
+                    // No size, age, count or grace period: all files of these kinds go.
+                    fileTypes = arrayOf(TdApi.FileTypeAudio(), TdApi.FileTypeDocument())
+                    chatIds = LongArray(0)
+                    excludeChatIds = LongArray(0)
+                })
+            }
+        }
+        downloadsStarted.clear()
+        fileProgress.clear()
+    }
+
+    /** Files a Log Out couldn't delete. Only for when Telegram is signed out. */
+    fun deleteLeftoverData() {
+        if (client == null) java.io.File(context.filesDir, "tdlib").deleteRecursively()
+    }
+
     /** How a Log Out went: whether Telegram's servers ended the session (it no longer appears
      * under Telegram's Devices), and whether this phone's copy of it is gone. */
     data class LogOutResult(val sessionEnded: Boolean, val localDataRemoved: Boolean)
@@ -798,5 +831,6 @@ class TdlibManager(private val context: Context) {
         const val LOGIN_TAG = "TelegramLogin"
         const val LOG_OUT_TIMEOUT_MS = 15_000L
         const val CLOSE_TIMEOUT_MS = 5_000L
+        const val DELETE_FILES_TIMEOUT_MS = 30_000L
     }
 }

@@ -19,6 +19,7 @@ import com.abn3li.telemusic.repository.DiscoveryRepository
 import com.abn3li.telemusic.repository.MusicRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -88,6 +89,12 @@ class BrowseCollectionViewModel(
     val uiState: StateFlow<BrowseCollectionUiState> = _uiState
 
     init {
+        // A reset library has none of these any more.
+        viewModelScope.launch {
+            musicRepository.libraryResets.drop(1).collect {
+                _uiState.update { it.copy(importedPlaylistId = null, importedAsAlbum = false) }
+            }
+        }
         viewModelScope.launch {
             val content = discoveryRepository.browse(browseId, params)
             _uiState.update {
@@ -244,6 +251,7 @@ class BrowseCollectionViewModel(
         _uiState.update { it.copy(importProgress = 0 to tracks.size, errorMessage = null) }
         workScope.launch {
             try {
+                com.abn3li.telemusic.repository.LibraryWork.enter()
                 if (asAlbum) {
                     // Each song gets this album's name, so they group under Library > Albums.
                     tracks.forEachIndexed { index, track ->
@@ -288,6 +296,7 @@ class BrowseCollectionViewModel(
             if (track.videoId in _uiState.value.downloadingIds || track.videoId in _uiState.value.downloadedIds) return@launch
             _uiState.update { it.copy(downloadingIds = it.downloadingIds + track.videoId) }
             try {
+                com.abn3li.telemusic.repository.LibraryWork.enter()
                 val destDir = File(context.filesDir, "youtube_downloads")
                 val songId = ytDlpStableSongId(track.videoId)
                 val downloaded = ytDlpRepository.download(track.videoId, destDir, songId.toString(), DownloadQuality.BEST.formatSelector).getOrThrow()

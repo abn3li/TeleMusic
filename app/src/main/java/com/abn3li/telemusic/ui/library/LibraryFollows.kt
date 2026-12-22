@@ -97,6 +97,15 @@ object LibraryFollows {
         }
     }
 
+    /** Forgets everyone followed, every saved album and the times of likes, on this phone only. */
+    fun clear(context: Context) {
+        load(context)
+        _artists.value = emptyList()
+        _albums.value = emptyList()
+        save(context)
+        context.applicationContext.getSharedPreferences(LIKES_PREFS, Context.MODE_PRIVATE).edit { clear() }
+    }
+
     private const val LIKES_PREFS = "like_times"
 
     private fun load(context: Context) {

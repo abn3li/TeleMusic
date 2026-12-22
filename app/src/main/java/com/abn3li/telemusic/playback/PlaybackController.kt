@@ -143,6 +143,9 @@ class PlaybackController(context: Context) {
      * "the old song won't stop" rather than "the new one is still loading". */
     fun stop() { controller?.stop() }
 
+    /** Stops and empties the player: no song is left in it, on screen or in the notification. */
+    fun clear() { controller?.run { stop(); clearMediaItems() } }
+
     fun pause() { controller?.pause() }
 
     fun togglePlayPause() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }

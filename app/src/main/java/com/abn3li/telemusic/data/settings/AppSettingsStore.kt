@@ -272,6 +272,12 @@ class AppSettingsStore(context: Context) {
         get() = prefs.getString(KEY_PINNED_PLAYLISTS, "").orEmpty().split(',').filter { it.isNotBlank() }
         set(value) = prefs.edit().putString(KEY_PINNED_PLAYLISTS, value.joinToString(",")).apply()
 
+    /** A library reset is running. Still set at start: the app was closed before it finished, so
+     * it's finished then. Written at once, as the app may be closed any moment. */
+    var libraryResetPending: Boolean
+        get() = prefs.getBoolean("library_reset_pending", false)
+        set(value) { prefs.edit().putBoolean("library_reset_pending", value).commit() }
+
     /** Set once the Library's default pins (Songs, Liked, Telegram, Downloads) have been added. */
     var defaultPinsAdded: Boolean
         get() = prefs.getBoolean("default_pins_added", false)

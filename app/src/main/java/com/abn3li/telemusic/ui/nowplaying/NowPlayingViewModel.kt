@@ -473,6 +473,8 @@ class NowPlayingViewModel(
             }
         }
         viewModelScope.launch { allSongsMap.collect { syncLikeFromLibrary(it) } }
+        // The library is being reset: a song still loading must not start, and nothing shows as playing.
+        viewModelScope.launch { app.libraryResetting.collect { if (it) forgetSong() } }
 
         // The system media notification's own next/previous buttons are handled entirely
         // inside MusicService (via QueueAwareForwardingPlayer), independent of whether this
@@ -792,6 +794,7 @@ class NowPlayingViewModel(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isDownloading = true)
             val failure = runCatching { repository.downloadExplicitly(song) }.exceptionOrNull()
+            if (failure is com.abn3li.telemusic.repository.LibraryResetException) return@launch
             if (failure != null) {
                 // Say so - a failed download used to just stop its spinner, with no message.
                 if (_uiState.value.song?.telegramMessageId == song.telegramMessageId) {
@@ -1006,6 +1009,17 @@ class NowPlayingViewModel(
                 delay(300)
             }
         }
+    }
+
+    private fun forgetSong() {
+        loadJob?.cancel()
+        prefetchJob?.cancel()
+        cancelLyricsFetch()
+        closeRelated()
+        queue.clear()
+        _uiState.value = _uiState.value.copy(song = null, lyricLines = emptyList(), isPlaying = false, isBuffering = false,
+            loadingSongId = null, isDownloading = false, errorMessage = null)
+        refreshQueue()
     }
 
     private fun prefetchNextTrack() {

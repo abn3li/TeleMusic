@@ -629,7 +629,7 @@ class MusicRepository(
      * broken provider). Upserts each as a song either way - see LocalAudioFile's own
      * stableSongId() doc for why re-picking the same file resolves to the same row rather than
      * duplicating. */
-    suspend fun importLocalSongs(files: List<LocalAudioFile>) {
+    suspend fun importLocalSongs(files: List<LocalAudioFile>) = LibraryWork.run {
         for (file in files) {
             val songId = file.stableSongId()
             val localPath = if (localAudioImporter.isReadable(file)) {
@@ -1201,7 +1201,7 @@ class MusicRepository(
 
     // ---- Sync from Telegram ----
     /** Adds every song in [chatId]. False when Telegram stopped answering part way, so some may be missing. */
-    suspend fun syncFromChannel(chatId: Long): Boolean {
+    suspend fun syncFromChannel(chatId: Long): Boolean = LibraryWork.run {
         var complete = true
         settingsStore.lastSyncedChatId = chatId
         // A fresh sync is the one thing that's actually shown to rotate a song's real file id
@@ -1227,7 +1227,7 @@ class MusicRepository(
 
         removeDuplicates()
         mergeCrossSourceDuplicates()
-        return complete
+        complete
     }
 
     /** A song in a Telegram chat, for picking which ones to add; [libraryCopy] is the library's
@@ -1254,7 +1254,7 @@ class MusicRepository(
     }
 
     /** Adds only [songs] from [chatId] - the ones picked on the chat's page. */
-    suspend fun syncPickedSongs(chatId: Long, songs: List<TelegramAudioMessage>) {
+    suspend fun syncPickedSongs(chatId: Long, songs: List<TelegramAudioMessage>) = LibraryWork.run {
         settingsStore.lastSyncedChatId = chatId
         songs.forEach { verifiedFreshFileIdThisRun.remove(it.messageId) }
         for (batch in songs.chunked(SYNC_BATCH)) database.withTransaction { for (msg in batch) addSyncedSong(chatId, msg) }
@@ -1305,7 +1305,9 @@ class MusicRepository(
      * in the queue is left for the next run. Runs after a sync and after an import; nothing
      * runs while the app is idle.
      */
-    suspend fun mergeCrossSourceDuplicates() = withContext(Dispatchers.IO) {
+    suspend fun mergeCrossSourceDuplicates() = LibraryWork.run { mergeCopies() }
+
+    private suspend fun mergeCopies() = withContext(Dispatchers.IO) {
         // Without Telegram signed in, its songs can't play - nothing to compare against.
         if (!tdlibManager.isStarted) return@withContext
         crossSourceLock.withLock {
@@ -1561,7 +1563,9 @@ class MusicRepository(
     }
 
     /** [onProgress] fires per song, displaying live song title status. Keeps original song titles! */
-    suspend fun enrichMissingMetadata(onProgress: (String) -> Unit = {}) {
+    suspend fun enrichMissingMetadata(onProgress: (String) -> Unit = {}) = LibraryWork.run { lookUpMissingInfo(onProgress) }
+
+    private suspend fun lookUpMissingInfo(onProgress: (String) -> Unit) {
         songDao.markCompleteSongsEnriched()
         val unenriched = songDao.getUnenriched()
         Log.d("MusicRepo", "enrichMissingMetadata: ${unenriched.size} songs remaining to enrich")
@@ -2029,7 +2033,9 @@ class MusicRepository(
      * TDLib for. A YouTube-sourced streamable row (youtubeVideoId set, no localFilePath yet -
      * see importPlaylistTrackAsStreamable) goes through yt-dlp instead of TDLib, same real
      * download [importDownloadedSong] already does for a search-result row. */
-    suspend fun downloadExplicitly(song: SongEntity): String {
+    suspend fun downloadExplicitly(song: SongEntity): String = LibraryWork.run { saveDownload(song) }
+
+    private suspend fun saveDownload(song: SongEntity): String {
         val flac = (appContext.applicationContext as com.abn3li.telemusic.TgMusicApp)
             .flacUpgradeStore.acquireDownload(song.telegramMessageId.toString())
         if (flac != null) try { return withContext(Dispatchers.IO) {
@@ -2346,51 +2352,78 @@ class MusicRepository(
         return deleted to freed
     }
 
-    /** Deletes EVERY song - Telegram-synced, YouTube-downloaded, and local imports alike - plus
-     * playlists and every cached/downloaded/exported audio file on disk, for a 100% fresh start.
-     * See [releaseLocalFile] for why a local import's localFilePath isn't always safe to delete
-     * outright - a referenced (not copied) one is the user's own original file. */
-    suspend fun clearAllLibrarySongs() {
-        withContext(Dispatchers.IO) { cacheLock.withLock { flacCache.clear(); youtubeAudioCache.clear(); addons.copies.clear() } }
+    /** Counts finished resets, so what a screen keeps of the library in memory is read again. */
+    private val _libraryResets = MutableStateFlow(0)
+    val libraryResets: StateFlow<Int> = _libraryResets
 
-        val allSongs = songDao.observeAll().firstOrNull().orEmpty()
-        for (song in allSongs) {
-            song.localFilePath?.takeIf { it != song.exportedFileUri }?.let(::releaseLocalFile)
-            song.exportedFileUri?.let { uri -> runCatching { mediaFolderExporter.delete(android.net.Uri.parse(uri)) } }
-            songDao.delete(song.telegramMessageId)
+    /**
+     * Empties the library: every song, playlist, saved lyric, cover and import link, what was
+     * followed or edited, and the audio kept inside the app. Downloads in the folder the user
+     * picked stay there, as do their own original files, their settings and sign-ins.
+     *
+     * The library itself goes in one step, all or nothing. The files follow, each on its own, so
+     * one that can't be deleted doesn't keep the rest. Call through TgMusicApp.resetLibrary,
+     * which first stops the player and everything still adding songs.
+     */
+    suspend fun clearLibrary() = withContext(Dispatchers.IO) {
+        // References to the user's own files: only the permission to read them is given back.
+        val ownFiles = songDao.observeAll().firstOrNull().orEmpty()
+            .mapNotNull { song -> song.localFilePath?.takeIf { it.startsWith("content://") && it != song.exportedFileUri } }
+        // An older version may have only this to tell that the hello screens were seen.
+        settingsStore.onboardingDone = settingsStore.onboardingDone
+        database.withTransaction {
+            songDao.clearAllLyrics()
+            songDao.deleteAll()
+            playlistDao.deleteAllEntries()
+            playlistDao.deleteAll()
+            lyricsCache.deleteAll()
+            database.importedPlaylistDao().deleteAll()
+            database.spotifyDao().deleteAllLinks()
+            database.spotifyDao().deleteAllMatches()
+            database.spotifyDao().deleteAllMissing()
         }
-        settingsStore.keepBothSongIds = emptySet()
-        playlistDao.coverImagePaths().forEach(thumbnailGenerator::deletePlaylistCover)
-        val playlists = playlistDao.observeAll().firstOrNull().orEmpty()
-        for (pl in playlists) {
-            playlistDao.delete(pl.id)
-        }
-        settingsStore.lastSyncedChatId = 0L
-        settingsStore.pinnedPlaylists = emptyList()
-        // Everything else the library left behind: YouTube songs played without being added
-        // (Home's Recently Played), saved lyrics, YouTube and Spotify import links, covers.
+
+        streamOnlySongs.clear()
+        verifiedFreshFileIdThisRun.clear()
+        playedFromYouTube.clear()
         recentStreamsLock.withLock {
-            withContext(Dispatchers.IO) { recentStreamsFile.delete() }
+            recentStreamsFile.delete()
             recentStreamsState.value = emptyList()
         }
-        lyricsCache.deleteAll()
-        database.importedPlaylistDao().deleteAll()
-        database.spotifyDao().deleteAllLinks()
-        database.spotifyDao().deleteAllMatches()
-        database.spotifyDao().deleteAllMissing()
-        ytDlpRepository.clearStreamCache()
-        withContext(Dispatchers.IO) {
-            for (dir in listOf("thumbnails", "artwork", "local_imports", "flac_downloads")) {
-                File(appContext.filesDir, dir).listFiles()?.forEach { it.deleteRecursively() }
-            }
+        settingsStore.keepBothSongIds = emptySet()
+        settingsStore.lastSyncedChatId = 0L
+        // The Library's first pins come back (see LibraryViewModel).
+        settingsStore.pinnedPlaylists = emptyList()
+        settingsStore.defaultPinsAdded = false
+        originalInfo.edit().clear().apply()
+        originalArt.edit().clear().apply()
+        fileArt.edit().apply { fileArt.all.keys.filter { it.startsWith("none:") }.forEach { remove(it) } }.apply()
+        for (name in listOf("library_orders", "page_covers"))
+            appContext.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).edit().clear().apply()
+        com.abn3li.telemusic.data.youtube.SongVersions.forgetChoices(appContext)
+        com.abn3li.telemusic.ui.library.LibraryFollows.clear(appContext)
+        com.abn3li.telemusic.ui.library.PageCache.clear()
+
+        ownFiles.forEach(::releaseLocalFile)
+        fun step(name: String, work: () -> Unit) { runCatching(work).onFailure { Log.w("MusicRepository", "reset: $name not cleared", it) } }
+        cacheLock.withLock {
+            step("flac cache") { flacCache.clear() }
+            step("youtube cache") { youtubeAudioCache.clear() }
+            step("addon copies") { addons.copies.clear() }
         }
-        appContext.imageLoader.memoryCache?.clear()
-        appContext.imageLoader.diskCache?.clear()
-        // Every row is gone, so any file still in TDLib's music folder is a half-streamed
-        // leftover, and anything left in the YouTube downloads folder is an orphan or an
-        // interrupted download - wipe those too for a truly fresh start.
+        ytDlpRepository.clearStreamCache()
+        tdlibManager.deleteAudioFiles()
+        for (dir in listOf("thumbnails", "artwork", "song_covers", "playlist_covers", "lyrics_translations", "local_imports", "flac_downloads"))
+            step(dir) { File(appContext.filesDir, dir).listFiles()?.forEach { it.deleteRecursively() } }
+        step("images") {
+            appContext.imageLoader.memoryCache?.clear()
+            appContext.imageLoader.diskCache?.clear()
+        }
+        // Whatever is still in these two belongs to no song now.
         purgePartialAudioFiles()
         purgeYouTubeDownloadLeftovers(everything = true)
+        cacheChanged()
+        _libraryResets.value++
     }
 
     var pinnedPlaylists: List<String>

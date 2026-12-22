@@ -589,7 +589,8 @@ fun SettingsScreen(
                 item("reset") {
                     Spacer(Modifier.height(24.dp))
                     GroupCard {
-                        GroupActionRow("Reset Library", color = DestructiveRed) { showClearLibraryConfirm = true }
+                        val resetting by app.libraryResetting.collectAsState()
+                        GroupActionRow(if (resetting) "Resetting…" else "Reset Library", color = DestructiveRed, loading = resetting) { showClearLibraryConfirm = true }
                     }
                 }
             }
@@ -744,16 +745,14 @@ fun SettingsScreen(
     if (showClearLibraryConfirm) {
         AppAlert(
             title = "Reset Library?",
-            message = "This deletes ALL songs, playlists, audio files, listening history, saved lyrics, covers and import links from this device. Your Telegram and Spotify sign-ins and your settings stay. You can then sync again from any Telegram chat.",
+            message = "This deletes all songs, playlists, favorites, followed artists, saved albums, lyrics, covers and listening history from TeleMusic, with the music kept inside the app. Playback stops, and so does any sync, import or download.\n\nSongs already in your download folder stay on your phone. Your settings and sign-ins stay too, so your YouTube playlists and likes still show in the Library.",
             onDismiss = { showClearLibraryConfirm = false },
             actions = listOf(
                 AlertAction("Cancel", bold = true) { showClearLibraryConfirm = false },
                 AlertAction("Delete All", destructive = true) {
                     showClearLibraryConfirm = false
-                    scope.launch {
-                        app.musicRepository.clearAllLibrarySongs()
-                        storageActionStatus = "Library reset. Ready for a fresh sync."
-                    }
+                    storageActionStatus = null
+                    app.resetLibrary()
                 }
             )
         )

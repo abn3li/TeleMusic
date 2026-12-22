@@ -612,7 +612,7 @@ class LibraryBackup(private val app: TgMusicApp) {
             _status.value = Status(working = true, message = label, restore = restore, source = source)
             // A notification, and the app kept running if you leave it.
             runCatching { BackupService.start(app) }
-            val message = runCatching { withContext(Dispatchers.IO) { block() } }
+            val message = runCatching { LibraryWork.run { withContext(Dispatchers.IO) { block() } } }
             _status.value = message.fold(
                 { Status(message = it, restore = restore) },
                 { Status(message = friendly(it), failed = true, restore = restore) }
@@ -626,6 +626,7 @@ class LibraryBackup(private val app: TgMusicApp) {
     private fun friendly(e: Throwable): String {
         val text = e.message.orEmpty()
         return when {
+            e is LibraryResetException -> "Stopped, because the library was reset."
             e is com.abn3li.telemusic.data.telegram.TelegramNotSetUpException -> "Sign in to Telegram first."
             "CHAT_WRITE_FORBIDDEN" in text || "CHAT_ADMIN_REQUIRED" in text || "Have no write access" in text ->
                 "You can't post in this channel. Pick another place."

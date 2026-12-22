@@ -34,7 +34,7 @@ data class SongEntity(
     // original file's own content:// URI (LocalAudioImporter.persistReadPermission - a
     // persisted read grant, same as most real media players use, not a copy), falling back to
     // an app-private COPY (LocalAudioImporter.importToPrivateStorage) only when that grant
-    // couldn't be persisted. MusicRepository.resolvePlaybackUri/clearSong/clearAllLibrarySongs
+    // couldn't be persisted. MusicRepository.resolvePlaybackUri/clearSong/clearLibrary
     // all branch on the "content://" prefix to tell which one a given row has - a copy is safe
     // to delete outright, a referenced URI is not (it's the user's own original file; only its
     // permission grant gets released). Cache eviction and getFreshFileIdForSong() must still

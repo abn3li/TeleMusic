@@ -25,6 +25,7 @@ internal object PageCache {
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> get(key: String): T? = kept.get(key) as T?
     fun put(key: String, value: Any) { kept.put(key, value) }
+    fun clear() = kept.evictAll()
 
     fun albumKey(album: String) = "album:$album"
     fun artistKey(artist: String) = "artist:$artist"

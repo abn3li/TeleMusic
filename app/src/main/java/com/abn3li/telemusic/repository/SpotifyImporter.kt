@@ -161,6 +161,7 @@ class SpotifyImporter(
         runCatching { SpotifyImportService.start(appContext) }
         job = scope.launch(Dispatchers.IO) {
             try {
+                LibraryWork.enter()
                 val (name, tracks) = fetch()
                 if (tracks.isEmpty()) {
                     fail("\"$name\" has no songs to import.", announce)
@@ -261,6 +262,10 @@ class SpotifyImporter(
                 // Covers for the list rows fill in after "done" - they show from the full
                 // artwork link meanwhile, so nothing waits on this.
                 musicRepository.backfillThumbnails()
+            } catch (e: LibraryResetException) {
+                _pendingDownload.value = null
+                _state.value = SpotifyImportState.Idle
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Spotify import failed", e)
                 fail(e.message ?: "Import failed: network error", announce)

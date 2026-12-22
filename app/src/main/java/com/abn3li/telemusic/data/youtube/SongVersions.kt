@@ -75,6 +75,13 @@ object SongVersions {
         prefs(context).edit().apply { if (offsetMs == 0L) remove("offset:$songId") else putLong("offset:$songId", offsetMs) }.apply()
     }
 
+    /** Forgets what was chosen for each song: a video kept as it is, and lyrics moved in time.
+     * What YouTube says about the videos stays. */
+    fun forgetChoices(context: Context) {
+        val prefs = prefs(context)
+        prefs.edit().apply { prefs.all.keys.filter { it.startsWith("keep:") || it.startsWith("offset:") }.forEach { remove(it) } }.apply()
+    }
+
     /** A time in the song version as a time in the video: inside a shared stretch exactly; in a
      * stretch only the song has, where the video picks up again. */
     fun songToVideo(segments: List<Segment>, songMs: Long): Long {

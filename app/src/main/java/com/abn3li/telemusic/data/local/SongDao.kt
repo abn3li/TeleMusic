@@ -255,6 +255,9 @@ interface SongDao {
     @Update
     suspend fun update(song: SongEntity)
 
+    @Query("DELETE FROM songs")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM songs WHERE telegramMessageId = :id")
     suspend fun delete(id: Long)
 
