@@ -208,6 +208,7 @@ class MusicService : MediaLibraryService() {
                     android.util.Log.i("FlacTransfer", "FLAC playback error: ${error.errorCodeName}")
                 }
                 if (flacUpgrade?.fallback() != true) {
+                    if (skipCutOffSong()) return
                     refreshExpiredStreamLink(error)
                     playYouTubeTwin(error)
                 }
@@ -278,8 +279,8 @@ class MusicService : MediaLibraryService() {
             player = player,
             queueHasNext = { app.playbackQueue.hasNext() },
             queueHasPrevious = { app.playbackQueue.hasPrevious() },
-            onSeekToNext = { skipTo(app.playbackQueue.next()) },
-            onSeekToPrevious = { skipTo(app.playbackQueue.previous()) }
+            onSeekToNext = { skipTo(app.musicRepository.nextToPlay(app.playbackQueue)) },
+            onSeekToPrevious = { skipTo(app.musicRepository.previousToPlay(app.playbackQueue)) }
         )
 
         val sessionActivity = PendingIntent.getActivity(
@@ -330,8 +331,8 @@ class MusicService : MediaLibraryService() {
     private var cacheJob: Job? = null
 
     /** Widget next/previous: the same skip the notification buttons do. Main thread only. */
-    fun skipToNextFromWidget() = skipTo((application as TgMusicApp).playbackQueue.next())
-    fun skipToPreviousFromWidget() = skipTo((application as TgMusicApp).playbackQueue.previous())
+    fun skipToNextFromWidget() = (application as TgMusicApp).let { skipTo(it.musicRepository.nextToPlay(it.playbackQueue)) }
+    fun skipToPreviousFromWidget() = (application as TgMusicApp).let { skipTo(it.musicRepository.previousToPlay(it.playbackQueue)) }
 
     private fun skipTo(songId: Long?) {
         if (songId == null) return
@@ -357,7 +358,7 @@ class MusicService : MediaLibraryService() {
             val before = queue.snapshot()
             var lastTried: Long? = null
             for (attempt in 0 until MAX_UNPLAYABLE_SKIPS) {
-                val nextId = queue.next(auto = true) ?: break
+                val nextId = (application as TgMusicApp).musicRepository.nextToPlay(queue, auto = true) ?: break
                 lastTried = nextId
                 if (playAdjacentSong(nextId)) return@startSongChange
                 // Not played because the user moved on meanwhile: leave the queue where they put it.
@@ -504,7 +505,8 @@ class MusicService : MediaLibraryService() {
                 repository.invalidateAddonStream(song)
                 withContext(Dispatchers.IO) { repository.resolvePlaybackUri(song) } ?: return@launch
             } else if (song != null) {
-                val videoId = song.youtubeVideoId ?: return@launch
+                // A Telegram song on its Data Saver copy has a link that runs out as well.
+                val videoId = song.youtubeVideoId ?: repository.dataSaverCopy(song) ?: return@launch
                 repository.invalidateStreamCache(videoId)
                 // A music video plays as its song version: that's the link that ran out.
                 repository.invalidateStreamCache(com.abn3li.telemusic.data.youtube.SongVersions.playbackId(this@MusicService, videoId))
@@ -524,6 +526,22 @@ class MusicService : MediaLibraryService() {
             player.setMediaItem(item.buildUpon().setUri(uri).build(), positionMs)
             player.prepare()
         }
+    }
+
+    private var lastCutOffAtMs = 0L
+
+    /** Offline Mode turned on while a song streamed: when what was loaded of it runs out, the
+     * queue's next song on the phone plays. At most every few seconds, so songs that can't be read
+     * don't chase each other. True when Offline Mode is on: there's no link to look up again. */
+    private fun skipCutOffSong(): Boolean {
+        if (!com.abn3li.telemusic.data.settings.OfflineMode.on) return false
+        val now = SystemClock.elapsedRealtime()
+        val app = application as TgMusicApp
+        val failed = player.currentMediaItem?.mediaId?.toLongOrNull()
+        if (now - lastCutOffAtMs < 5_000L || failed != app.playbackQueue.currentSongId()) return true
+        lastCutOffAtMs = now
+        app.musicRepository.nextToPlay(app.playbackQueue, auto = true)?.takeIf { it != failed }?.let(::skipTo)
+        return true
     }
 
     private var twinJob: Job? = null

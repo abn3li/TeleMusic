@@ -237,6 +237,20 @@ class PlaybackQueue {
         return base[baseIndex]
     }
 
+    /**
+     * Moves on (or back, [forward] false) to the nearest song [playable] accepts. When there's
+     * none the queue stays where it was, and this is null.
+     */
+    fun moveTo(forward: Boolean, auto: Boolean = false, playable: (Long) -> Boolean): Long? {
+        val before = snapshot()
+        repeat(base.size + nextInQueue.size) {
+            val id = (if (forward) next(auto) else previous()) ?: return@repeat
+            if (playable(id)) return id
+        }
+        restore(before)
+        return null
+    }
+
     fun previous(): Long? {
         if (base.isEmpty()) return null
         baseIndex = if (baseIndex - 1 >= 0) baseIndex - 1 else base.size - 1

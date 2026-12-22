@@ -77,6 +77,8 @@ class TdlibManager(private val context: Context) {
         runCatching { Client.execute(TdApi.SetLogVerbosityLevel(1)) }
         client = Client.create({ update -> handleUpdate(update) }, null, null)
 
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on) setOffline(true)
+
         // Ultra-fast network options: disable IPv6 timeout delays on IPv4 networks
         client?.send(TdApi.SetOption("prefer_ipv6", TdApi.OptionValueBoolean(false))) { }
         client?.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(true))) { }
@@ -84,6 +86,11 @@ class TdlibManager(private val context: Context) {
         // The proxy applies from the first connection. (Telegram has no DNS setting: it reaches
         // its servers by address, so the DNS picked in Settings is for the rest of the app.)
         applyProxySettings(initialProxy)
+    }
+
+    /** Offline Mode: TDLib drops its connection and makes no other, or connects again. */
+    fun setOffline(offline: Boolean) {
+        client?.send(TdApi.SetNetworkType(if (offline) TdApi.NetworkTypeNone() else TdApi.NetworkTypeOther())) { }
     }
 
     /**

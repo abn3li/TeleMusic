@@ -70,24 +70,28 @@ class YtDlpRepository(context: Context) {
     private val lookupScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     suspend fun resolveStreamUrl(videoId: String, formatSelector: String): Result<YtDlpStreamResult> {
-        streamCache.get(videoId, formatSelector)?.let { cached ->
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on) return Result.failure(com.abn3li.telemusic.data.settings.OfflineMode.OfflineException())
+        // Data Saver's small format is a different file: its link is looked up and kept apart.
+        val low = formatSelector == DownloadQuality.BEST.formatSelector && com.abn3li.telemusic.data.settings.DataSaver.active()
+        val format = if (low) SMALLEST_AUDIO else formatSelector
+        streamCache.get(videoId, format)?.let { cached ->
             Log.d("YtDlpRepository", "resolveStreamUrl(videoId=$videoId): cache hit! (0ms)")
             com.abn3li.telemusic.playback.StreamVideoIds.remember(cached.streamUrl, videoId)
             return Result.success(cached)
         }
-        val key = "$videoId|$formatSelector"
+        val key = "$videoId|$format"
         // Not tied to the caller: a pre-fetch given up on leaves the lookup running for the play.
         val lookup = lookups.computeIfAbsent(key) {
             lookupScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     // Straight from YouTube first; yt-dlp when no client there gave a link.
                     val native = if (formatSelector == DownloadQuality.BEST.formatSelector) {
-                        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.resolve(videoId)
+                        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.resolve(videoId, low)
                     } else null
-                    (native?.let { Result.success(it) } ?: runCatching { service.resolveStreamUrl(videoId, formatSelector) }).onSuccess { stream ->
+                    (native?.let { Result.success(it) } ?: runCatching { service.resolveStreamUrl(videoId, format) }).onSuccess { stream ->
                         if (stream.streamUrl.isNotBlank()) {
                             com.abn3li.telemusic.playback.StreamVideoIds.remember(stream.streamUrl, videoId)
-                            streamCache.put(videoId, formatSelector, stream)
+                            streamCache.put(videoId, format, stream)
                         }
                     }
                 } finally {
@@ -101,6 +105,7 @@ class YtDlpRepository(context: Context) {
     private companion object {
         // Past the launch itself, so the first screen draws without it.
         const val WARM_UP_DELAY_MS = 3_000L
+        const val SMALLEST_AUDIO = "worstaudio/bestaudio/best"
     }
 
     suspend fun fetchPlaylistMetadata(url: String): YtDlpPlaylistMetadata? = withContext(Dispatchers.IO) {

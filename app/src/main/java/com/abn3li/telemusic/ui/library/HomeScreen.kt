@@ -260,10 +260,10 @@ fun HomeScreen(
         }
         if (feedUnavailable && !refreshing) item("feed_unavailable") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)) {
-                Text(if (online) "Couldn't load your feed" else "No internet connection",
+                Text(if (online) "Couldn't load your feed" else if (com.abn3li.telemusic.data.settings.OfflineMode.on) "Offline Mode is on" else "No internet connection",
                     color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
-                Text(if (online) "Pull down to try again." else "Your feed will load when you're back online.",
+                Text(if (online) "Pull down to try again." else if (com.abn3li.telemusic.data.settings.OfflineMode.on) "Your feed will load when you turn it off." else "Your feed will load when you're back online.",
                     color = ink.copy(alpha = 0.55f), fontSize = 15.sp)
             }
         }
@@ -1115,5 +1115,12 @@ private fun rememberOnline(onBack: () -> Unit): Boolean {
         runCatching { manager?.registerDefaultNetworkCallback(callback) }
         onDispose { runCatching { manager?.unregisterNetworkCallback(callback) } }
     }
-    return online
+    // Offline Mode counts as no connection; turning it off is coming back.
+    val offlineMode by com.abn3li.telemusic.data.settings.OfflineMode.enabled.collectAsState()
+    val wasOffline = remember { booleanArrayOf(offlineMode) }
+    LaunchedEffect(offlineMode) {
+        if (wasOffline[0] && !offlineMode && online) back()
+        wasOffline[0] = offlineMode
+    }
+    return online && !offlineMode
 }

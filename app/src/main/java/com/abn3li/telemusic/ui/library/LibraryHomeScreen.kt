@@ -337,6 +337,7 @@ fun LibraryHomeScreen(
         sorted.filter { it.key in pinnedOrder }.sortedBy { pinnedOrder[it.key] } + sorted.filter { it.key !in pinnedOrder }
     }
 
+    val offlineMode by com.abn3li.telemusic.data.settings.OfflineMode.enabled.collectAsState()
     LargeTitleList(
         title = "Library",
         showTopBar = false,
@@ -365,6 +366,7 @@ fun LibraryHomeScreen(
             }
         }
     ) {
+        if (offlineMode) item("offline") { OfflineStrip() }
         item("sort_line", contentType = "library_sort") {
             SortLine(sort, grid,
                 onSort = { sort = it; prefs.sort = it },

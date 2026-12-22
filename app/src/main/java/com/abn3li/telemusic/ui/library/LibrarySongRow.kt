@@ -1,5 +1,6 @@
 package com.abn3li.telemusic.ui.library
 
+import androidx.compose.ui.draw.alpha
 import com.abn3li.telemusic.ui.theme.appFontFamily
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import com.abn3li.telemusic.ui.theme.paper
@@ -224,6 +225,7 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
     val albumTrack = leading is SongRowLeading.TrackNumber
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(song.telegramMessageId, song.youtubeVideoId)
+    val kept = LocalKeptSongs.current?.has(song) ?: true
     fun openMenu(fromButton: Boolean = false) {
         rowTopInWindow = coordinates[0]?.takeIf { it.isAttached }?.positionInWindow()?.y ?: 0f
         menuButton = if (fromButton) coordinates[1]?.takeIf { it.isAttached }?.boundsInWindow() else null
@@ -242,8 +244,9 @@ private fun LibrarySongRowContent(song: SongEntity, actions: LibrarySongActions,
             swipeModifier
                 .heightIn(min = RowMinHeight)
                 .fillMaxWidth()
+                .alpha(if (kept) 1f else NotKeptAlpha)
                 .combinedClickable(
-                    onClick = onClick,
+                    onClick = { if (kept || editing) onClick() else context.sayNotKept() },
                     onLongClick = {
                         if (editing) return@combinedClickable
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)

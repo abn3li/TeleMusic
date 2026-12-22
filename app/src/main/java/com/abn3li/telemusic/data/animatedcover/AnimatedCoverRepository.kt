@@ -67,6 +67,8 @@ class AnimatedCoverRepository(context: Context) {
 
     /** The clip for [song], or null when there's none or it can't be looked for now. */
     suspend fun find(song: SongEntity, allowMobileData: Boolean): AnimatedCover? = withContext(Dispatchers.IO) {
+        // A clip already found is streamed too.
+        if (com.abn3li.telemusic.data.settings.DataSaver.active()) return@withContext null
         val query = CoverQuery.of(song) ?: return@withContext null
         lock.withLock {
             val key = query.key

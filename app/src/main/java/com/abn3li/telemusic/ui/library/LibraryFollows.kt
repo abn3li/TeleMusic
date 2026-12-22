@@ -37,6 +37,7 @@ object LibraryFollows {
 
     /** Whether the phone has a working internet connection right now. */
     fun isOnline(context: Context): Boolean {
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on) return false
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&

@@ -149,6 +149,10 @@ object AppDns : Dns {
 
 /** The one web client everything shares, so the picked DNS (and one connection pool) covers all of it. */
 object AppHttp {
-    val client: OkHttpClient by lazy { OkHttpClient.Builder().dns(AppDns).build() }
+    val client: OkHttpClient by lazy {
+        OkHttpClient.Builder().dns(AppDns)
+            .addInterceptor { chain -> com.abn3li.telemusic.data.settings.OfflineMode.check(); chain.proceed(chain.request()) }
+            .build()
+    }
 }
 

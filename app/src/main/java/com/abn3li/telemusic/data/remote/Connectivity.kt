@@ -15,6 +15,7 @@ enum class Internet {
 }
 
 fun Context.internet(): Internet {
+    if (com.abn3li.telemusic.data.settings.OfflineMode.on) return Internet.NONE
     val manager = getSystemService(ConnectivityManager::class.java) ?: return Internet.OK
     // No default network is also the moment of a hand-over (Wi-Fi to mobile data): don't call
     // that offline. Asking anyway costs little when it is - the lookup fails at once.

@@ -1,5 +1,7 @@
 package com.abn3li.telemusic.ui.download
 
+import com.abn3li.telemusic.ui.library.sayNotKept
+import androidx.compose.ui.draw.alpha
 import com.abn3li.telemusic.ui.library.LocalCollectionPlayback
 import com.abn3li.telemusic.ui.library.PlayingMark
 import com.abn3li.telemusic.ui.library.AppAccent
@@ -112,13 +114,17 @@ internal fun TrackResultRow(
 ) {
     val playback = LocalCollectionPlayback.current
     val current = playback.isCurrent(null, track.videoId)
+    // One that's yours plays from your own copy, which its own row answers for.
+    val kept = ownMark != null || com.abn3li.telemusic.ui.library.LocalKeptSongs.current?.hasVideo(track.videoId) ?: true
+    val context = androidx.compose.ui.platform.LocalContext.current
     // Swipe right to queue it next, like a library song row.
     SwipeToPlayNext(onPlayNext) { swipeModifier ->
     Row(
         swipeModifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .youtubeTrackActions(track, onPlayClick, onDownloadClick)
+            .alpha(if (kept) 1f else com.abn3li.telemusic.ui.library.NotKeptAlpha)
+            .youtubeTrackActions(track, { if (kept) onPlayClick() else context.sayNotKept() }, onDownloadClick)
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

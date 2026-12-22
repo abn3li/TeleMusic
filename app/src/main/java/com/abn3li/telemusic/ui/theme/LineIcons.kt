@@ -12,6 +12,9 @@ internal val MenuIcons = LineIcons(20f)
 /** The icons of the page menus and of the tiles in Settings, shown at 18 dp. */
 internal val SmallIcons = LineIcons(18f)
 
+/** The icons of the big tiles at the top of Settings, shown at 26 dp. */
+internal val TileIcons = LineIcons(26f)
+
 /**
  * The menus' and Settings' icons, drawn like the open player's ([com.abn3li.telemusic.ui.nowplaying.PlayerIcons]):
  * one 24-unit grid, rounded ends and joins, and lines about 1.9 dp thick at the size they're
@@ -130,6 +133,13 @@ internal class LineIcons(private val shownAt: Float) {
     val Down by lazy { icon("Down", lines("M12,4.4 V19.2 M5.8,13.2 L12,19.4 18.2,13.2", shownAt)) }
 
     // ---- Settings ----
+    val DataSaver by lazy {
+        icon("DataSaver", lines("M5.6,18.6 a8.6,8.6 0 1 1 12.8,0 M12,13.4 L15.8,9.2", shownAt), solid(circle(12f, 13.4f, 1.9f)))
+    }
+    val Offline by lazy {
+        icon("Offline", lines("M9.4,6 A5.7,5.7 0 0 1 17.6,9.8 a4.1,4.1 0 0 1 2.2,6.8 M6.6,9.6 a4.2,4.2 0 0 0 .4,8.4 H16 " +
+            "M4.4,4.2 L19.6,19.8", shownAt))
+    }
     val YouTube by lazy { icon("YouTube", lines("${circle(12f, 12f, 8.5f)}", shownAt), solid("M10.4,9 L15,12 L10.4,15 Z", 1.4f)) }
     val Telegram by lazy { icon("Telegram", lines("M20.2,4.4 L3.9,10.5 L10.4,13.6 L13.5,20.1 Z M10.4,13.6 L14.4,9.6", shownAt), mirrored = true) }
     val Moon by lazy { icon("Moon", solid("M19.6,14.8 A8,8 0 1 1 9.2,4.4 a6.4,6.4 0 0 0 10.4,10.4 Z", 1.9f)) }

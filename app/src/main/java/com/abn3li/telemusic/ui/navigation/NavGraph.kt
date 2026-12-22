@@ -396,12 +396,14 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
                 else Modifier
             )
         ) { innerPadding ->
+            val keptSongs by (LocalContext.current.applicationContext as com.abn3li.telemusic.TgMusicApp).musicRepository.keptSongs.collectAsState()
             CompositionLocalProvider(
                 LocalMiniPlayerInset provides miniPlayerInset,
                 LocalFrostedBackdropHost provides backdropHost,
                 LocalFrostedDockVisible provides (showBottomBar || playerState.song != null),
                 LocalPlayNext provides playNext,
-                LocalCollectionPlayback provides collectionPlayback
+                LocalCollectionPlayback provides collectionPlayback,
+                com.abn3li.telemusic.ui.library.LocalKeptSongs provides keptSongs
             ) {
             NavHost(
                 navController = navController,

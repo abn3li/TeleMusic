@@ -86,6 +86,8 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             return
         }
         com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.init(this)
+        com.abn3li.telemusic.data.settings.DataSaver.init(this)
+        com.abn3li.telemusic.data.settings.OfflineMode.init(this)
         com.abn3li.telemusic.ui.library.ArtworkTints.init(this)
         com.abn3li.telemusic.playback.SabrSessions.tempDirectory = cacheDir
         com.abn3li.telemusic.playback.SabrSessions.store = { videoId, itag, capture ->
@@ -110,6 +112,13 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             )
         )
         appScope.launch(Dispatchers.IO) { youtubeAccount.load(); youtubeLibrary.resume() }
+        com.abn3li.telemusic.data.settings.OfflineMode.onChange = { offline ->
+            tdlibManager.setOffline(offline)
+            // What was already being fetched stops too.
+            if (offline) appScope.launch(Dispatchers.IO) { com.abn3li.telemusic.data.network.AppHttp.client.dispatcher.cancelAll() }
+            // Likes made meanwhile.
+            if (!offline) youtubeLibrary.resume()
+        }
 
         lyricsTranslator = LyricsTranslator(java.io.File(filesDir, "lyrics_translations"))
         musicRepository = MusicRepository(
@@ -124,6 +133,8 @@ class TgMusicApp : Application(), ImageLoaderFactory {
             // The queue lives on the main thread.
             songsInUse = { kotlinx.coroutines.withContext(Dispatchers.Main) { playbackQueue.songIds() } }
         )
+        // Started with Offline Mode on: what plays is known before the first Next.
+        appScope.launch { musicRepository.keptSongs }
         // Once, a while after start: songs already on the phone get their own file's cover.
         appScope.launch(Dispatchers.IO) { kotlinx.coroutines.delay(20_000); musicRepository.recheckFileArtworkOnce() }
         spotifyAccount = com.abn3li.telemusic.data.spotify.SpotifyAccount(this, appScope)

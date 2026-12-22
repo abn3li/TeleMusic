@@ -2,6 +2,7 @@ package com.abn3li.telemusic.repository
 
 import com.abn3li.telemusic.data.remote.Internet
 import com.abn3li.telemusic.data.remote.internet
+import com.abn3li.telemusic.data.local.isTelegramSong
 import com.abn3li.telemusic.data.local.observeAllWithArt
 import kotlinx.coroutines.launch
 import coil.imageLoader
@@ -43,6 +44,9 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -82,9 +86,10 @@ private const val ENRICH_BATCH = 20
 // This many covers in a row failing to connect means the phone is offline: stop the pass.
 private const val THUMBNAIL_OFFLINE_STREAK = 3
 
-private const val NO_INTERNET = "no internet connection"
+private val NO_INTERNET get() = if (com.abn3li.telemusic.data.settings.OfflineMode.on) "Offline Mode is on" else "no internet connection"
 // How long the first play of a YouTube song waits to learn whether it's a video with a song version.
 private const val VERSION_LOOKUP_MS = 2_500L
+private const val DATA_SAVER_WAIT_MS = 12_000L
 
 /** What playing a song resolves to - see MusicRepository.resolvePlayback. */
 sealed interface PlaybackResolution {
@@ -495,6 +500,43 @@ class MusicRepository(
         CachedSongs(songs.values.sortedByDescending { it.lastPlayedAtMillis }, bytes, bytes.values.sum())
     }.flowOn(Dispatchers.IO)
 
+    /** The songs that play without internet. */
+    data class KeptSongs(private val ids: Set<Long>, private val videos: Set<String>) {
+        fun has(songId: Long) = songId in ids
+        fun has(song: SongEntity) = song.localFilePath != null || has(song.telegramMessageId) || hasVideo(song.youtubeVideoId)
+        fun hasVideo(videoId: String?) = videoId != null && videoId in videos
+    }
+
+    /** What plays while Offline Mode is on; null when it's off, and until it's worked out. */
+    val keptSongs: StateFlow<KeptSongs?> by lazy { watchKeptSongs().stateIn(libraryScope, SharingStarted.Eagerly, null) }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun watchKeptSongs(): Flow<KeptSongs?> = com.abn3li.telemusic.data.settings.OfflineMode.enabled.flatMapLatest { offline ->
+        if (!offline) flowOf(null)
+        else kotlinx.coroutines.flow.combine(librarySongs, observeCachedSongs()) { library, cached ->
+            val videos = youtubeAudioCache.fullyCached().keys.toHashSet()
+            val ids = cached.songs.mapTo(HashSet()) { it.telegramMessageId }
+            library.forEach { song ->
+                // A music video is kept as its song version, which is what plays.
+                val video = song.youtubeVideoId?.let { com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, it) }
+                    ?: dataSaverCopy(song)
+                if (song.localFilePath != null || video in videos) ids += song.telegramMessageId
+            }
+            KeptSongs(ids, videos)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /** The queue's next song. In Offline Mode, the next one that's on the phone. */
+    fun nextToPlay(queue: com.abn3li.telemusic.playback.PlaybackQueue, auto: Boolean = false): Long? {
+        val kept = keptSongs.value ?: return queue.next(auto)
+        return queue.moveTo(forward = true, auto = auto, playable = kept::has)
+    }
+
+    fun previousToPlay(queue: com.abn3li.telemusic.playback.PlaybackQueue): Long? {
+        val kept = keptSongs.value ?: return queue.previous()
+        return queue.moveTo(forward = false, playable = kept::has)
+    }
+
     /** Takes [song] off the phone (it streams again when played); the bytes freed, or null when
      * it's playing now. */
     suspend fun removeFromCache(song: SongEntity): Long? = withContext(Dispatchers.IO) {
@@ -795,7 +837,7 @@ class MusicRepository(
         // A music video plays as its song version (the album's audio, which lyrics are timed to).
         val videoId = playbackVideoId(song)
         // All of it already on the phone: nothing to look up.
-        withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(videoId) }?.let { return it }
+        withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(videoId, smallCopyWillDo()) }?.let { return it }
         val outcome = ytDlpRepository.resolveStreamUrl(videoId, DownloadQuality.BEST.formatSelector)
         val stream = outcome.getOrNull()?.takeIf { it.streamUrl.isNotBlank() } ?: return null
         if (stream.durationSeconds > 0 && song.durationSeconds != stream.durationSeconds) {
@@ -840,6 +882,12 @@ class MusicRepository(
     suspend fun prefetchYouTubeOpening(song: SongEntity) {
         enforceCacheLimit()
         if (song.localFilePath != null) return
+        if (song.isTelegramSong) {
+            val copy = resolveDataSaverCopy(song) ?: return
+            if (copy.scheme != com.abn3li.telemusic.playback.YouTubeAudioCache.CACHED_SCHEME)
+                youtubeAudioCache.cacheOpening(copy, song.durationSeconds)
+            return
+        }
         val videoId = song.youtubeVideoId ?: return
         // Its FLAC is here: it'll play from that, not from YouTube.
         if (savedFlacUri(song) != null) return
@@ -878,6 +926,8 @@ class MusicRepository(
         }
         // A lossless copy the FLAC upgrade kept: plays at once, without internet.
         if (!current.isExplicitDownload) savedFlacUri(current)?.let { return PlaybackResolution.Playable(it) }
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on && current.localFilePath == null) return keptCopy(current)?.let { PlaybackResolution.Playable(it) }
+            ?: PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
         return when {
             current.localFilePath != null -> PlaybackResolution.Playable(localFileToUri(current.localFilePath!!))
             current.isLocalImport -> PlaybackResolution.Unplayable("file may have been moved or deleted")
@@ -888,8 +938,25 @@ class MusicRepository(
             !tdlibManager.isStarted -> resolveYouTubeTwin(current)
                 ?.let { PlaybackResolution.Playable(it) }
                 ?: PlaybackResolution.Unplayable("set up Telegram in Settings > Telegram to play it")
-            else -> PlaybackResolution.Playable(TdlibDataSource.uriFor(getFreshFileIdForSong(current)))
+            else -> {
+                val copy = resolveDataSaverCopy(current)
+                if (copy != null) playedFromYouTube.add(current.telegramMessageId) else playedFromYouTube.remove(current.telegramMessageId)
+                PlaybackResolution.Playable(copy ?: TdlibDataSource.uriFor(getFreshFileIdForSong(current)))
+            }
         }
+    }
+
+    /** Any copy of [song] kept on the phone, whichever way it got here. Nothing is looked up. */
+    private suspend fun keptCopy(song: SongEntity): Uri? = withContext(Dispatchers.IO) {
+        val id = song.telegramMessageId.toString()
+        val video = song.youtubeVideoId?.let { com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, it) } ?: dataSaverCopy(song)
+        flacCache.savedFile(id)?.let { return@withContext Uri.fromFile(it) }
+        video?.let { youtubeAudioCache.fullyCachedUri(it) }?.let { return@withContext it }
+        addons.copies.saved(id)?.let { return@withContext Uri.fromFile(it.file) }
+        // Telegram finished the file, but it isn't noted on the song yet.
+        if (song.isTelegramSong) tdlibManager.getCachedFileProgress(song.telegramFileId)?.local
+            ?.takeIf { it.isDownloadingCompleted && File(it.path).exists() }?.let { return@withContext Uri.fromFile(File(it.path)) }
+        null
     }
 
     /**
@@ -899,9 +966,32 @@ class MusicRepository(
      */
     suspend fun resolveYouTubeTwin(song: SongEntity): Uri? {
         val videoId = com.abn3li.telemusic.data.youtube.SongTwins.youtubeTwin(appContext, song) ?: return null
-        val stand = song.copy(telegramMessageId = com.abn3li.telemusic.data.download.ytDlpStableSongId(videoId),
+        return (resolveYouTubePlayback(standIn(song, videoId)) as? PlaybackResolution.Playable)?.uri
+    }
+
+    /** [videoId] as a stream-only song of its own, named like [song]. */
+    private fun standIn(song: SongEntity, videoId: String) =
+        song.copy(telegramMessageId = com.abn3li.telemusic.data.download.ytDlpStableSongId(videoId),
             telegramFileId = 0, youtubeVideoId = videoId, localFilePath = null, isExplicitDownload = false, isLocalImport = false)
-        return (resolveYouTubePlayback(stand) as? PlaybackResolution.Playable)?.uri
+
+    private val dataSaverMatches by lazy { com.abn3li.telemusic.data.youtube.DataSaverMatches(appContext) }
+    // Telegram songs last started from YouTube by Data Saver: Telegram isn't fetching their files.
+    private val playedFromYouTube = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    /** The YouTube copy Data Saver plays for [song], when it's known (see DataSaverMatches). */
+    fun dataSaverCopy(song: SongEntity): String? = if (song.isTelegramSong) dataSaverMatches.known(song) else null
+
+    /** [song] from YouTube in the smallest format, while data is being saved. Null plays it from
+     * Telegram: no sure match, or YouTube is too slow to answer. */
+    private suspend fun resolveDataSaverCopy(song: SongEntity): Uri? {
+        if (!song.isTelegramSong || !com.abn3li.telemusic.data.settings.DataSaver.active()) return null
+        val videoId = dataSaverMatches.find(song) ?: return null
+        // Matched among YouTube's songs, so there's no music video to swap for its song version.
+        if (!com.abn3li.telemusic.data.youtube.SongVersions.known(appContext, videoId))
+            com.abn3li.telemusic.data.youtube.SongVersions.savePair(appContext, videoId, null)
+        return kotlinx.coroutines.withTimeoutOrNull(DATA_SAVER_WAIT_MS) {
+            (resolveYouTubePlayback(standIn(song, videoId)) as? PlaybackResolution.Playable)?.uri
+        }
     }
 
     /** An addon song: the addon is asked for a link (one it gave lately is used again). */
@@ -940,15 +1030,25 @@ class MusicRepository(
         addons.forgetStream(addonId, song.addonTrackId ?: return)
     }
 
+    /** Whether a song kept in Data Saver's small format is played as it is, rather than fetched again
+     * in full: while data is saved, without internet, or when that quality was chosen. */
+    private fun smallCopyWillDo(): Boolean =
+        com.abn3li.telemusic.data.settings.DataSaver.active() || appContext.internet() != Internet.OK ||
+            com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.quality.value == com.abn3li.telemusic.data.youtube.stream.YouTubeQuality.LOW
+
     private suspend fun resolveYouTubePlayback(song: SongEntity): PlaybackResolution {
         // Heard before and all on the phone: plays at once, with or without internet.
         withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(
-            com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, song.youtubeVideoId!!)) }
+            com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, song.youtubeVideoId!!), smallCopyWillDo()) }
             ?.let { return PlaybackResolution.Playable(it) }
         // A network that can't reach the internet: say so now. With none at all (airplane mode)
         // yt-dlp is still asked, as that's also a hand-over moment; offline it fails at once.
         if (appContext.internet() == Internet.NONE) return PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
         resolveDirectPlaybackUri(song)?.let { return PlaybackResolution.Playable(it) }
+        // A small copy Data Saver kept is still better than nothing.
+        withContext(Dispatchers.IO) { youtubeAudioCache.fullyCachedUri(
+            com.abn3li.telemusic.data.youtube.SongVersions.playbackId(appContext, song.youtubeVideoId!!)) }
+            ?.let { return PlaybackResolution.Playable(it) }
         // Failed on a network Android couldn't confirm reaches the internet: that's the cause.
         return if (appContext.internet() != Internet.OK) PlaybackResolution.Unplayable(NO_INTERNET, offline = true)
         else PlaybackResolution.Unplayable("video may be unavailable")
@@ -2108,6 +2208,7 @@ class MusicRepository(
      * already true from a prior explicit download), so the download icon and cache eviction
      * both treat this correctly as "not a real download." */
     suspend fun markStreamedFileCached(song: SongEntity) {
+        if (song.telegramMessageId in playedFromYouTube) return
         // Bounded so a download that genuinely never finishes (paused indefinitely, network
         // dies, or - before NowPlayingViewModel started cancelling the previous song's download
         // on skip - simply deprioritized behind newer requests) can't poll forever. The caller
@@ -2324,6 +2425,8 @@ class MusicRepository(
     }
 
     suspend fun getFreshFileIdForSong(song: SongEntity): Int {
+        // Offline Mode: Telegram can't be asked, and would be waited for.
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on) return song.telegramFileId
         // No real Telegram message behind a local import OR a YouTube download - telegramFileId
         // == 0 is this app's own general marker for "not really a Telegram row" (see
         // SongEntity's own doc, and the same check at line ~400 in this file). Checking only

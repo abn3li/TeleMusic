@@ -62,11 +62,12 @@ class YouTubeAudioCache(private val context: Context) {
         }.toMap()
     }.getOrDefault(emptyMap())
 
-    /** A link to [videoId] when the whole song is here: it plays without looking anything up. */
-    fun fullyCachedUri(videoId: String): Uri? = runCatching {
+    /** A link to [videoId] when the whole song is here: it plays without looking anything up. The
+     * best copy first; one Data Saver kept in a small format only when [allowSmall]. */
+    fun fullyCachedUri(videoId: String, allowSmall: Boolean = true): Uri? = runCatching {
         val prefix = "$KEY_PREFIX$videoId:"
-        cache.keys.firstNotNullOfOrNull { key ->
-            if (!key.startsWith(prefix)) return@firstNotNullOfOrNull null
+        fun small(key: String) = key.removePrefix(prefix).substringBefore(':').toIntOrNull() in SMALL_ITAGS
+        cache.keys.filter { it.startsWith(prefix) && (allowSmall || !small(it)) }.sortedBy(::small).firstNotNullOfOrNull { key ->
             val length = ContentMetadata.getContentLength(cache.getContentMetadata(key))
             if (length > 0 && cache.isCached(key, 0, length)) {
                 Uri.Builder().scheme(CACHED_SCHEME).authority("audio")
@@ -202,6 +203,8 @@ class YouTubeAudioCache(private val context: Context) {
         private const val TAG = "YouTubeAudioCache"
         private const val KEY_PREFIX = "yt:"
         const val CACHED_SCHEME = "ytcache"
+        // YouTube's formats of about 70 kbps and less.
+        private val SMALL_ITAGS = setOf(139, 249, 250, 599, 600)
         private const val OPENING_SECONDS = 45
         private const val MIN_OPENING_BYTES = 512L * 1024
         private const val MAX_OPENING_BYTES = 4L * 1024 * 1024

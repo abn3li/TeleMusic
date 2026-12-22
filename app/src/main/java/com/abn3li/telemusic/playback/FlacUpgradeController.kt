@@ -203,7 +203,9 @@ internal class FlacUpgradeController(
             return
         }
         val youtube = librarySong.youtubeVideoId != null
-        if (librarySong.sourceMime?.contains("flac", ignoreCase = true) == true) {
+        // Data Saver plays a Telegram song from YouTube: that isn't the song's own FLAC.
+        val playsFromYouTube = item.localConfiguration?.uri?.scheme in listOf("http", "https", YouTubeAudioCache.CACHED_SCHEME, SabrSessions.SCHEME)
+        if (librarySong.sourceMime?.contains("flac", ignoreCase = true) == true && !playsFromYouTube) {
             store.status(item.mediaId, FlacUpgradeStage.LOSSLESS, "Already playing FLAC.")
             return
         }
@@ -245,7 +247,8 @@ internal class FlacUpgradeController(
         addonsWaitForWifi = false
         if (addonsHere && !librarySong.isExplicitDownload && tryAddons(item, librarySong)) return
         if (!soulseekOn) {
-            skip(item, if (addonsHere && addonsWaitForWifi) "On mobile data: addon copies download on Wi-Fi."
+            skip(item, if (com.abn3li.telemusic.data.settings.OfflineMode.on) "Offline Mode is on."
+                else if (addonsHere && addonsWaitForWifi) "On mobile data: addon copies download on Wi-Fi."
                 else if (addonsHere) "None of your addons has this song."
                 else if (addonsOn) "Addons don't look for better copies of ${if (youtube) "YouTube" else "Telegram"} songs."
                 else "Automatic upgrade is off.")
@@ -255,6 +258,14 @@ internal class FlacUpgradeController(
         if (!youtube) {
             skip(item, if (addonsHere) "None of your addons has this song, and Soulseek only upgrades YouTube songs."
                 else "Only YouTube songs are upgraded (this one is from Telegram).")
+            return
+        }
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on) {
+            skip(item, "Offline Mode is on.")
+            return
+        }
+        if (com.abn3li.telemusic.data.settings.DataSaver.active()) {
+            skip(item, "Data Saver is on: better copies download on Wi-Fi.")
             return
         }
         val credentials = store.credentials() ?: run {
@@ -356,7 +367,7 @@ internal class FlacUpgradeController(
         fun release() { if (app.addons.copies.inUse == item.mediaId) app.addons.copies.inUse = null }
         if (saved != null) app.addons.copies.inUse = item.mediaId
         // A new copy (tens of MB) is only downloaded on Wi-Fi; on mobile data the song plays as it is.
-        addonsWaitForWifi = saved == null && onMeteredNetwork()
+        addonsWaitForWifi = saved == null && (com.abn3li.telemusic.data.settings.OfflineMode.on || onMeteredNetwork() || com.abn3li.telemusic.data.settings.DataSaver.active())
         if (addonsWaitForWifi) return false
         val (file, info) = if (saved != null) saved.file to saved.info else {
             store.status(item.mediaId, FlacUpgradeStage.SEARCHING, "Looking for this song in your addons.")

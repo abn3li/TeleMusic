@@ -78,11 +78,13 @@ class YtDlpService(private val context: Context) {
     }
 
     fun search(query: String, limit: Int = 12): List<YtDlpSearchResult> {
+        com.abn3li.telemusic.data.settings.OfflineMode.check()
         val results = bridge.callAttr("search", query, limit)
         return results.asList().map { it.toSearchResult() }
     }
 
     fun download(videoId: String, destDir: File, destFilenameStem: String, formatSelector: String): YtDlpDownloadResult {
+        com.abn3li.telemusic.data.settings.OfflineMode.check()
         val result = bridge.callAttr("download", videoId, destDir.absolutePath, destFilenameStem, formatSelector)
         return result.toDownloadResult()
     }
@@ -90,6 +92,7 @@ class YtDlpService(private val context: Context) {
     /** Resolves a playable stream URL for [videoId] without downloading anything - backs the
      * "Play" button (see resolve_stream_url's own doc in ytdlp_bridge.py). */
     fun resolveStreamUrl(videoId: String, formatSelector: String): YtDlpStreamResult {
+        com.abn3li.telemusic.data.settings.OfflineMode.check()
         val result = bridge.callAttr("resolve_stream_url", videoId, formatSelector)
         return result.toStreamResult()
     }
@@ -97,6 +100,7 @@ class YtDlpService(private val context: Context) {
     /** Resolves a pasted playlist URL into its id/title/uploader/thumbnail, or null if yt-dlp
      * couldn't recognize it as a playlist - see fetch_playlist_metadata's own doc. */
     fun fetchPlaylistMetadata(url: String): YtDlpPlaylistMetadata? {
+        com.abn3li.telemusic.data.settings.OfflineMode.check()
         val result = bridge.callAttr("fetch_playlist_metadata", url)
         // Chaquopy's PyObject has no direct "is this Python None" check - str(None) is the
         // reliable way to tell it apart from a real dict result.

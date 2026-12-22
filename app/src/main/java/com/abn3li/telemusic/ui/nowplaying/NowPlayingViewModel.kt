@@ -96,6 +96,7 @@ data class LyricsSourceState(
 
 // How long buffering must last before the player shows its spinner (see onPlaybackStateChanged).
 private const val BUFFERING_SHOWN_AFTER_MS = 400L
+private const val MAX_OFFLINE_SKIPS = 5
 
 class NowPlayingViewModel(
     private val repository: MusicRepository,
@@ -745,15 +746,21 @@ class NowPlayingViewModel(
     }
 
     fun nextSong() {
-        val id = queue.next() ?: return
+        val id = repository.nextToPlay(queue) ?: return nothingKept()
         loadCurrentQueuePosition(songIdOverride = id)
         refreshQueue()
     }
 
     fun previousSong() {
-        val id = queue.previous() ?: return
+        val id = repository.previousToPlay(queue) ?: return nothingKept()
         loadCurrentQueuePosition(songIdOverride = id)
         refreshQueue()
+    }
+
+    /** Offline Mode with no other song of the queue on the phone. */
+    private fun nothingKept() {
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on && queue.currentSongId() != null)
+            _uiState.value = _uiState.value.copy(errorMessage = "Offline Mode is on. No other song here is on this phone")
     }
 
     fun toggleShuffle() {
@@ -914,6 +921,9 @@ class NowPlayingViewModel(
         }
     }
 
+    // Songs passed over in a row in Offline Mode.
+    private var offlineSkips = 0
+
     private suspend fun startPlayback(song: SongEntity) {
         // repository.resolvePlaybackUri() is the one shared "how do I actually play this song"
         // resolution (local file/referenced content:// URI first, then YouTube stream, then a
@@ -925,6 +935,7 @@ class NowPlayingViewModel(
         val resolution = withContext(Dispatchers.IO) { repository.resolvePlayback(song) }
         val uri = (resolution as? PlaybackResolution.Playable)?.uri
         if (uri != null) {
+            offlineSkips = 0
             // A real library row backed by a YouTube video that had no local/cached copy - this
             // is the one case where a fresh resolve can also learn a corrected duration, so pull
             // the just-updated row (see MusicRepository.resolveDirectPlaybackUri's own doc).
@@ -944,8 +955,12 @@ class NowPlayingViewModel(
             )
             // Auto-skip unplayable track after brief pause so playlist playback continues - not
             // while offline, where every next song fails the same way.
-            if (queue.hasNext() && (resolution as? PlaybackResolution.Unplayable)?.offline != true) {
-                delay(1500)
+            // In Offline Mode the queue's songs that are on the phone do play.
+            val offlineMode = com.abn3li.telemusic.data.settings.OfflineMode.on
+            // A few at most: a queue of songs that can't be read must not go round forever.
+            if (offlineMode && ++offlineSkips > MAX_OFFLINE_SKIPS) { offlineSkips = 0; return }
+            if (queue.hasNext() && (offlineMode || (resolution as? PlaybackResolution.Unplayable)?.offline != true)) {
+                delay(if (offlineMode) 300 else 1500)
                 if (_uiState.value.song?.telegramMessageId == song.telegramMessageId && _uiState.value.loadingSongId == null) {
                     nextSong()
                 }
@@ -1001,7 +1016,9 @@ class NowPlayingViewModel(
         prefetchJob = viewModelScope.launch(Dispatchers.IO) {
             for (id in ids) {
                 val song = allSongsMap.value[id] ?: repository.getSongById(id) ?: continue
-                if (song.youtubeVideoId != null && song.localFilePath == null) {
+                // A Telegram song too while Data Saver plays it from YouTube.
+                val streamed = song.youtubeVideoId != null || song.isTelegramSong && com.abn3li.telemusic.data.settings.DataSaver.active()
+                if (streamed && song.localFilePath == null) {
                     repository.prefetchYouTubeOpening(song)
                 }
             }

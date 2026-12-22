@@ -102,7 +102,7 @@ object NativeStreamResolver {
     private val httpClient: HttpClient by lazy {
         HttpClient(OkHttp) {
             // Through the DNS picked in Settings, like the rest of the app.
-            engine { preconfigured = AppHttp.client }
+            engine { preconfigured = AppHttp.client.newBuilder().addInterceptor(SmallestAudio).build() }
             install(ExtractionHttpCooldown)
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true; explicitNulls = false })
@@ -210,12 +210,12 @@ object NativeStreamResolver {
     }
 
     /** What every lookup asks for: Premium's path (no token, its higher quality) when the account has it. */
-    private fun lookupHints(): ContentHints =
-        if (isPremium() && quality.value == YouTubeQuality.HIGH) audioHints.withPremium() else audioHints
+    private fun lookupHints(low: Boolean): ContentHints =
+        if (!low && isPremium() && quality.value == YouTubeQuality.HIGH) audioHints.withPremium() else audioHints
 
     /** Low asks for the smallest format; Medium and High the best the (free or Premium) path gives. */
-    private fun lookupQuality(): AudioQuality =
-        if (isPremium() && quality.value == YouTubeQuality.LOW) AudioQuality.LOW else AudioQuality.HIGH
+    private fun lookupQuality(low: Boolean): AudioQuality =
+        if (low || isPremium() && quality.value == YouTubeQuality.LOW) AudioQuality.LOW else AudioQuality.HIGH
 
     private val health: ClientHealthTracker by lazy { ClientHealthTracker(appContext!!) }
 
@@ -286,7 +286,7 @@ object NativeStreamResolver {
      * first song played doesn't wait for it. A few network requests; no WebView, no Python.
      */
     suspend fun prewarm() {
-        if (appContext == null) return
+        if (appContext == null || com.abn3li.telemusic.data.settings.OfflineMode.on) return
         val startedAt = SystemClock.elapsedRealtime()
         try {
             withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
@@ -300,13 +300,14 @@ object NativeStreamResolver {
         }
     }
 
-    suspend fun resolve(videoId: String): YtDlpStreamResult? {
-        if (appContext == null) return null
+    /** [low]: the smallest format, whatever quality is chosen (Data Saver). */
+    suspend fun resolve(videoId: String, low: Boolean = false): YtDlpStreamResult? {
+        if (appContext == null || com.abn3li.telemusic.data.settings.OfflineMode.on) return null
         val startedAt = SystemClock.elapsedRealtime()
         val network = PlaybackNetwork.current()
         val found = try {
             withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
-                currentExtractionCooldown(network).run { resolveUncached(videoId, network) }
+                currentExtractionCooldown(network).run { resolveUncached(videoId, network, low) }
             }
         } catch (e: CancellationException) {
             throw e
@@ -350,7 +351,8 @@ object NativeStreamResolver {
                 account?.let { current ->
                     if (stream.itag == PREMIUM_ITAG) {
                         if (premiumUnknown(current)) markPremium(current, true)
-                    } else {
+                    } else if (!low) {
+                        // Data Saver's answers leave Premium's format out.
                         probePremium(videoId)
                     }
                 }
@@ -364,7 +366,7 @@ object NativeStreamResolver {
         class Hls(val result: YtDlpStreamResult) : Found
     }
 
-    private suspend fun resolveUncached(videoId: String, network: PlaybackNetworkState): Found? {
+    private suspend fun resolveUncached(videoId: String, network: PlaybackNetworkState, low: Boolean): Found? {
         val startTime = System.currentTimeMillis()
         val failureKey = FailureKey(videoId, network.cacheScope())
         val excludedClients = stateMutex.withLock {
@@ -372,14 +374,14 @@ object NativeStreamResolver {
             if (active.isEmpty()) failedProfiles.remove(failureKey) else failedProfiles[failureKey] = active.toMutableMap()
             active.keys
         }
-        val hints = lookupHints()
+        val hints = lookupHints(low)
         val coolingClients = health.clientsInCooldown(ClientHealthScope.from(hints, innerTube.hasSapCookieAuth())) - excludedClients
         val deferredProfiles = CUTOFF_PROFILES
         var lastSelectionFailure: StreamResolveException? = null
 
         suspend fun extract(exclusions: Set<String>, retryHints: ContentHints = hints): ExtractedStream? =
             try {
-                extractor.extract(videoId, retryHints, exclusions, lookupQuality())
+                extractor.extract(videoId, retryHints, exclusions, lookupQuality(low))
             } catch (error: StreamResolveException) {
                 if (error.reason == StreamResolveException.Reason.NETWORK) throw error
                 lastSelectionFailure = error

@@ -177,6 +177,8 @@ class TdlibDataSource(private val tdlibManager: TdlibManager) : BaseDataSource(t
             if (!path.isNullOrBlank() && (downloaded >= requiredDownloaded || completed)) {
                 return progress
             }
+            // Offline Mode: nothing more is coming, so there's nothing to wait for.
+            com.abn3li.telemusic.data.settings.OfflineMode.check()
             try {
                 Thread.sleep(READ_WAIT_STEP_MS)
             } catch (_: InterruptedException) {
@@ -361,6 +363,7 @@ class TdlibDataSource(private val tdlibManager: TdlibManager) : BaseDataSource(t
                 return C.RESULT_END_OF_INPUT
             }
 
+            com.abn3li.telemusic.data.settings.OfflineMode.check()
             try {
                 Thread.sleep(READ_WAIT_STEP_MS)
             } catch (_: InterruptedException) {

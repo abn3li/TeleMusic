@@ -92,6 +92,7 @@ internal class PeerFlacClient(
     }
 
     suspend fun connect() {
+        com.abn3li.telemusic.data.settings.OfflineMode.check()
         check(!closed)
         val listening = ServerSocket(0).also { listener = it }
         scope.launch {
@@ -733,6 +734,7 @@ internal class PeerFlacClient(
     }
 
     private fun dial(ip: InetAddress, port: Int, onCreated: (Socket) -> Unit = {}): Socket {
+        com.abn3li.telemusic.data.settings.OfflineMode.check()
         require(port in 1..65535)
         return Socket().also { socket ->
             sockets.add(socket)

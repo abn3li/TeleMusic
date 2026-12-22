@@ -226,6 +226,9 @@ class YouTubeLibrary internal constructor(private val app: TgMusicApp, private v
     /** Sends once when the internet is back. With internet already there and YouTube out of reach,
      * the next like or the next start tries again instead. */
     private fun waitForInternet() {
+        // Turning Offline Mode off sends them (see TgMusicApp). The phone itself may well be
+        // online now, and waiting for that would come straight back here.
+        if (com.abn3li.telemusic.data.settings.OfflineMode.on) return
         if (app.internet() == Internet.OK) return
         val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
         synchronized(likeLock) {

@@ -284,6 +284,7 @@ fun SettingsScreen(
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().drawWithContent { if (!pageCovers) drawContent() }) {
     LargeTitleList(title = "Settings", onBack = onBack, grouped = true) {
+        item("tiles") { DataTiles() }
         item("accounts") {
             GroupHeader("Accounts")
             GroupCard {

@@ -42,6 +42,9 @@ object SongTwins {
         return likedIndex(context)[k]
     }
 
+    /** The match the user's like or playlist confirmed for [song], or null. */
+    internal fun confirmed(context: Context, song: SongEntity): String? = savedMatch(context, song)
+
     /** The match kept when this song's like went to YouTube - only while its name is unchanged. */
     private fun savedMatch(context: Context, song: SongEntity): String? {
         val saved = context.applicationContext.getSharedPreferences("youtube_matches", Context.MODE_PRIVATE)
