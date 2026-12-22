@@ -561,7 +561,8 @@ private fun EntrySubtitle(entry: LibraryEntry, pinned: Boolean, fontSize: Float)
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: LibraryCallbacks, onTogglePin: () -> Unit, modifier: Modifier,
-    content: @Composable () -> Unit) {
+    // A tile presses in under the finger; a row across the screen doesn't.
+    tile: Boolean = false, content: @Composable () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     // Loads the songs, then hands them on; says so when there are none to play. Runs on even if
@@ -577,7 +578,8 @@ private fun PinnableEntry(entry: LibraryEntry, pinned: Boolean, callbacks: Libra
     var menuOpen by remember { mutableStateOf(false) }
     var heightPx by remember { mutableIntStateOf(0) }
     Box(modifier.onSizeChanged { heightPx = it.height }) {
-        Box(Modifier.combinedClickable(onClick = { ArtworkTints.hint(entry.kind == EntryKind.ARTIST, entry.title, entry.covers); entry.onOpen() }, onLongClick = {
+        val press = remember { MutableInteractionSource() }
+        Box(Modifier.then(if (tile) Modifier.pressIn(press) else Modifier).combinedClickable(press, androidx.compose.foundation.LocalIndication.current.takeIf { !tile }, onClick = { ArtworkTints.hint(entry.kind == EntryKind.ARTIST, entry.title, entry.covers); entry.onOpen() }, onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress); menuOpen = true
         })) { content() }
         LibraryFloatingMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, alignStart = true, offsetYPx = heightPx) {
@@ -629,7 +631,7 @@ private fun LibraryEntryRow(entry: LibraryEntry, pinned: Boolean, callbacks: Lib
 
 @Composable
 private fun LibraryGridTile(entry: LibraryEntry, pinned: Boolean, callbacks: LibraryCallbacks, onTogglePin: () -> Unit) {
-    PinnableEntry(entry, pinned, callbacks, onTogglePin, Modifier.fillMaxWidth()) {
+    PinnableEntry(entry, pinned, callbacks, onTogglePin, Modifier.fillMaxWidth(), tile = true) {
         Column(Modifier.fillMaxWidth()) {
             EntryCover(entry, null)
             Spacer(Modifier.height(8.dp))
@@ -653,7 +655,8 @@ fun LibraryYouTubePlaylistsScreen(onBack: () -> Unit, onOpenYouTubePlaylist: (St
     }
     LargeTitleGrid(title = "YouTube Playlists", onBack = onBack) {
         items(playlists, key = { it.browseId }) { playlist ->
-            Column(Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            val press = remember { MutableInteractionSource() }
+            Column(Modifier.fillMaxWidth().pressIn(press).clickable(interactionSource = press, indication = null) {
                 ArtworkTints.hint(false, playlist.title, listOfNotNull(playlist.thumbnailUrl))
                 onOpenYouTubePlaylist(playlist.browseId, playlist.title, playlist.params)
             }) {

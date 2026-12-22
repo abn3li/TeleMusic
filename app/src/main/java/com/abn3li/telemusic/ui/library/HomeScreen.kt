@@ -298,8 +298,9 @@ fun HomeScreen(
             item("artists") {
                 LazyRow(ShelfOwnLayer, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(topArtists, key = { it.artist }) { artist ->
+                        val press = remember { MutableInteractionSource() }
                         Column(
-                            Modifier.width(84.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { callbacks.onOpenArtist(artist.artist) },
+                            Modifier.width(84.dp).pressIn(press).clickable(interactionSource = press, indication = null) { callbacks.onOpenArtist(artist.artist) },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             ArtistAvatar(artist.albumArtUrl, 84, Modifier.feedArtworkBorder(CircleShape))
@@ -443,14 +444,15 @@ private fun HomeHeroCard(hero: HomeHero, current: Boolean, playing: Boolean, onC
         if (small != null && "googleusercontent.com" in small) com.abn3li.telemusic.data.browse.googleArtworkAtSize(small, HERO_ART_PX)
         else com.abn3li.telemusic.data.browse.fullSizeArtwork(small)
     }
+    val press = remember { MutableInteractionSource() }
     val actions = when {
-        hero.track != null -> Modifier.youtubeTrackActions(hero.track, onClick = onClick)
-        hero.item != null -> Modifier.youtubeCollectionActions(hero.item, onClick)
+        hero.track != null -> Modifier.youtubeTrackActions(hero.track, onClick = onClick, interaction = press)
+        hero.item != null -> Modifier.youtubeCollectionActions(hero.item, onClick, interaction = press)
         else -> Modifier
     }
     // Until its cover arrives the card shimmers like the rest of a loading page, then the cover fades in.
     var loaded by remember(art) { mutableStateOf(false) }
-    Box(modifier.clip(HeroShape).background(LibraryFieldColor).then(actions)) {
+    Box(modifier.pressIn(press, to = 0.97f).clip(HeroShape).background(LibraryFieldColor).then(actions)) {
         if (!loaded) SkeletonBlock(Modifier.matchParentSize(), HeroShape)
         coil.compose.AsyncImage(model = art?.let { fadingPicture(it) }, contentDescription = null, error = coil.compose.rememberAsyncImagePainter(small),
             onSuccess = { loaded = true }, onError = { loaded = true },
@@ -522,7 +524,8 @@ private val MoodEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.
  * other YouTube card. */
 @Composable
 private fun MoodPlaylistTile(item: BrowseCollection, onClick: () -> Unit, modifier: Modifier) {
-    Box(modifier.aspectRatio(1f).clip(MoodTileShape).background(LibraryFieldColor).youtubeCollectionActions(item, onClick)) {
+    val press = remember { MutableInteractionSource() }
+    Box(modifier.aspectRatio(1f).pressIn(press).clip(MoodTileShape).background(LibraryFieldColor).youtubeCollectionActions(item, onClick, interaction = press)) {
         coil.compose.AsyncImage(model = item.thumbnailUrl, contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize())
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(MoodShade))
@@ -556,9 +559,10 @@ private val ShelfOwnLayer: Modifier = Modifier
 @Composable
 private fun homeSongActions(song: SongEntity, onClick: () -> Unit): Modifier {
     val videoId = song.youtubeVideoId?.takeIf { !song.isLocalImport }
-    return if (videoId != null) Modifier.youtubeTrackActions(
-        BrowseTrack(videoId, song.title, song.artist, song.displayArtwork, song.durationSeconds), onClick)
-    else Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+    val press = remember { MutableInteractionSource() }
+    return Modifier.pressIn(press).then(if (videoId != null) Modifier.youtubeTrackActions(
+        BrowseTrack(videoId, song.title, song.artist, song.displayArtwork, song.durationSeconds), onClick, interaction = press)
+    else Modifier.clickable(interactionSource = press, indication = null, onClick = onClick))
 }
 
 @Composable
@@ -675,13 +679,15 @@ private fun SongShelf(songs: List<SongEntity>, callbacks: LibraryCallbacks) {
 @Composable
 private fun MixCard(title: String, subtitle: String, color: Color, songs: List<SongEntity>, onClick: () -> Unit) {
     val covers = remember(songs) { songs.distinctBy { it.displayArtwork }.take(4) }
+    val press = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(156.dp, 196.dp)
+            .pressIn(press)
             .feedArtworkBorder(RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(color)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .clickable(interactionSource = press, indication = null, onClick = onClick)
     ) {
         Column {
             for (row in 0 until 2) {
@@ -967,8 +973,9 @@ private fun ListenAgainGrid(
     CoverRow(entries.size, rows = rows, coverWidth = coverWidth) { index ->
         val entry = entries[index]
         val track = shelf.tracks.getOrNull(index)
-        val actions = if (track != null) Modifier.youtubeTrackActions(track, entry.open)
-        else Modifier.youtubeCollectionActions(shelf.collections[index - shelf.tracks.size], entry.open)
+        val press = remember { MutableInteractionSource() }
+        val actions = Modifier.pressIn(press).then(if (track != null) Modifier.youtubeTrackActions(track, entry.open, interaction = press)
+        else Modifier.youtubeCollectionActions(shelf.collections[index - shelf.tracks.size], entry.open, interaction = press))
         val current = track != null && playback.isCurrent(null, track.videoId)
         Column(Modifier.width(coverWidth).then(actions)) {
             Box {
@@ -986,13 +993,15 @@ private fun ListenAgainGrid(
  * name, like Made for You's tiles. */
 @Composable
 private fun YouTubeMixTile(item: BrowseCollection, color: Color, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(156.dp, 196.dp)
+            .pressIn(press)
             .feedArtworkBorder(RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(color)
-            .youtubeCollectionActions(item, onClick)
+            .youtubeCollectionActions(item, onClick, interaction = press)
     ) {
         coil.compose.AsyncImage(
             model = item.thumbnailUrl,
@@ -1065,9 +1074,10 @@ private fun HomeCoverShelf(
     val playback = LocalCollectionPlayback.current
     CoverRow(entries.size, rows = 1, coverWidth = coverWidth) { index ->
         val entry = entries[index]
-        val actions = if (index < shelf.tracks.size)
-            Modifier.youtubeTrackActions(shelf.tracks[index], entry.open)
-        else Modifier.youtubeCollectionActions(shelf.collections[index - shelf.tracks.size], entry.open)
+        val press = remember { MutableInteractionSource() }
+        val actions = Modifier.pressIn(press).then(if (index < shelf.tracks.size)
+            Modifier.youtubeTrackActions(shelf.tracks[index], entry.open, interaction = press)
+        else Modifier.youtubeCollectionActions(shelf.collections[index - shelf.tracks.size], entry.open, interaction = press))
         val track = shelf.tracks.getOrNull(index)
         val current = track != null && playback.isCurrent(null, track.videoId)
         Column(Modifier.width(coverWidth).then(actions)) {

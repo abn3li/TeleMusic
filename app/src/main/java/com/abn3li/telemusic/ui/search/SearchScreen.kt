@@ -141,6 +141,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.nowplaying.PlayerIcons
+import com.abn3li.telemusic.ui.library.pressIn
 
 private const val YOUTUBE_SEARCH_DELAY_MS = 700L
 private const val SEARCH_SHELF_PREVIEW_LIMIT = 7
@@ -735,7 +741,8 @@ private fun CollectionRow(title: String, subtitle: String, round: Boolean, art: 
 
 @Composable
 private fun MediaCard(title: String, subtitle: String, round: Boolean, art: String?, covers: List<String> = listOfNotNull(art), onClick: () -> Unit) {
-    Column(Modifier.width(142.dp).clickable(onClick = onClick), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
+    val press = remember { MutableInteractionSource() }
+    Column(Modifier.width(142.dp).pressIn(press).clickable(press, indication = null, onClick = onClick), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
         if (round) ArtistAvatar(art, 142) else CoverTile(covers, Modifier.fillMaxWidth().aspectRatio(1f), 12)
         Text(title, color = ink.copy(.94f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(subtitle, color = ink.copy(.56f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -746,7 +753,8 @@ private fun MediaCard(title: String, subtitle: String, round: Boolean, art: Stri
 private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: () -> Unit) {
     val collection = remember(p) { BrowseCollection(p.browseId, null, p.title, p.subtitle, p.thumbnailUrl, BrowseKind.PLAYLIST) }
     // Removing it is in its hold menu, not a cross over every cover.
-    Column(Modifier.width(142.dp).youtubeCollectionActions(collection, open, onRemove = remove)) {
+    val press = remember { MutableInteractionSource() }
+    Column(Modifier.width(142.dp).pressIn(press).youtubeCollectionActions(collection, open, onRemove = remove, interaction = press)) {
         Thumbnail(p.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), 12, 300)
         Text(p.title, color = ink.copy(.94f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
     }
@@ -754,17 +762,19 @@ private fun ImportedCard(p: ImportedPlaylistEntity, open: () -> Unit, remove: ()
 
 /** A category: its colour as a soft diagonal gradient with a faint round light in the corner,
  * the name at the top. Drawn shapes only - nothing to load. */
-@Composable private fun GenreTile(collection: BrowseCollection, colors: Pair<Color, Color>, modifier: Modifier, click: () -> Unit) =
-    Box(modifier.height(80.dp).clip(RoundedCornerShape(12.dp))
+@Composable private fun GenreTile(collection: BrowseCollection, colors: Pair<Color, Color>, modifier: Modifier, click: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    Box(modifier.height(80.dp).pressIn(press).clip(RoundedCornerShape(12.dp))
         .drawBehind {
             drawRect(Brush.linearGradient(listOf(colors.first, colors.second), start = androidx.compose.ui.geometry.Offset.Zero,
                 end = androidx.compose.ui.geometry.Offset(size.width, size.height)))
             drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.75f,
                 center = androidx.compose.ui.geometry.Offset(size.width * 0.95f, size.height * 1.05f))
         }
-        .youtubeCollectionActions(collection, click).padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.TopStart) {
+        .youtubeCollectionActions(collection, click, interaction = press).padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.TopStart) {
         Text(collection.title, color = Color.White, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
+}
 
 /** No imported playlists yet: what can be brought in, and the button that starts it. */
 @Composable private fun ImportInvite(onImport: () -> Unit) {

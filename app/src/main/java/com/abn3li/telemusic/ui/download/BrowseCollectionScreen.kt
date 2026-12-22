@@ -75,6 +75,10 @@ import com.abn3li.telemusic.ui.library.LargeTitleList
 import com.abn3li.telemusic.ui.library.HomeSectionHeader
 import com.abn3li.telemusic.ui.library.LibraryDivider
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.message.AppMessages
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.library.pressIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
 /**
  * One YouTube page - an album, playlist, chart or artist opened from Discovery or search, laid
@@ -155,7 +159,8 @@ fun BrowseCollectionScreen(
     if (state.collections.isNotEmpty() && state.tracks.isEmpty()) {
         LargeTitleGrid(title = state.title, onBack = onBack) {
             items(state.collections, key = { it.browseId + ":" + it.params.orEmpty() }) { collection ->
-                Column(Modifier.fillMaxWidth().youtubeCollectionActions(collection) { onOpenCollection(collection) }) {
+                val press = remember { MutableInteractionSource() }
+                Column(Modifier.fillMaxWidth().pressIn(press).youtubeCollectionActions(collection, { onOpenCollection(collection) }, interaction = press)) {
                     Thumbnail(collection.thumbnailUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 7, requestPx = 300)
                     Spacer(Modifier.height(4.dp))
                     Text(collection.title, color = ink.copy(alpha = 0.9f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -563,8 +568,9 @@ internal fun LazyListScope.trackRows(
 internal fun CollectionCard(item: BrowseCollection, artworkBorder: Boolean = false,
     modifier: Modifier = Modifier.width(142.dp), onClick: () -> Unit) {
     val round = item.kind == BrowseKind.ARTIST
+    val press = remember { MutableInteractionSource() }
     Column(
-        modifier.youtubeCollectionActions(item, onClick),
+        modifier.pressIn(press).youtubeCollectionActions(item, onClick, interaction = press),
         horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start
     ) {
         val artworkShape = if (round) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
@@ -585,7 +591,8 @@ internal fun CollectionCard(item: BrowseCollection, artworkBorder: Boolean = fal
 @Composable
 private fun BrowseSongCard(track: BrowseTrack, modifier: Modifier = Modifier.width(142.dp),
     onDownload: () -> Unit, onClick: () -> Unit) {
-    Column(modifier.youtubeTrackActions(track, onClick, onDownload)) {
+    val press = remember { MutableInteractionSource() }
+    Column(modifier.pressIn(press).youtubeTrackActions(track, onClick, onDownload, interaction = press)) {
         CoverTile(track.thumbnailUrl,
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .feedArtworkBorder(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),

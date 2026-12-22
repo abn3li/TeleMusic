@@ -92,13 +92,15 @@ internal fun YouTubeTrackMoreButton(track: BrowseTrack, onClick: () -> Unit, onD
 
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.youtubeTrackActions(track: BrowseTrack, onClick: () -> Unit,
-    onDownload: (() -> Unit)? = null, beforeOpen: () -> Unit = {}): Modifier = composed {
+    onDownload: (() -> Unit)? = null, beforeOpen: () -> Unit = {},
+    // Given by a card that presses in under the finger (see pressIn).
+    interaction: MutableInteractionSource? = null): Modifier = composed {
     val menus = LocalYouTubeMenus.current
     val removeTrack = LocalRemoveFromYouTubePlaylist.current?.takeIf { track.setVideoId != null }
     val haptics = LocalHapticFeedback.current
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     onPlaced { coordinates[0] = it }.combinedClickable(
-        interactionSource = remember { MutableInteractionSource() }, indication = null,
+        interactionSource = interaction ?: remember { MutableInteractionSource() }, indication = null,
         onClick = onClick, onLongClickLabel = "Options for ${track.title}", onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             menus.track(track, coordinates[0]?.takeIf { it.isAttached }?.positionInWindow()?.y ?: 0f, onClick, onDownload, beforeOpen, removeTrack)
@@ -112,12 +114,12 @@ internal fun Modifier.youtubeCollectionActions(collection: BrowseCollection, onC
 /** [youtubeCollectionActions] whose hold menu also offers [onRemove] (an imported playlist). */
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.youtubeCollectionActions(collection: BrowseCollection, onClick: () -> Unit,
-    onRemove: (() -> Unit)?): Modifier = composed {
+    onRemove: (() -> Unit)? = null, interaction: MutableInteractionSource? = null): Modifier = composed {
     val menus = LocalYouTubeMenus.current
     val haptics = LocalHapticFeedback.current
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     onPlaced { coordinates[0] = it }.combinedClickable(
-        interactionSource = remember { MutableInteractionSource() }, indication = null,
+        interactionSource = interaction ?: remember { MutableInteractionSource() }, indication = null,
         onClick = onClick, onLongClickLabel = "Options for ${collection.title}", onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             menus.collection(collection, coordinates[0]?.takeIf { it.isAttached }?.positionInWindow()?.y ?: 0f, onClick, onRemove)

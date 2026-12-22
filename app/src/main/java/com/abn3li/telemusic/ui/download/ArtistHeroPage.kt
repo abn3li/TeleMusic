@@ -109,6 +109,9 @@ import com.abn3li.telemusic.ui.theme.ink
 import com.abn3li.telemusic.ui.library.holdPlace
 import com.abn3li.telemusic.ui.theme.paper
 import com.abn3li.telemusic.ui.theme.SmallIcons
+import com.abn3li.telemusic.ui.theme.TileIcons
+import com.abn3li.telemusic.ui.theme.MenuIcons
+import com.abn3li.telemusic.ui.library.pressIn
 
 /**
  * An artist's page: their photo fills the top of the screen (behind the
@@ -637,14 +640,16 @@ private fun latestRelease(artist: ArtistPage): BrowseCollection? {
 
 @Composable
 private fun LatestReleaseCard(item: BrowseCollection, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
     Row(
         Modifier
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp)
             .fillMaxWidth()
+            .pressIn(press, to = 0.97f)
             .clip(RoundedCornerShape(20.dp))
             .background(LocalPalette.current.field)
-            .youtubeCollectionActions(item, onClick)
+            .youtubeCollectionActions(item, onClick, interaction = press)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
