@@ -26,17 +26,13 @@ import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawBehind
@@ -96,7 +92,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -106,8 +101,9 @@ import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.library.StarMark
 
-/** The artwork's move between the big cover and the small header on the Lyrics/Queue pages. */
-private val ARTWORK_MORPH_SPEC = spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
+/** On the way to Lyrics or Queue: the title and the line being sung are gone by here, and only
+ * then does the list come in, so the two are never read through each other. */
+private const val LIST_FROM = 0.42f
 private val EaseOutQuart = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
 private const val CONTROLS_AUTO_HIDE_MS = 2500L
 
@@ -146,6 +142,12 @@ private class PlayerCardShape(
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rounded(RoundRect(left, top, right, height, CornerRadius(corner)))
+}
+
+/** Everything down to [bottom] of a layer, and past its other sides. */
+private class CutBelow(private val bottom: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rectangle(Rect(-size.width, -size.height, size.width * 2f, bottom.coerceAtLeast(0f)))
 }
 
 /**
@@ -681,100 +683,31 @@ private fun NowPlayingContent(
                     enter = fadeIn(tween(260)) + expandVertically(tween(320, easing = EaseOutQuart), expandFrom = Alignment.Top),
                     exit = fadeOut(tween(200)) + shrinkVertically(tween(320, easing = EaseOutQuart), shrinkTowards = Alignment.Top)
                 ) {
-                    // The controls take their new height at once, so the page above them is laid
-                    // out a single time; the seek bar then glides from where it was to where it
-                    // now belongs as a layer move.
-                    val seekBarSlide = remember { Animatable(0f) }
-                    val controlsHeight = remember { intArrayOf(0) }
-                    val slideScope = rememberCoroutineScope()
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { size ->
-                                val before = controlsHeight[0]
-                                controlsHeight[0] = size.height
-                                if (before != 0 && before != size.height) {
-                                    // Undispatched: the bar is already offset when this frame draws.
-                                    slideScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                        seekBarSlide.snapTo(seekBarSlide.value + (size.height - before))
-                                        seekBarSlide.animateTo(0f, tween(320, easing = EaseOutQuart))
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 26.dp)
-                            .padding(top = 6.dp)
-                    ) {
-                        // Queue and Lyrics swap the full controls for one compact row, so their
-                        // lists get the room the volume, times and second row take on the cover.
-                        val compact = page != PlayerPage.ARTWORK
-                        val onLyrics = {
+                    PlayerControls(
+                        state = state,
+                        viewModel = viewModel,
+                        page = page,
+                        visualsActive = visualsActive,
+                        onInteraction = onInteraction,
+                        onLyrics = {
                             onInteraction()
                             page = if (page == PlayerPage.LYRICS) PlayerPage.ARTWORK else PlayerPage.LYRICS
-                        }
-                        val onQueue = {
+                        },
+                        onQueue = {
                             onInteraction()
                             page = if (page == PlayerPage.QUEUE) PlayerPage.ARTWORK else PlayerPage.QUEUE
-                        }
-                        val onPrevious = { onInteraction(); viewModel.previousSong() }
-                        val onPlayPause = { onInteraction(); viewModel.togglePlayPause() }
-                        val onNext = { onInteraction(); viewModel.nextSong() }
-                        PlayerScrubber(viewModel = viewModel, active = visualsActive, onInteraction = onInteraction,
-                            qualityStatus = {
-                                state.song?.let { song ->
-                                    QualityUpgradeButton(song, active = isExpanded && visualsActive,
-                                        onClick = { onInteraction(); showQuality = true })
-                                }
-                            },
-                            modifier = Modifier.graphicsLayer { translationY = seekBarSlide.value },
-                            compact = compact)
-                        AnimatedContent(
-                            targetState = compact,
-                            transitionSpec = {
-                                // The outgoing buttons fade where they stand and are gone before
-                                // the incoming ones show, so the two sets never sit on each other.
-                                (fadeIn(tween(200, delayMillis = 110)) togetherWith fadeOut(tween(120)))
-                                    .using(SizeTransform(clip = false) { _, _ -> snap() })
-                            },
-                            // Both sets hang from the bottom edge, which is the one that stays put.
-                            contentAlignment = Alignment.BottomCenter,
-                            label = "playerControls"
-                        ) { isCompact ->
-                            if (isCompact) {
-                                CompactControlsRow(
-                                    state = state,
-                                    visualsActive = visualsActive,
-                                    page = page,
-                                    onLyrics = onLyrics,
-                                    onPrevious = onPrevious,
-                                    onPlayPause = onPlayPause,
-                                    onNext = onNext,
-                                    onQueue = onQueue,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
-                                )
-                            } else {
-                                Column(Modifier.padding(bottom = 36.dp)) {
-                                    TransportRow(
-                                        state = state,
-                                        visualsActive = visualsActive,
-                                        onPrevious = onPrevious,
-                                        onPlayPause = onPlayPause,
-                                        onNext = onNext,
-                                        modifier = Modifier.padding(vertical = 6.dp)
-                                    )
-                                    VolumeRow(onInteraction = onInteraction)
-                                    Spacer(Modifier.height(8.dp))
-                                    PlayerBottomRow(
-                                        page = page,
-                                        onLyrics = onLyrics,
-                                        onQueue = onQueue,
-                                        // 26 dp of content margin + 8 dp here puts the three actions on the same
-                                        // columns as Previous / Play / Next above them.
-                                        modifier = Modifier.padding(horizontal = 8.dp)
-                                    )
-                                }
+                        },
+                        onPrevious = { onInteraction(); viewModel.previousSong() },
+                        onPlayPause = { onInteraction(); viewModel.togglePlayPause() },
+                        onNext = { onInteraction(); viewModel.nextSong() },
+                        qualityStatus = {
+                            state.song?.let { song ->
+                                QualityUpgradeButton(song, active = isExpanded && visualsActive,
+                                    onClick = { onInteraction(); showQuality = true })
                             }
-                        }
-                    }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp).padding(top = 6.dp)
+                    )
                 }
                 }
             }
@@ -885,7 +818,7 @@ private fun PlayerPageArea(
 
     val morph = animateFloatAsState(
         targetValue = if (page == PlayerPage.ARTWORK) 0f else 1f,
-        animationSpec = ARTWORK_MORPH_SPEC,
+        animationSpec = PlayerPageSpec,
         label = "artworkMorph"
     )
     val showCoverTitle by remember { derivedStateOf { morph.value < 0.99f } }
@@ -942,16 +875,28 @@ private fun PlayerPageArea(
     val listPageHeight = remember { arrayOf(maxHeight) }
     if (page != PlayerPage.ARTWORK) listPageHeight[0] = maxHeight
     val bodyHeight = if (page == PlayerPage.ARTWORK) maxOf(listPageHeight[0], maxHeight) else maxHeight
-    Box(
+    // Which of the two it shows, still the last one while it fades out for the cover.
+    val listPage = remember { arrayOf(page) }
+    if (page != PlayerPage.ARTWORK) listPage[0] = page
+    val listFading by remember { derivedStateOf { morph.value > 0.01f } }
+    if (page != PlayerPage.ARTWORK || listFading) Box(
         Modifier
             .fillMaxWidth()
             .wrapContentHeight(Alignment.Top, unbounded = true)
             .height(bodyHeight)
             .padding(top = smallTop + smallSide + 8.dp)
             .movementFade { content() }
-            .graphicsLayer { alpha = morph.value }
+            .graphicsLayer {
+                val t = morph.value
+                alpha = ((t - LIST_FROM) / (1f - LIST_FROM)).coerceIn(0f, 1f)
+                if (t >= 1f) return@graphicsLayer
+                // Its lower end follows the seek bar down and up, so no line shows under the bar
+                // or the buttons while they move.
+                shape = CutBelow(size.height - (listPageHeight[0] - coverPageHeight[0]).toPx().coerceAtLeast(0f) * (1f - t))
+                clip = true
+            }
     ) {
-        Crossfade(targetState = page, animationSpec = tween(280), label = "playerPageBody") { shown ->
+        Crossfade(targetState = listPage[0], animationSpec = tween(280), label = "playerPageBody") { shown ->
             when (shown) {
                 PlayerPage.LYRICS -> LyricsPage(
                     state = state,
@@ -976,7 +921,7 @@ private fun PlayerPageArea(
                 .padding(top = titleTop)
                 .padding(horizontal = horizontalPadding)
                 .movementFade { title() }
-                .graphicsLayer { alpha = (1f - morph.value * 2f).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = (1f - morph.value / LIST_FROM).coerceIn(0f, 1f) }
                 .then(dismissDrag),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1038,7 +983,7 @@ private fun PlayerPageArea(
                 .fillMaxWidth()
                 .height(26.dp)
                 .movementFade { content() }
-                .graphicsLayer { alpha = (1f - morph.value * 2f).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = (1f - morph.value / LIST_FROM).coerceIn(0f, 1f) }
         )
     }
 

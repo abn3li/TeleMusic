@@ -34,11 +34,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -77,7 +75,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,7 +86,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -167,9 +168,10 @@ internal fun PlayerScrubber(
     active: Boolean,
     onInteraction: () -> Unit,
     qualityStatus: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    // Just the bar, without the times and the quality line under it (Queue and Lyrics).
-    compact: Boolean = false
+    // The times and the quality line under the bar: Queue and Lyrics have just the bar.
+    timesShown: Boolean,
+    timesAlpha: () -> Float,
+    modifier: Modifier = Modifier
 ) {
     // The player stays composed while collapsed.
     val progress by viewModel.playbackProgress.collectAsStateWhileActive(active)
@@ -189,23 +191,15 @@ internal fun PlayerScrubber(
             },
             onInteraction = onInteraction
         )
-        // Compact drops this line's height at once and lets it fade out under the bar, so the
-        // controls change height in one step rather than over many frames.
-        val timesAlpha = animateFloatAsState(if (compact) 0f else 1f, tween(if (compact) 120 else 220), label = "scrubberTimes")
-        val timesShown by remember { derivedStateOf { timesAlpha.value > 0.01f } }
         // Held, the times grow a little and turn white, each from its own outer edge. Layer
         // changes only, for the moment of the press.
         val held = animateFloatAsState(if (dragging) 1f else 0f,
             spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow), label = "scrubberHeld")
-        if (!compact || timesShown) {
+        if (timesShown) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    layout(placeable.width, if (compact) 0 else placeable.height) { placeable.place(0, 0) }
-                }
-                .graphicsLayer { alpha = timesAlpha.value },
+                .graphicsLayer { alpha = timesAlpha() },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -246,34 +240,152 @@ private fun Modifier.heldTime(held: State<Float>, origin: TransformOrigin): Modi
     transformOrigin = origin
 }
 
+/** The cover's shrinking into the small header of the Lyrics and Queue pages, and the controls'
+ * into their one row: one movement, the same both ways, that never bounces. */
+internal val PlayerPageSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 360f)
+
+/** By this much of the way to one row, everything the row has no place for is gone: before a
+ * button moving down reaches it. */
+private const val EXTRAS_GONE = 0.3f
+
+private enum class ControlPart { SEEK, VOLUME, OUTPUT, PREVIOUS, PLAY, NEXT, LYRICS, QUEUE }
+
+/**
+ * The seek bar and every button under it. The cover page has them all, in three rows; Queue and
+ * Lyrics keep Lyrics, Previous / Play / Next and Queue in one row, so their lists get the room.
+ *
+ * The buttons are the same ones on every page: they slide and shrink from one place to the other
+ * with the seek bar, and never leave the screen on the way. The new height is taken at once, so
+ * the page above is laid out a single time; the way there is layer moves only, all counted from
+ * the bottom edge, the one that stays put.
+ */
 @Composable
-internal fun TransportRow(
+internal fun PlayerControls(
     state: NowPlayingUiState,
+    viewModel: NowPlayingViewModel,
+    page: PlayerPage,
     visualsActive: Boolean,
+    onInteraction: () -> Unit,
+    onLyrics: () -> Unit,
+    onQueue: () -> Unit,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    qualityStatus: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TransportButton(PlayerIcons.Previous, "Previous", 44.dp, state.hasPrevious, onPrevious)
-        Spacer(Modifier.width(34.dp))
-        val loading = visualsActive && (state.isBuffering || state.loadingSongId != null)
-        TransportButton(
-            icon = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-            contentDescription = if (state.isPlaying) "Pause" else "Play",
-            iconSize = 54.dp,
-            enabled = true,
-            onClick = onPlayPause,
-            animateSwap = true,
-            loading = loading
-        )
-        Spacer(Modifier.width(34.dp))
-        TransportButton(PlayerIcons.Next, "Next", 44.dp, state.hasNext, onNext)
+    val oneRow = page != PlayerPage.ARTWORK
+    // Stops within a fraction of a pixel: the usual cut-off, a hundredth of the way, shows as a
+    // small jump of the seek bar.
+    val shrink = animateFloatAsState(if (oneRow) 1f else 0f, PlayerPageSpec, visibilityThreshold = 0.0005f,
+        label = "controlsShrink")
+    val extrasVisible by remember { derivedStateOf { shrink.value < EXTRAS_GONE } }
+    val extras = !oneRow || extrasVisible
+    val extrasAlpha = remember { { (1f - shrink.value / EXTRAS_GONE).coerceIn(0f, 1f) } }
+    // Heights of the parts one row leaves out, kept for the way there after they are gone.
+    val timesHeight = remember { intArrayOf(0) }
+    val lastRowHeight = remember { intArrayOf(0) }
+
+    Layout(
+        content = {
+            PlayerScrubber(
+                viewModel = viewModel, active = visualsActive, onInteraction = onInteraction,
+                qualityStatus = qualityStatus, timesShown = extras, timesAlpha = extrasAlpha,
+                modifier = Modifier.layoutId(ControlPart.SEEK)
+            )
+            if (extras) {
+                VolumeRow(onInteraction, Modifier.layoutId(ControlPart.VOLUME).graphicsLayer { alpha = extrasAlpha() })
+                OutputButton(Modifier.layoutId(ControlPart.OUTPUT).graphicsLayer { alpha = extrasAlpha() })
+            }
+            TransportButton(PlayerIcons.Previous, "Previous", 44.dp, state.hasPrevious, onPrevious,
+                modifier = Modifier.layoutId(ControlPart.PREVIOUS))
+            TransportButton(
+                icon = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                iconSize = 54.dp,
+                enabled = true,
+                onClick = onPlayPause,
+                animateSwap = true,
+                loading = visualsActive && (state.isBuffering || state.loadingSongId != null),
+                modifier = Modifier.layoutId(ControlPart.PLAY)
+            )
+            TransportButton(PlayerIcons.Next, "Next", 44.dp, state.hasNext, onNext,
+                modifier = Modifier.layoutId(ControlPart.NEXT))
+            BottomRowButton(PlayerIcons.Lyrics, "Lyrics", page == PlayerPage.LYRICS, onLyrics,
+                Modifier.layoutId(ControlPart.LYRICS))
+            BottomRowButton(PlayerIcons.Queue, "Queue", page == PlayerPage.QUEUE, onQueue,
+                Modifier.layoutId(ControlPart.QUEUE))
+        },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        // The cover page's last row: three equal columns, 8 dp in from the sides, under Previous,
+        // Play and Next.
+        val columnsInset = 8.dp.roundToPx()
+        val column = (width - 2 * columnsInset) / 3
+        val parts = measurables.associate { part ->
+            val id = part.layoutId as ControlPart
+            id to part.measure(when (id) {
+                ControlPart.SEEK, ControlPart.VOLUME -> Constraints.fixedWidth(width)
+                ControlPart.OUTPUT -> Constraints.fixedWidth(column.coerceAtLeast(0))
+                else -> Constraints()
+            })
+        }
+        val seek = parts.getValue(ControlPart.SEEK)
+        val volume = parts[ControlPart.VOLUME]
+        val output = parts[ControlPart.OUTPUT]
+        val bar = 26.dp.roundToPx()
+        if (output != null) {
+            timesHeight[0] = seek.height - bar
+            lastRowHeight[0] = maxOf(40.dp.roundToPx(), output.height)
+        }
+
+        // Three rows, from the top: the bar, its times, Previous / Play / Next, the volume, the
+        // last row.
+        val transportTop = bar + timesHeight[0]
+        val transportY = transportTop + 44.dp.roundToPx()
+        val volumeTop = transportTop + 88.dp.roundToPx()
+        val lastRowY = volumeTop + 34.dp.roundToPx() + lastRowHeight[0] / 2
+        val fullHeight = volumeTop + 34.dp.roundToPx() + lastRowHeight[0] + 36.dp.roundToPx()
+        // One row under the bar.
+        val rowY = bar + 36.dp.roundToPx()
+        val rowHeight = bar + 82.dp.roundToPx()
+
+        val height = if (oneRow) rowHeight else fullHeight
+        val fullTop = height - fullHeight
+        val rowTop = height - rowHeight
+        layout(width, height) {
+            seek.placeWithLayer(0, fullTop) { translationY = (rowTop - fullTop) * shrink.value }
+            volume?.place(0, fullTop + volumeTop)
+            output?.place((width - output.width) / 2, fullTop + lastRowY - output.height / 2)
+
+            // Centres, from the side the row starts at: on the cover page, then in the one row.
+            fun move(part: ControlPart, fullX: Int, fullY: Int, rowX: Int, small: Float) {
+                val button = parts.getValue(part)
+                val x = if (rtl) width - fullX else fullX
+                val dx = (if (rtl) width - rowX else rowX) - x
+                val dy = (rowTop + rowY) - (fullTop + fullY)
+                button.placeWithLayer(x - button.width / 2, fullTop + fullY - button.height / 2) {
+                    val t = shrink.value
+                    translationX = dx * t
+                    translationY = dy * t
+                    val scale = 1f + (small - 1f) * t
+                    scaleX = scale
+                    scaleY = scale
+                }
+            }
+            val middle = width / 2
+            val apart = 105.dp.roundToPx()
+            val rowApart = 82.dp.roundToPx()
+            move(ControlPart.PREVIOUS, middle - apart, transportY, middle - rowApart, small = 34f / 44f)
+            move(ControlPart.PLAY, middle, transportY, middle, small = 42f / 54f)
+            move(ControlPart.NEXT, middle + apart, transportY, middle + rowApart, small = 34f / 44f)
+            val side = columnsInset + column / 2
+            val rowSide = 19.dp.roundToPx()
+            move(ControlPart.LYRICS, side, lastRowY, rowSide, small = 1f)
+            move(ControlPart.QUEUE, width - side, lastRowY, width - rowSide, small = 1f)
+        }
     }
 }
 
@@ -376,53 +488,6 @@ internal fun VolumeRow(onInteraction: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-/**
- * The Queue and Lyrics pages' controls in one row - Lyrics, Previous / Play / Next, Queue - so
- * the list above gets the height the full controls take on the cover page.
- */
-@Composable
-internal fun CompactControlsRow(
-    state: NowPlayingUiState,
-    visualsActive: Boolean,
-    page: PlayerPage,
-    onLyrics: () -> Unit,
-    onPrevious: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onQueue: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        BottomRowButton(
-            icon = PlayerIcons.Lyrics,
-            contentDescription = "Lyrics",
-            active = page == PlayerPage.LYRICS,
-            onClick = onLyrics
-        )
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            TransportButton(PlayerIcons.Previous, "Previous", 34.dp, state.hasPrevious, onPrevious)
-            Spacer(Modifier.width(22.dp))
-            TransportButton(
-                icon = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                contentDescription = if (state.isPlaying) "Pause" else "Play",
-                iconSize = 42.dp,
-                enabled = true,
-                onClick = onPlayPause,
-                animateSwap = true,
-                loading = visualsActive && (state.isBuffering || state.loadingSongId != null)
-            )
-            Spacer(Modifier.width(22.dp))
-            TransportButton(PlayerIcons.Next, "Next", 34.dp, state.hasNext, onNext)
-        }
-        BottomRowButton(
-            icon = PlayerIcons.Queue,
-            contentDescription = "Queue",
-            active = page == PlayerPage.QUEUE,
-            onClick = onQueue
-        )
-    }
-}
-
 /** Lyrics toggle, audio output picker, queue toggle. */
 @Composable
 internal fun PlayerBottomRow(
@@ -431,8 +496,6 @@ internal fun PlayerBottomRow(
     onQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val outputName = rememberExternalOutputName()
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BottomRowButton(
             icon = PlayerIcons.Lyrics,
@@ -441,29 +504,7 @@ internal fun PlayerBottomRow(
             onClick = onLyrics,
             modifier = Modifier.weight(1f)
         )
-        Column(
-            Modifier.weight(1f).clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { openSystemOutputSwitcher(context) },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                if (outputName != null) PlayerIcons.Headphones else PlayerIcons.Cast,
-                contentDescription = "Audio output",
-                tint = Color.White.copy(alpha = if (outputName != null) 1f else 0.85f),
-                modifier = Modifier.size(26.dp)
-            )
-            if (outputName != null) {
-                Text(
-                    outputName,
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        OutputButton(Modifier.weight(1f))
         BottomRowButton(
             icon = PlayerIcons.Queue,
             contentDescription = "Queue",
@@ -471,6 +512,36 @@ internal fun PlayerBottomRow(
             onClick = onQueue,
             modifier = Modifier.weight(1f)
         )
+    }
+}
+
+/** Where the sound goes: the phone, or the named headphones. Opens the system's picker. */
+@Composable
+private fun OutputButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val outputName = rememberExternalOutputName()
+    Column(
+        modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null
+        ) { openSystemOutputSwitcher(context) },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            if (outputName != null) PlayerIcons.Headphones else PlayerIcons.Cast,
+            contentDescription = "Audio output",
+            tint = Color.White.copy(alpha = if (outputName != null) 1f else 0.85f),
+            modifier = Modifier.size(26.dp)
+        )
+        if (outputName != null) {
+            Text(
+                outputName,
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -486,6 +557,9 @@ private fun BottomRowButton(
     val scale = rememberPressScale(interaction)
     val haptics = LocalHapticFeedback.current
     val pillAlpha by animateFloatAsState(if (active) 0.9f else 0f, label = "bottomRowPill")
+    // The glyph turns dark once the pill behind it is light enough, and back: at the tap itself it
+    // was white on white, or black on black, for a moment.
+    val onPill by remember { derivedStateOf { pillAlpha > 0.45f } }
     val tintAlpha by animateFloatAsState(if (active) 1f else 0.85f, label = "bottomRowTint")
     Box(modifier.height(40.dp), contentAlignment = Alignment.Center) {
         Box(
@@ -507,7 +581,7 @@ private fun BottomRowButton(
             Icon(
                 icon,
                 contentDescription,
-                tint = if (active) Color.Black else Color.White.copy(alpha = tintAlpha),
+                tint = if (onPill) Color.Black else Color.White.copy(alpha = tintAlpha),
                 modifier = Modifier.size(24.dp)
             )
         }
