@@ -102,10 +102,11 @@ internal fun NowPlayingOutput() {
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = Color(0xFF1C1C1E),
             contentColor = Color.White,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) }
+            dragHandle = { com.abn3li.telemusic.ui.nowplaying.SheetGrabber() }
         ) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                SignalPathView(path, onClose = { showPath = false })
+                com.abn3li.telemusic.ui.nowplaying.MenuPageTop("Signal Path", null, onBack = null)
+                SignalPathView(path)
             }
         }
     }

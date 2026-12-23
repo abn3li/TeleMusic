@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithContent
-import com.abn3li.telemusic.ui.theme.SoftIconButton as IconButton
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,14 +31,12 @@ import androidx.compose.ui.unit.sp
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.quality.*
+import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.InAppSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.MenuIcons
-
-private val QualityGreen = Color(0xFF5BDA8A)
 
 @Composable
 private fun qualityStatus(song: SongEntity, active: Boolean): FlacUpgradeStatus {
@@ -196,39 +193,22 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
         else -> "Original · Telegram"
     }
 
-    InAppSheet(onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        containerColor = Color(0xFF1C1C1E), contentColor = Color.White,
-        dragHandle = null) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(32.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f)))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Quality upgrade", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) {
-                    Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(SmallIcons.Cancel, "Close quality status", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(17.dp))
-                    }
+    InAppSheet(onDismissRequest = onDismiss, containerColor = SheetColor, contentColor = Color.White, dragHandle = { SheetGrabber() }) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            MenuPageTop("Quality Upgrade", null, onBack = null)
+            QualityCard {
+                when {
+                    upgraded -> QualityState(if (addon != null && !addon.lossless) addon.name else "Lossless", subtitleLine, done = true)
+                    transfer == null -> QualityState(title, subtitleLine, done = false)
                 }
+                if (transfer != null) key(transfer.progress) { QualityTransferProgress(transfer, title, upgraded) }
             }
-            Row(Modifier.padding(top = 12.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(QualityGreen.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center) {
-                    Icon(MenuIcons.Quality, null, tint = QualityGreen, modifier = Modifier.size(21.dp))
-                }
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(subtitleLine,
-                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-            if (transfer != null) key(transfer.progress) { QualityTransferProgress(transfer) }
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f))) {
             QualityDetailRow("Playing", if (upgraded) {
                 if (addon != null) "Addon · ${addon.name}"
                 else if (transfer != null) "FLAC · Soulseek" else "FLAC · $originalSource"
-            } else originalSource)
+            } else originalSource, first = true)
             val format = if (addon != null) addon.quality ?: if (addon.lossless) "Lossless" else "As the addon sends it"
             else if (transfer != null && transfer.sampleRate > 0) {
                 "FLAC · ${transfer.bitDepth}-bit / ${qualitySampleRate(transfer.sampleRate)} kHz"
@@ -236,43 +216,72 @@ internal fun QualityUpgradeSheet(song: SongEntity, onDismiss: () -> Unit) {
             else "FLAC only"
             QualityDetailRow(if (upgraded) "Quality" else "Upgrade", format)
             if (transfer != null) key(transfer.progress) { QualityTransferSpeed(transfer) }
-            // Not when it only repeats the line under the title ("Quality upgraded successfully.").
-            if (status.detail != subtitleLine) Text(status.detail, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.6f),
-                maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
+            }
+            // Not when it only repeats what the card says.
+            if (status.detail != subtitleLine) Text(status.detail, fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.5f),
+                maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp))
         }
     }
 }
 
 @Composable
-private fun QualityTransferProgress(transfer: FlacTransferInfo) {
+private fun QualityCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f))
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), content = content
+    )
+}
+
+/** What the upgrade is at, large, and what it means for the sound under it; ticked once it's playing. */
+@Composable
+private fun QualityState(big: String, small: String, done: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(big, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(small, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.5f))
+        }
+        if (done) Icon(MenuIcons.Check, null, tint = AppAccent, modifier = Modifier.padding(start = 12.dp).size(22.dp))
+    }
+}
+
+/** How much of the better copy is here: large while the original still plays, then only a line
+ * under "Lossless" until the rest has come ([playing]), and nothing once it all has. */
+@Composable
+private fun QualityTransferProgress(transfer: FlacTransferInfo, title: String, playing: Boolean) {
     val progress by transfer.progress.collectAsState()
     val fraction = (progress.downloadedBytes.toFloat() / transfer.sizeBytes.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (progress.downloadedBytes >= transfer.sizeBytes) "Buffered" else "Downloaded",
-            fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
-        Text("${qualitySize(progress.downloadedBytes)} / ${qualitySize(transfer.sizeBytes)} MiB", fontSize = 13.sp)
+    if (playing && fraction >= 1f) return
+    val figures = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+    if (playing) Spacer(Modifier.height(12.dp))
+    else Text("${(fraction * 100).toInt()}%", fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, style = figures)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (playing) "Downloaded" else title, fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.5f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Text("${qualitySize(progress.downloadedBytes)} of ${qualitySize(transfer.sizeBytes)} MB",
+            fontSize = 13.sp, lineHeight = 17.sp, color = Color.White.copy(alpha = 0.5f), style = figures)
     }
-    Box(Modifier.padding(top = 8.dp, bottom = 16.dp).fillMaxWidth().height(4.dp)
-        .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))
+    Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(4.dp)
+        .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))
         .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(QualityGreen))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(2.dp)).background(AppAccent))
     }
 }
 
 @Composable
 private fun QualityTransferSpeed(transfer: FlacTransferInfo) {
     val progress by transfer.progress.collectAsState()
+    if (progress.downloadedBytes >= transfer.sizeBytes) return
     // This is a transfer average, updated by incoming bytes, with no UI timer while stalled or idle.
-    QualityDetailRow("Average speed", if (progress.bytesPerSecond > 0) "${qualitySize(progress.bytesPerSecond)} MiB/s"
-        else if (progress.downloadedBytes >= transfer.sizeBytes) "Complete" else "Measuring…")
+    QualityDetailRow("Average speed", if (progress.bytesPerSecond > 0) "${qualitySize(progress.bytesPerSecond)} MB/s" else "Measuring…")
 }
 
 @Composable
-private fun QualityDetailRow(label: String, value: String) {
-    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
-        Text(value, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+private fun QualityDetailRow(label: String, value: String, first: Boolean = false) {
+    if (!first) HorizontalDivider(color = Color.White.copy(alpha = 0.12f), modifier = Modifier.padding(start = 16.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White.copy(alpha = 0.55f), fontSize = 15.sp, modifier = Modifier.padding(end = 16.dp))
+        Text(value, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
 }

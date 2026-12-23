@@ -1,8 +1,6 @@
 package com.abn3li.telemusic.ui.nowplaying
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abn3li.telemusic.playback.SignalPath
 import java.util.Locale
-import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.theme.SmallIcons
 
 private val Ok = Color(0xFF30D158)
@@ -47,13 +44,8 @@ private fun Step.color() = when (this) { Step.OK -> Ok; Step.WARN -> Warn; Step.
  * actual rate apps can't see; that step only says it may resample.
  */
 @Composable
-internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-            Icon(TileIcons.Cancel, "Close", tint = Color.White, modifier = Modifier.size(24.dp).clip(CircleShape).clickable(onClick = onClose))
-            Spacer(Modifier.width(16.dp))
-            Text("Signal Path", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        }
+internal fun SignalPathView(path: SignalPath?) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (path == null) {
             Text("Play a song to see its path.", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp, modifier = Modifier.padding(vertical = 24.dp))
             return
@@ -62,19 +54,18 @@ internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
         val clean = bitPerfectRoute && path.exact != false
         val (badge, badgeStep) = when {
             path.exact == false -> "Not exact · something changed the sound" to Step.WARN
-            bitPerfectRoute && path.lossless -> "✓ Bit-perfect" to Step.OK
+            bitPerfectRoute && path.lossless -> "Bit-perfect" to Step.OK
             bitPerfectRoute -> "Unchanged after decoding · lossy source" to Step.NEUTRAL
             path.mixerRateHz != null -> "Android may resample" to Step.WARN
             !path.lossless -> "Lossy source · normal path" to Step.NEUTRAL
             else -> "Android mixer" to Step.NEUTRAL
         }
-        Spacer(Modifier.height(12.dp))
         Text(
             badge, color = badgeStep.color().takeIf { badgeStep != Step.NEUTRAL } ?: Color.White.copy(alpha = 0.75f),
-            fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(14.dp))
+            fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(15.dp))
                 .background((if (badgeStep == Step.NEUTRAL) Color.White else badgeStep.color()).copy(alpha = 0.13f))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
         )
         Spacer(Modifier.height(16.dp))
 
@@ -84,9 +75,6 @@ internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
             path.mixerRateHz != null -> Step.WARN
             else -> Step.NEUTRAL
         }
-        PathNode(SmallIcons.Note, "SOURCE", path.source, path.sourceDetail,
-            if (path.lossless) Step.OK else Step.NEUTRAL, accent = true)
-        PathNode(SmallIcons.Quality, "DECODED", path.decoded, null, if (clean) Step.OK else Step.NEUTRAL)
         val (routeIcon, routeDetail) = when (path.route) {
             SignalPath.Route.DIRECT -> SmallIcons.Bolt to "TeleMusic drives the DAC · no mixer"
             SignalPath.Route.EXCLUSIVE -> SmallIcons.Lock to "Output opened exclusively · no mixer"
@@ -95,40 +83,45 @@ internal fun SignalPathView(path: SignalPath?, onClose: () -> Unit) {
         }
         val routeNote = when {
             path.exact == false -> "Volume, a narrower output or processing changed samples"
-            bitPerfectRoute -> "✓ Unchanged"
+            bitPerfectRoute -> "Unchanged"
             path.mixerRateHz != null -> "May resample to ${String.format(Locale.US, "%.1f", path.mixerRateHz / 1000.0).removeSuffix(".0")} kHz"
             else -> null
         }
-        PathNode(routeIcon, "PATH", path.route.label, routeDetail, routeStep, note = routeNote)
-        PathNode(SmallIcons.Headphones, "OUTPUT", path.output, path.outputDetail, routeStep, last = true)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f)).padding(16.dp)
+        ) {
+            PathNode(SmallIcons.Note, "Source", path.source, path.sourceDetail, if (path.lossless) Step.OK else Step.NEUTRAL)
+            PathNode(SmallIcons.Quality, "Decoded", path.decoded, null, if (clean) Step.OK else Step.NEUTRAL)
+            PathNode(routeIcon, "Path", path.route.label, routeDetail, routeStep, note = routeNote)
+            PathNode(SmallIcons.Headphones, "Output", path.output, path.outputDetail, routeStep, last = true)
+        }
     }
 }
 
 @Composable
 private fun PathNode(
     icon: ImageVector, label: String, title: String, detail: String?, step: Step,
-    accent: Boolean = false, note: String? = null, last: Boolean = false
+    note: String? = null, last: Boolean = false
 ) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(34.dp).fillMaxHeight()) {
             Box(
                 Modifier.size(34.dp).clip(CircleShape)
-                    .background(if (accent) com.abn3li.telemusic.ui.library.AppAccent else Color(0xFF2C2C2E))
-                    .border(1.dp, if (accent) Color.Transparent else step.color(), CircleShape),
+                    .background(if (step == Step.NEUTRAL) Color.White.copy(alpha = 0.08f) else step.color().copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, tint = if (accent) Color.White else step.color().takeIf { step != Step.NEUTRAL } ?: Color.White.copy(alpha = 0.8f),
+                Icon(icon, null, tint = step.color().takeIf { step != Step.NEUTRAL } ?: Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.size(18.dp))
             }
-            if (!last) Box(Modifier.width(2.dp).weight(1f).background(step.color().copy(alpha = if (step == Step.NEUTRAL) 0.5f else 0.8f)))
+            if (!last) Box(Modifier.padding(vertical = 4.dp).width(2.dp).weight(1f).clip(CircleShape).background(step.color().copy(alpha = if (step == Step.NEUTRAL) 0.15f else 0.7f)))
         }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = Color.White.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-            Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            if (!detail.isNullOrBlank()) Text(detail, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, color = Color.White.copy(alpha = 0.45f), fontSize = 12.sp, lineHeight = 15.sp)
+            Text(title, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            if (!detail.isNullOrBlank()) Text(detail, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 17.sp)
             if (note != null) Text(note, color = if (step == Step.NEUTRAL) Color.White.copy(alpha = 0.6f) else step.color(),
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

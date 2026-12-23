@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +47,7 @@ private fun youtubeFormat(itag: Int): Pair<String, String>? = when (itag) {
 
 /** "Song Info", a page of the Now Playing menu: the audio at a glance, then the details. */
 @Composable
-internal fun SongInfoContent(song: SongEntity) {
+internal fun SongInfoContent(song: SongEntity, onPath: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as com.abn3li.telemusic.TgMusicApp
     val activeFlac by app.flacUpgradeStore.activeFlac.collectAsState()
@@ -93,16 +91,9 @@ internal fun SongInfoContent(song: SongEntity) {
         else -> "Streaming from Telegram"
     }
 
-    var showPath by remember { mutableStateOf(false) }
     val output by app.audioOutput.status.collectAsState()
 
     Column(Modifier.fillMaxWidth()) {
-        if (showPath) {
-            // Read once when opened; nothing keeps polling playback.
-            val path = remember { app.audioOutput.signalPath() }
-            SignalPathView(path, onClose = { showPath = false })
-            return@Column
-        }
         // The audio at a glance: its format lit, then its quality and channels.
         val format = if (flac != null) "FLAC" else details?.format?.takeIf { it != "—" && it != "…" }
         val quality = if (flac != null)
@@ -139,7 +130,7 @@ internal fun SongInfoContent(song: SongEntity) {
             }
             output?.let {
                 InfoDivider()
-                InfoRow("Output", it, onClick = { showPath = true })
+                InfoRow("Output", it, onClick = onPath)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -203,7 +194,7 @@ private fun InfoRow(label: String, value: String, onClick: (() -> Unit)? = null)
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        if (onClick != null) Text("  ›", color = Color.White.copy(alpha = 0.4f), fontSize = 17.sp)
+        if (onClick != null) Icon(PlayerIcons.Chevron, null, tint = Color.White.copy(alpha = 0.3f), modifier = Modifier.padding(start = 4.dp).size(22.dp))
     }
 }
 

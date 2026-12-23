@@ -86,9 +86,9 @@ import com.abn3li.telemusic.ui.library.rememberInAppSheetState
 import kotlinx.coroutines.launch
 import com.abn3li.telemusic.ui.theme.TileIcons
 
-private val SheetColor = Color(0xFF1C1C1E)
+internal val SheetColor = Color(0xFF1C1C1E)
 // Every page's height under the grabber: the tallest list (seven lyrics sources) fits it exactly.
-private val PAGE_HEIGHT = 456.dp
+internal val PAGE_HEIGHT = 456.dp
 
 // A page's scroll keeps whatever its list can't use of a drag or fling, either way: the sheet would
 // take it and slide. The sheet still moves by its grabber and the page's top bar.
@@ -99,7 +99,22 @@ private val KeepScroll = object : NestedScrollConnection {
 private val GroupColor = Color.White.copy(alpha = 0.07f)
 
 /** The pages of the menu: the menu itself, and one for each choice that has more to it. */
-private enum class MenuPage { Menu, Timer, Info, Search, Source, Timing }
+private enum class MenuPage {
+    Menu, Timer, Info, Search, Source, Timing, Path;
+
+    /** Where back goes: the audio's path opens from Song Info, everything else from the menu. */
+    val parent get() = if (this == Path) Info else Menu
+    val depth get() = when (this) { Menu -> 0; Path -> 2; else -> 1 }
+}
+
+/** The small bar at the top of the player's sheets. */
+@Composable
+internal fun SheetGrabber() {
+    Box(
+        Modifier.padding(top = 8.dp, bottom = 15.dp).size(width = 36.dp, height = 5.dp)
+            .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.3f))
+    )
+}
 
 /**
  * The Now Playing "..." menu: the song, three tiles (download, share, sleep timer), then the
@@ -146,12 +161,7 @@ internal fun NowPlayingOverflowSheet(
         scrimColor = Color.Transparent,
         containerColor = SheetColor,
         contentColor = Color.White,
-        dragHandle = {
-            Box(
-                Modifier.padding(top = 8.dp, bottom = 15.dp).size(width = 36.dp, height = 5.dp)
-                    .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.3f))
-            )
-        }
+        dragHandle = { SheetGrabber() }
     ) {
         // One height for every page, so moving between them never grows or shrinks the sheet.
         // Only as the keyboard comes up over Search does it shrink to what Search shows (the sheet
@@ -194,12 +204,12 @@ internal fun NowPlayingOverflowSheet(
                 }
                 .padding(horizontal = 16.dp)
         ) {
-            // On a page, back (the gesture too) returns to the menu instead of closing it.
-            BackHandler(enabled = page != MenuPage.Menu) { page = MenuPage.Menu }
+            // On a page, back (the gesture too) returns to where it opened from instead of closing the menu.
+            BackHandler(enabled = page != MenuPage.Menu) { page = page.parent }
             AnimatedContent(
                 targetState = page,
                 transitionSpec = {
-                    val forward = targetState != MenuPage.Menu
+                    val forward = targetState.depth > initialState.depth
                     (slideInHorizontally(tween(260)) { if (forward) it else -it / 3 } + fadeIn(tween(200)))
                         .togetherWith(slideOutHorizontally(tween(260)) { if (forward) -it / 3 else it } + fadeOut(tween(160)))
                 },
@@ -230,12 +240,16 @@ internal fun NowPlayingOverflowSheet(
                         onPage = { page = it }
                     )
                     MenuPage.Timer -> SleepTimerOptions(onBack = back)
-                    MenuPage.Info -> PageColumn("Song Info", null, back, scroll = true) { SongInfoContent(song) }
+                    MenuPage.Info -> PageColumn("Song Info", null, back, scroll = true) { SongInfoContent(song, onPath = { page = MenuPage.Path }) }
+                    MenuPage.Path -> PageColumn("Signal Path", null, { page = MenuPage.Info }, scroll = true) {
+                        // Read once when opened; nothing keeps polling playback.
+                        SignalPathView(remember { app.audioOutput.signalPath() })
+                    }
                     MenuPage.Search -> SearchLyricsPage(live, onBack = back, onSearch = { title, artist ->
                         closeThen { viewModel.fetchLyricsCustom(title, artist) }
                     })
                     MenuPage.Source -> PageColumn("Lyrics Source", null, back, scroll = true) {
-                        LyricsSourceContent(viewModel, live, inSheet = true)
+                        LyricsSourceContent(viewModel, live)
                     }
                     MenuPage.Timing -> PageColumn("Lyrics Timing", "For “${live.title}”.", back) {
                         LyricsTimingContent(viewModel, live, inSheet = true)
@@ -420,12 +434,12 @@ private fun MenuRow(
     }
 }
 
-/** A page's top: a round back button, and the title centred. */
+/** A page's top: a round back button (none on a sheet of its own), and the title centred. */
 @Composable
-internal fun MenuPageTop(title: String, subtitle: String?, onBack: () -> Unit) {
+internal fun MenuPageTop(title: String, subtitle: String?, onBack: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(36.dp)) {
-            Box(
+            if (onBack != null) Box(
                 Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
@@ -443,7 +457,7 @@ internal fun MenuPageTop(title: String, subtitle: String?, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PageColumn(title: String, subtitle: String?, onBack: () -> Unit, scroll: Boolean = false, content: @Composable () -> Unit) {
+internal fun PageColumn(title: String, subtitle: String?, onBack: (() -> Unit)?, scroll: Boolean = false, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         MenuPageTop(title, subtitle, onBack)
         Column(

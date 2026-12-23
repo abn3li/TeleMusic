@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -22,14 +23,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.repository.LyricsProvider
-import com.abn3li.telemusic.ui.library.AlertAction
 import com.abn3li.telemusic.ui.library.AppAccent
-import com.abn3li.telemusic.ui.library.AppAlert
+import com.abn3li.telemusic.ui.library.InAppSheet
 import com.abn3li.telemusic.ui.library.CalmSpinner
 import com.abn3li.telemusic.ui.theme.MenuIcons
 
@@ -38,21 +37,18 @@ import com.abn3li.telemusic.ui.theme.MenuIcons
  * source is asked only when tapped, and what it finds replaces the lyrics on screen (and is saved).
  */
 @Composable
-internal fun LyricsSourceDialog(viewModel: NowPlayingViewModel, song: SongEntity, onDismiss: () -> Unit) {
-    AppAlert(
-        title = "Lyrics Source",
-        message = "For \"${song.title}\". Pick another source if these lyrics are wrong or out of sync.",
-        onDismiss = onDismiss,
-        actions = listOf(AlertAction("Done", bold = true, onClick = onDismiss))
-    ) {
-        LyricsSourceContent(viewModel, song, inSheet = false)
+internal fun LyricsSourceSheet(viewModel: NowPlayingViewModel, song: SongEntity, onDismiss: () -> Unit) {
+    InAppSheet(onDismissRequest = onDismiss, containerColor = SheetColor, contentColor = Color.White, dragHandle = { SheetGrabber() }) {
+        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(PAGE_HEIGHT).padding(horizontal = 16.dp)) {
+            PageColumn("Lyrics Source", null, onBack = null, scroll = true) { LyricsSourceContent(viewModel, song) }
+        }
     }
 }
 
-/** The sources themselves - in the alert above, or as a page of the player's menu ([inSheet]:
- * in one of the menu's rounded groups). */
+/** The sources themselves, in one of the menu's rounded groups: in the sheet above, or as a page of
+ * the player's menu. */
 @Composable
-internal fun LyricsSourceContent(viewModel: NowPlayingViewModel, song: SongEntity, inSheet: Boolean) {
+internal fun LyricsSourceContent(viewModel: NowPlayingViewModel, song: SongEntity) {
     val source by viewModel.lyricsSource.collectAsState()
     // Reloads when the song changes under the open picker (a skip, or the next track starting),
     // so the tick and every tap are always about the song named here.
@@ -64,24 +60,20 @@ internal fun LyricsSourceContent(viewModel: NowPlayingViewModel, song: SongEntit
         LyricsProvider.entries.filter { it.name !in off }
     }
     Column(Modifier.fillMaxWidth()) {
-        Column(
-            if (inSheet) Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f))
-            else Modifier.fillMaxWidth()
-        ) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f))) {
             shown.forEachIndexed { index, provider ->
-                if (index > 0) Box(Modifier.fillMaxWidth().padding(start = if (inSheet) 16.dp else 0.dp).height(0.5.dp).background(Color.White.copy(alpha = 0.12f)))
+                if (index > 0) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(Color.White.copy(alpha = 0.12f)))
                 val busy = source.loading != null
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable(enabled = !busy) { viewModel.changeLyricsSource(provider) }
                         .alpha(if (busy && source.loading != provider) 0.5f else 1f)
-                        .then(if (inSheet) Modifier.height(52.dp).padding(horizontal = 16.dp) else Modifier.padding(vertical = 12.dp)),
+                        .height(52.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(provider.label, color = Color.White, fontSize = 17.sp, lineHeight = 20.sp,
-                            fontWeight = if (inSheet) FontWeight.Normal else FontWeight.Medium)
+                        Text(provider.label, color = Color.White, fontSize = 17.sp, lineHeight = 20.sp)
                         Text(provider.detail, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 17.sp)
                     }
                     when {
@@ -93,7 +85,7 @@ internal fun LyricsSourceContent(viewModel: NowPlayingViewModel, song: SongEntit
         }
         source.message?.let {
             Text(it, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp,
-                modifier = Modifier.padding(top = 8.dp, start = if (inSheet) 4.dp else 0.dp))
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         }
     }
 }

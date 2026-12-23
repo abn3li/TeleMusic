@@ -977,7 +977,7 @@ private fun NowPlayingContent(
         }
 
         if (showLyricsSourceDialog && state.song != null) {
-            LyricsSourceDialog(viewModel = viewModel, song = state.song, onDismiss = { showLyricsSourceDialog = false })
+            LyricsSourceSheet(viewModel = viewModel, song = state.song, onDismiss = { showLyricsSourceDialog = false })
         }
     }
 }
