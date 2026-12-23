@@ -17,8 +17,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Ten peaking filters in front of Android's normal output. While nothing is changed the music's
- * own buffers go straight through, untouched and at no cost.
+ * Ten peaking filters in front of Android's normal output, and the level [volume] gives the song.
+ * While nothing is changed the music's own buffers go straight through, untouched and at no cost.
  *
  * What the bands raise is taken off the overall level. Filters still reshape the wave, so the peaks of
  * a loud song can come out higher than they went in: a limiter holds those down. Every change glides
@@ -26,7 +26,7 @@ import kotlin.math.sin
  * Used from the playback thread only.
  */
 @UnstableApi
-internal class Equalizer(private val wanted: () -> EqualizerSettings?) {
+internal class Equalizer(private val volume: SongVolume, private val wanted: () -> EqualizerSettings?) {
     private val bands = EqualizerBands.frequencies.size
     private var rate = 0
     private var channels = 0
@@ -36,6 +36,10 @@ internal class Equalizer(private val wanted: () -> EqualizerSettings?) {
     private val target = DoubleArray(bands)
     private val current = DoubleArray(bands)
     private var targetLevel = 0.0
+    // What the bands take off the level, and what the song's own loudness asks for, in dB.
+    private var headroom = 0.0
+    var songLevel = 0.0
+        private set
     private var currentLevel = 0.0
     private var level = 1.0
     // Where the level was: it slides from there to [level] over the next chunk.
@@ -70,6 +74,8 @@ internal class Equalizer(private val wanted: () -> EqualizerSettings?) {
         applied = null
         target.fill(0.0)
         targetLevel = 0.0
+        headroom = 0.0
+        volume.flush()
         fresh = true
     }
 
@@ -77,13 +83,14 @@ internal class Equalizer(private val wanted: () -> EqualizerSettings?) {
     fun flush() {
         pending = null
         memory.fill(0.0)
+        volume.flush()
         fresh = true
     }
 
     /** Hands [input] on through [sink], equalized when there's something to do. Same contract as the sink's own. */
     fun feed(input: ByteBuffer, sink: (ByteBuffer) -> Boolean): Boolean {
         if (pending !== input) {
-            pendingUntouched = !prepare()
+            pendingUntouched = !prepare(input)
             if (!pendingUntouched) process(input)
             passedBy = pendingUntouched
             pending = input
@@ -95,8 +102,9 @@ internal class Equalizer(private val wanted: () -> EqualizerSettings?) {
     }
 
     /** Takes in the latest settings; false when the music should pass as it is. */
-    private fun prepare(): Boolean {
+    private fun prepare(input: ByteBuffer): Boolean {
         if (encoding == Format.NO_VALUE || rate <= 0 || channels <= 0) return false
+        songLevel = volume.next(input, rate, channels, encoding)
         val settings = wanted()?.takeIf { it.changesSound }
         if (settings != applied) {
             applied = settings
@@ -105,8 +113,9 @@ internal class Equalizer(private val wanted: () -> EqualizerSettings?) {
                 // A band the song's rate can't carry is left alone.
                 target[band] = if (gains == null || EqualizerBands.frequencies[band] >= rate * 0.45) 0.0 else gains[band].toDouble()
             }
-            targetLevel = -highestBoost()
+            headroom = highestBoost()
         }
+        targetLevel = songLevel - headroom
         if (fresh) {
             fresh = false
             target.copyInto(current)

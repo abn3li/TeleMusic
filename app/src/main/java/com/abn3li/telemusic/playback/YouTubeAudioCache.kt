@@ -51,6 +51,13 @@ class YouTubeAudioCache(private val context: Context) {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
+    /** The video a stream link plays, when it's one of YouTube's and still known. */
+    fun videoOf(uri: Uri): String? = when (uri.scheme) {
+        CACHED_SCHEME, SabrSessions.SCHEME -> uri.getQueryParameter("v")
+        "http", "https" -> StreamVideoIds.of(uri.toString())
+        else -> null
+    }?.takeIf { it.isNotBlank() }
+
     /** Whether the player should read [uri] through this cache. */
     fun handles(uri: Uri): Boolean = keyFor(uri) != null
 

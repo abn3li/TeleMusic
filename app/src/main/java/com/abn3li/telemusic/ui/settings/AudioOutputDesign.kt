@@ -47,7 +47,9 @@ internal fun NowPlayingOutput() {
     val status by app.audioOutput.status.collectAsState()
     val sounds by app.settingsStore.equalizers.collectAsState()
     val output by app.audioOutput.equalizerOutput.collectAsState()
-    val path = remember(status, sounds, output) { app.audioOutput.signalPath() }
+    val normalization by app.settingsStore.volumeNormalization.collectAsState()
+    val songLevel by app.audioOutput.songLevel.collectAsState()
+    val path = remember(status, sounds, output, normalization, songLevel) { app.audioOutput.signalPath() }
     var showPath by remember { mutableStateOf(false) }
     val muted = ink.copy(alpha = 0.5f)
 
@@ -69,6 +71,7 @@ internal fun NowPlayingOutput() {
             path.route != SignalPath.Route.MIXER && path.lossless -> "Bit-perfect" to PathOk
             path.route != SignalPath.Route.MIXER -> "Unchanged · lossy source" to null
             path.equalizer != null -> "Equalizer on" to PathWarn
+            path.songLevel != null -> "Volume Normalization on" to PathWarn
             path.mixerRateHz != null -> "May resample" to PathWarn
             else -> "Android Mixer" to null
         }

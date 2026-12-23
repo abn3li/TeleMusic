@@ -219,6 +219,7 @@ internal class LineIcons(private val shownAt: Float) {
             "${circle(9.9f, 16.4f, 2.5f)}", shownAt))
     }
     val Crossfade by lazy { icon("Crossfade", lines("M3.4,7 C11,7 13,17 20.6,17 M3.4,17 C11,17 13,7 20.6,7", shownAt)) }
+    val EvenVolume by lazy { icon("EvenVolume", lines("M3.6,4.6 H20.4 M5.4,9 V19.4 M9.8,9 V19.4 M14.2,9 V19.4 M18.6,9 V19.4", shownAt)) }
     val Phone by lazy { icon("Phone", lines("${rect(6f, 3.2f, 12f, 17.6f, 3f)} M10.8,17 H13.2", shownAt)) }
     val Bolt by lazy { icon("Bolt", lines("M13.4,3.6 L5.6,13.4 H11.2 L10.6,20.4 L18.4,10.6 H12.8 Z", shownAt)) }
     val Chip by lazy {

@@ -53,13 +53,15 @@ internal fun bitPerfectResting(): Boolean {
     return remember(output, mode, status) { app.audioOutput.bitPerfectInUse() }
 }
 
-/** The ways into the equalizer and crossfade on Audio Quality, with what's now in use. */
+/** The ways into the equalizer and crossfade on Audio Quality, with what's now in use, and the Volume
+ * Normalization switch. */
 @Composable
 internal fun SoundSettingsGroup(onOpenEqualizer: () -> Unit, onOpenCrossfade: () -> Unit) {
     val app = LocalContext.current.applicationContext as TgMusicApp
     val sounds by app.settingsStore.equalizers.collectAsState()
     val output by app.audioOutput.equalizerOutput.collectAsState()
     val crossfade by app.settingsStore.crossfade.collectAsState()
+    val normalization by app.settingsStore.volumeNormalization.collectAsState()
     val resting = bitPerfectResting()
     val sound = sounds[output.key]
     GroupHeader("Sound")
@@ -73,6 +75,10 @@ internal fun SoundSettingsGroup(onOpenEqualizer: () -> Unit, onOpenCrossfade: ()
             icon = { GroupIcon(SmallIcons.Crossfade, Color(0xFF5E5CE6)) },
             onClick = onOpenCrossfade,
             trailing = { GroupValue(if (crossfade.enabled && !resting) "${crossfade.seconds} s" else "Off") })
+        GroupDivider(start = 57.dp)
+        GroupRow(title = "Volume Normalization", desc = "Similar volume for every song",
+            icon = { GroupIcon(SmallIcons.EvenVolume, Color(0xFFFF9F0A)) },
+            trailing = { GroupSwitch(normalization && !resting, app.settingsStore::setVolumeNormalization, enabled = !resting) })
     }
 }
 

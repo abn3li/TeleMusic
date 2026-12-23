@@ -118,6 +118,9 @@ class MusicService : MediaLibraryService() {
         Log.d("MusicService", "FFmpeg Native Engine Loaded: $isFfmpegAvailable, ALAC: $supportsAlac, FLAC: $supportsFlac")
 
         player = createPlayer(standby = false).player
+        serviceScope.launch {
+            app.settingsStore.volumeNormalization.collect { on -> if (on) withContext(Dispatchers.IO) { app.loudness.warm() } }
+        }
         // The app drives that DAC itself, so Android won't announce it leaving: pause like an unplug.
         app.audioOutput.onDacLost = { android.os.Handler(android.os.Looper.getMainLooper()).post { if (::player.isInitialized) player.pause() } }
         // A song's names or cover changed by hand while it plays: the notification and lock
@@ -310,7 +313,32 @@ class MusicService : MediaLibraryService() {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
             .build()
+        // Volume Normalization goes by song. Told here at once: the player has yet to open the song.
+        player.addListener(object : Player.Listener {
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { output.song = playingSong(player) }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { output.song = playingSong(player) }
+        })
         return PlayerVoice(player, output)
+    }
+
+    /** What's in [player], when that's one song. */
+    private fun playingSong(player: Player): PlayingSong? {
+        val item = player.currentMediaItem?.takeIf { player.mediaItemCount == 1 } ?: return null
+        val uri = item.localConfiguration?.uri ?: return null
+        val file = uri.takeIf { it.scheme == "file" }?.path?.let { java.io.File(it) }
+        val folder = file?.parentFile?.name
+        // A song can be streamed as its music video or as the song itself, and its better copy can
+        // come from different places: they're told apart by the video, and by the copy's exact size
+        // (the same while it arrives and once it's saved).
+        val copy = when {
+            uri.scheme == "quality" -> LoudnessStore.copy(LoudnessStore.UPGRADE, FlacStreamRegistry.streams[uri.lastPathSegment]?.totalSize)
+            file != null && (folder == "flac_cache" || folder == "addon_copies") -> LoudnessStore.copy(LoudnessStore.UPGRADE, file.length())
+            uri.scheme == "http" || uri.scheme == "https" || uri.scheme == YouTubeAudioCache.CACHED_SCHEME || uri.scheme == SabrSessions.SCHEME ->
+                LoudnessStore.copy(LoudnessStore.STREAM, (application as TgMusicApp).youtubeAudioCache.videoOf(uri))
+            else -> LoudnessStore.FILE
+        }
+        return PlayingSong(item.mediaId, copy, item.mediaMetadata.extras?.getString(EXTRA_PLAYBACK_INSTANCE) ?: item.mediaId,
+            player.duration.coerceAtLeast(0L))
     }
 
     @OptIn(UnstableApi::class)

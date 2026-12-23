@@ -71,7 +71,9 @@ data class SignalPath(
     val bits: Int,
     val rateHz: Int,
     /** The equalizer's sound by name, while it's changing the song. */
-    val equalizer: String? = null
+    val equalizer: String? = null,
+    /** How far Volume Normalization turns the song up or down, in dB. */
+    val songLevel: Double? = null
 ) {
     enum class Route(val label: String) {
         MIXER("Android Mixer"), ANDROID_BIT_PERFECT("Android Bit-Perfect"), DIRECT("Direct Driver"), EXCLUSIVE("Exclusive")
@@ -98,7 +100,9 @@ data class EqualizerOutput(val key: String, val name: String)
 class AudioOutputRouter(
     private val context: Context,
     private val settings: StateFlow<AudioOutputSettings>,
-    private val equalizers: StateFlow<Map<String, EqualizerSettings>>
+    private val equalizers: StateFlow<Map<String, EqualizerSettings>>,
+    private val normalization: StateFlow<Boolean>,
+    internal val loudness: LoudnessStore
 ) {
 
     enum class Kind(val label: String) { PHONE("Phone"), USB("USB DAC"), WIRED("Wired"), BLUETOOTH("Bluetooth") }
@@ -230,7 +234,7 @@ class AudioOutputRouter(
     // ---------- equalizer ----------
 
     /** Whether the output in use is one the bit-perfect mode covers: songs play unchanged there, so
-     * the equalizer and crossfade rest. */
+     * the equalizer, crossfade and Volume Normalization rest. */
     fun bitPerfectInUse(): Boolean = when (settings.value.bitPerfect) {
         BitPerfectMode.OFF -> false
         BitPerfectMode.USB_ANDROID -> kind == Kind.USB
@@ -241,6 +245,14 @@ class AudioOutputRouter(
     /** The sound to give what's playing; asked for with every buffer, so a change is heard right away. */
     internal fun equalizer(): EqualizerSettings? =
         if (bitPerfectInUse()) null else equalizers.value[_equalizerOutput.value.key]
+
+    /** Whether songs are to be brought to a similar volume now. */
+    internal fun normalizing(): Boolean = normalization.value && !bitPerfectInUse()
+
+    private val _songLevel = MutableStateFlow(0.0)
+    /** The level the song playing now was given, in dB. */
+    val songLevel: StateFlow<Double> = _songLevel
+    internal fun onSongLevel(db: Double) { _songLevel.value = db }
 
     // ---------- choosing ----------
 
@@ -517,7 +529,8 @@ class AudioOutputRouter(
             exact = exact,
             bits = sourceBits(source) ?: sourceBits(format) ?: 16,
             rateHz = sourceRate,
-            equalizer = if (route == SignalPath.Route.MIXER) equalizer()?.takeIf { it.changesSound }?.label else null
+            equalizer = if (route == SignalPath.Route.MIXER) equalizer()?.takeIf { it.changesSound }?.label else null,
+            songLevel = _songLevel.value.takeIf { route == SignalPath.Route.MIXER && normalizing() && kotlin.math.abs(it) >= 0.05 }
         )
     }
 
@@ -602,6 +615,9 @@ class AudioOutputRouter(
 internal class PlayerOutput(private val router: AudioOutputRouter, private var standby: Boolean) :
     androidx.media3.decoder.ffmpeg.SourceAwareFfmpegAudioRenderer.SourcePolicy {
     @Volatile private var pendingSource: Format? = null
+    /** The song in this player; set as it's put there, before any of it is heard. */
+    @Volatile var song: PlayingSong? = null
+    private var level = 0.0
     // What a standby player has set up, told to the router once it's the one heard.
     private var held: Pair<Format?, Format?>? = null
     var exclusive: ExclusiveAudioSink? = null
@@ -623,12 +639,22 @@ internal class PlayerOutput(private val router: AudioOutputRouter, private var s
         if (format != null) router.onSongFormat(format)
     }
 
+    /** The level the song is given, for Signal Path. */
+    fun onLevel(db: Double) {
+        if (db == level) return
+        synchronized(this) {
+            level = db
+            if (!standby) router.onSongLevel(db)
+        }
+    }
+
     /** This player is the one heard now. */
     @Synchronized
     fun goLive() {
         if (!standby) return
         standby = false
         router.exclusiveSink = exclusive
+        router.onSongLevel(level)
         held?.let { (source, format) -> onNormalSong(source, format) }
         held = null
     }
@@ -648,7 +674,8 @@ internal class RoutedAudioSink(
         override fun open(format: Format) = router.openExclusive(format)
         override fun onIdleRelease() = router.onIdleRelease()
     }).also { output.exclusive = it }
-    private val equalizer = Equalizer(router::equalizer)
+    private val volume = SongVolume(router.loudness, router::normalizing) { output.song }
+    private val equalizer = Equalizer(volume, router::equalizer)
     private var active: AudioSink = normal
     private var lastConfig: Triple<Format, Int, IntArray?>? = null
     private val both get() = listOf(normal, exclusive)
@@ -701,9 +728,14 @@ internal class RoutedAudioSink(
         // nothing meant for the DAC starts on the phone speaker (bounded, a few seconds at most).
         if (active === normal && router.normalOutputPending()) return false
         if (active !== normal) return active.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
-        return equalizer.feed(buffer) { normal.handleBuffer(it, presentationTimeUs, encodedAccessUnitCount) }
+        val taken = equalizer.feed(buffer) { normal.handleBuffer(it, presentationTimeUs, encodedAccessUnitCount) }
+        output.onLevel(equalizer.songLevel)
+        return taken
     }
-    override fun playToEndOfStream() = active.playToEndOfStream()
+    override fun playToEndOfStream() {
+        if (active === normal) volume.ended()
+        active.playToEndOfStream()
+    }
     override fun isEnded() = active.isEnded()
     override fun hasPendingData() = active.hasPendingData()
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) = both.forEach { it.setPlaybackParameters(playbackParameters) }

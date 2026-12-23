@@ -418,6 +418,14 @@ class AppSettingsStore(context: Context) {
         _crossfade.value = updated
     }
 
+    private val _volumeNormalization = MutableStateFlow(prefs.getBoolean(KEY_VOLUME_NORMALIZATION, false))
+    val volumeNormalization: StateFlow<Boolean> = _volumeNormalization
+
+    fun setVolumeNormalization(on: Boolean) {
+        prefs.edit().putBoolean(KEY_VOLUME_NORMALIZATION, on).apply()
+        _volumeNormalization.value = on
+    }
+
     // Each output (the speaker, one pair of headphones, a DAC) keeps its own sound.
     private val _equalizers = MutableStateFlow(
         prefs.all.entries.filter { it.key.startsWith(KEY_EQUALIZER) }
@@ -513,6 +521,7 @@ class AppSettingsStore(context: Context) {
         private const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
         private const val KEY_CROSSFADE_SKIP = "crossfade_skip"
         private const val KEY_CROSSFADE_ALBUMS = "crossfade_albums"
+        private const val KEY_VOLUME_NORMALIZATION = "volume_normalization"
         private const val KEY_FLOAT_OUTPUT = "audio_float_output"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LYRICS_BLUR = "player_lyrics_blur"

@@ -34,7 +34,9 @@ class TgMusicApp : Application(), ImageLoaderFactory {
     val addons by lazy { com.abn3li.telemusic.data.addons.AddonRepository(this) }
     internal val flacCache by lazy { com.abn3li.telemusic.data.quality.FlacCache(java.io.File(filesDir, "flac_cache")) }
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    val audioOutput by lazy { com.abn3li.telemusic.playback.AudioOutputRouter(this, settingsStore.audioOutput, settingsStore.equalizers) }
+    val audioOutput by lazy { com.abn3li.telemusic.playback.AudioOutputRouter(
+        this, settingsStore.audioOutput, settingsStore.equalizers, settingsStore.volumeNormalization, loudness) }
+    val loudness by lazy { com.abn3li.telemusic.playback.LoudnessStore(java.io.File(filesDir, "loudness.txt"), workScope) }
     val youtubeAudioCache by lazy { com.abn3li.telemusic.playback.YouTubeAudioCache(this) }
     val animatedCovers by lazy { com.abn3li.telemusic.data.animatedcover.AnimatedCoverRepository(this) }
     val sleepTimer = com.abn3li.telemusic.playback.SleepTimer()
@@ -189,6 +191,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
                     playbackQueue.clear()
                 }
                 musicRepository.clearLibrary()
+                loudness.clear()
                 if (!credentialsStore.hasCredentials()) tdlibManager.deleteLeftoverData()
             }.onFailure { android.util.Log.e("TgMusicApp", "library reset failed", it) }.isSuccess
             // Cleared after a failure too: a later start must never empty a library filled since.
