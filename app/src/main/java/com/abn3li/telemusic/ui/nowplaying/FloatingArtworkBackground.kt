@@ -1,6 +1,8 @@
 package com.abn3li.telemusic.ui.nowplaying
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.CompositingStrategy
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -48,7 +50,10 @@ private const val KEN_BURNS_STEP_MS = 9_000
 // a 60Hz screen every frame. Just under 1/60s so a frame arriving a hair early still counts.
 private const val KEN_BURNS_FRAME_NANOS = 15_500_000L
 
-private val backdropCache = LruCache<String, ImageBitmap>(8)
+/** The blurred artwork, and its one average colour. */
+private class Backdrop(val image: ImageBitmap, val tone: Color)
+
+private val backdropCache = LruCache<String, Backdrop>(8)
 
 /**
  * Full-screen "floating light" backdrop: the artwork, saturated and heavily blurred, drifting
@@ -64,6 +69,8 @@ fun FloatingArtworkBackground(
     artwork: String?,
     animate: Boolean,
     dim: Float,
+    // How much of the artwork's plain colour lies over its blur (as the player opens and closes).
+    plain: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -131,9 +138,9 @@ fun FloatingArtworkBackground(
                 onDrawBehind { drawRect(page, colorFilter = dimmed(animatedDim)) }
             }
     ) {
-        Crossfade(targetState = backdrop, animationSpec = tween(700), label = "backdropCrossfade") { image ->
-            if (image != null) {
-                Image(image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+        Crossfade(targetState = backdrop, animationSpec = tween(700), label = "backdropCrossfade") { shown ->
+            if (shown != null) {
+                Image(shown.image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
                     colorFilter = dimmed(animatedDim),
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         scaleX = scale
@@ -144,6 +151,10 @@ fun FloatingArtworkBackground(
                     })
             }
         }
+        val tone = backdrop?.tone ?: Color(0xFF1A1A1C)
+        Box(Modifier.fillMaxSize()
+            .graphicsLayer { alpha = plain(); compositingStrategy = CompositingStrategy.ModulateAlpha }
+            .drawBehind { drawRect(tone, colorFilter = dimmed(animatedDim)) })
     }
 }
 
@@ -151,7 +162,7 @@ fun FloatingArtworkBackground(
  * over it blended the whole screen once more on every frame. */
 private fun dimmed(dim: Float): ColorFilter = (1f - dim).let { ColorFilter.tint(Color(it, it, it), BlendMode.Modulate) }
 
-private suspend fun buildBackdrop(context: Context, artwork: String): ImageBitmap? =
+private suspend fun buildBackdrop(context: Context, artwork: String): Backdrop? =
     buildBlurredArtwork(context, artwork, BACKDROP_SIZE_PX, blurRadius = 3, blurPasses = 2)
 
 /** [artwork] at [sizePx] square, saturated, slightly darkened and box-blurred [blurPasses] times
@@ -162,7 +173,7 @@ private suspend fun buildBlurredArtwork(
     sizePx: Int,
     blurRadius: Int,
     blurPasses: Int
-): ImageBitmap? {
+): Backdrop? {
     val request = ImageRequest.Builder(context)
         .data(artwork)
         .size(sizePx * 2)
@@ -184,7 +195,9 @@ private suspend fun buildBlurredArtwork(
     graded.getPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
     repeat(blurPasses) { boxBlur(pixels, sizePx, sizePx, radius = blurRadius) }
     graded.setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
-    return graded.asImageBitmap()
+    var r = 0; var g = 0; var b = 0
+    for (p in pixels) { r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF }
+    return Backdrop(graded.asImageBitmap(), Color(r / pixels.size, g / pixels.size, b / pixels.size))
 }
 
 // Separable box blur (horizontal then vertical pass) with edge clamping. Repeated passes of this

@@ -263,9 +263,6 @@ internal fun TransportRow(
         TransportButton(PlayerIcons.Previous, "Previous", 44.dp, state.hasPrevious, onPrevious)
         Spacer(Modifier.width(34.dp))
         val loading = visualsActive && (state.isBuffering || state.loadingSongId != null)
-        // Where the play button rests, for the copy that flies here from the mini player (and
-        // hidden while it does).
-        val morph = LocalPlayerTransition.current
         TransportButton(
             icon = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
             contentDescription = if (state.isPlaying) "Pause" else "Play",
@@ -273,10 +270,7 @@ internal fun TransportRow(
             enabled = true,
             onClick = onPlayPause,
             animateSwap = true,
-            loading = loading,
-            modifier = Modifier
-                .playerRestingSpot(morph) { playerPlay = it }
-                .graphicsLayer { alpha = if (morph?.playFlying?.invoke() == true) 0f else 1f }
+            loading = loading
         )
         Spacer(Modifier.width(34.dp))
         TransportButton(PlayerIcons.Next, "Next", 44.dp, state.hasNext, onNext)

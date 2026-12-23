@@ -1,6 +1,5 @@
 package com.abn3li.telemusic.ui.nowplaying
 
-import com.abn3li.telemusic.ui.theme.appFontFamily
 import com.abn3li.telemusic.ui.theme.SoftIconButton as IconButton
 
 import androidx.compose.ui.graphics.BlendMode
@@ -8,7 +7,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlin.math.abs
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
 import com.abn3li.telemusic.ui.theme.SystemBarsState
@@ -62,7 +65,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -87,8 +89,6 @@ import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.settings.PlayerEffects
 import androidx.compose.ui.geometry.Size
-import androidx.compose.animation.core.AnimationSpec
-import com.abn3li.telemusic.ui.theme.LocalPalette
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Outline
@@ -106,15 +106,6 @@ import com.abn3li.telemusic.ui.theme.SmallIcons
 import com.abn3li.telemusic.ui.theme.TileIcons
 import com.abn3li.telemusic.ui.library.StarMark
 
-/** Opening and closing: the card looks nearly in place after about 150 ms (its edges reach the
- * screen's well before the movement ends), then eases in over the rest, done by about 350 ms.
- * Critically damped: the movement is bounded at 0 and 1, so it can't run past the end. A
- * finger's release speed carries into it. */
-private val SHEET_SPRING: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 240f)
-/** Opening is a touch slower than closing. */
-private val SHEET_OPEN_SPEC: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 110f)
-private val SHEET_CLOSE_SPEC: AnimationSpec<Float> = SHEET_SPRING
-private val SHEET_RELEASE_SPEC: AnimationSpec<Float> = SHEET_SPRING
 /** The artwork's move between the big cover and the small header on the Lyrics/Queue pages. */
 private val ARTWORK_MORPH_SPEC = spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
 private val EaseOutQuart = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
@@ -122,178 +113,39 @@ private const val CONTROLS_AUTO_HIDE_MS = 2500L
 
 private fun lerpFloat(start: Float, stop: Float, fraction: Float) = start + (stop - start) * fraction
 
-/** The share of the movement, at each end, over which the growing card and the mini player's
- * glass blend into each other. Shared with the dock (ClassicDock fades the mini player out
- * over the same stretch). */
-const val CARD_BLEND = 0.12f
-
 /** With an animated cover playing, the moving still cover fades in over it from here to fully
  * open, instead of replacing it in one frame (the clip and the still picture differ). */
 private const val CLIP_HANDOFF = 0.85f
 
-/** Below this share of the movement the dock is drawn over the card, the mini player fading in
- * over it (from here down to [CARD_BLEND]) as the card shrinks underneath. */
-const val DOCK_OVER_CARD = 0.3f
+/** The flying cover's way from the mini player to the top of the open player: held back at first,
+ * then ahead of the panel, so it fills the panel instead of trailing in it. */
+private fun coverFlight(e: Float): Float = (1f - (1f - e) * (1f - e)) * easeInOut(e / 0.3f)
 
-/** The card fades in over this share of the movement past [CARD_BLEND] (and out over it when
- * closing); [CARD_SOLID] is where it is fully there. */
-private const val CARD_FADE = 0.04f
-private const val CARD_SOLID = CARD_BLEND + CARD_FADE
+/** The way to the small cover of the Lyrics and Queue pages: it leaves the panel only near the
+ * mini player. */
+private fun thumbnailFlight(e: Float): Float = easeInOut(e / 0.35f)
 
-/** How far the card has grown: it holds the mini player's exact size, under it, until it is
- * solid ([CARD_SOLID]), then grows. Growing while still see-through moved its top (and the cover
- * riding on it) up out of the mini player: a second cover and a dark strip above it. */
-private fun cardGrowth(e: Float): Float = ((e - CARD_SOLID) / (1f - CARD_SOLID)).coerceIn(0f, 1f)
-
-/** How far into the movement the flying cover reaches the card's full width. */
-private const val COVER_FILL_AT = 0.3f
-
-/** How far the flying cover has grown, from the card's growth [g], easing out to full size by
- * [COVER_FILL_AT]. */
-private fun coverGrowth(g: Float): Float =
-    1f - (1f - (g / COVER_FILL_AT).coerceIn(0f, 1f)).let { it * it }
-
-/** The growing card's bottom edge reaches the screen's bottom early (by 40%, easing in), so its
- * rounded bottom corners sit on the screen's own instead of uncovering the dock under them. */
-private fun cardBottomProgress(e: Float): Float = 1f - (1f - (e / 0.4f).coerceIn(0f, 1f)).let { it * it }
-
-/** The card's top edge reaches the screen's top by 80%, so no strip of the page lingers above it. */
-/** How much of the flying cover shows, in its own unscaled height, while it grows out of the thumbnail. */
-private fun flyingCoverShown(
-    e: Float, mini: androidx.compose.ui.geometry.Rect, boxWidth: Float, boxHeight: Float, parentHeight: Float, miniArtSide: Float
-): Float {
-    val cardLeft = lerpFloat(mini.left, 0f, e)
-    val cardTop = lerpFloat(mini.top, 0f, cardTopProgress(e))
-    val cardWidth = lerpFloat(mini.right, boxWidth, e) - cardLeft
-    val cardBottom = lerpFloat(mini.bottom, parentHeight, cardBottomProgress(e))
-    val a = coverGrowth(e)
-    val width = lerpFloat(miniArtSide, cardWidth, a)
-    val top = cardTop + lerpFloat((mini.height - miniArtSide) / 2f, 0f, a)
-    val height = minOf(lerpFloat(miniArtSide, boxHeight, a), cardBottom - top)
-    return height / (width / boxWidth)
-}
-
-private fun cardTopProgress(e: Float): Float = 1f - (1f - (e / 0.8f).coerceIn(0f, 1f)).let { it * it }
-
-/** The card's corners: the mini player's round ends at first, then square again by the end, so
- * they never sit rounded on the screen's square-ish corners and then snap. */
-private fun cardCornerAt(e: Float, miniRound: Float, cardRound: Float): Float =
-    lerpFloat(miniRound, cardRound, (e * 4f).coerceAtMost(1f)) * (1f - ((e - 0.75f) / 0.25f).coerceIn(0f, 1f))
-
-// The mini player's and the open player's title / artist sizes (ClassicMiniPlayer, PlayerPageArea).
-private const val MINI_TITLE_SP = 14f
-private const val PLAYER_TITLE_SP = 21f
-// Their play icons (ClassicMiniPlayer, TransportRow).
-private const val MINI_PLAY_DP = 32f
-private const val PLAYER_PLAY_DP = 54f
-
-/**
- * The title, artist and play button on their way between the mini player and the open player:
- * each is drawn twice, as the mini player draws it and as the player does, both moving and
- * scaling along the same path while one fades into the other. Layer moves only.
- */
+/** Comes and goes with the player's movement, by [fade]. */
 @Composable
-private fun FlyingPlayerParts(
-    title: String,
-    artist: String,
-    isPlaying: Boolean,
-    transition: PlayerTransition,
-    textFlying: () -> Boolean,
-    playFlying: () -> Boolean,
-    modifier: Modifier
-) {
-    val ink = LocalPalette.current.ink
-    val density = LocalDensity.current
-    val e = transition.expansion
-    // Shared by every copy: how far along its path it is, and how far it has turned into the
-    // player's version (done by 35% - the card is solid dark well before that).
-    fun travel() = e.value
-    // The two copies are the same size at every point of the path, so they swap in one frame:
-    // a crossfade showed both names (and both artist lines) at once.
-    fun handover() = if (e.value > 0.2f) 1f else 0f
-    Box(modifier.fillMaxSize()) {
-        val mini = transition.miniText
-        val big = transition.playerText
-        if (!mini.isEmpty && !big.isEmpty) {
-            val ratio = MINI_TITLE_SP / PLAYER_TITLE_SP
-            // As the mini player draws it, growing toward the player's size.
-            Column(
-                Modifier
-                    .width(with(density) { mini.width.toDp() })
-                    .graphicsLayer {
-                        if (!textFlying()) { alpha = 0f; return@graphicsLayer }
-                        val t = travel()
-                        val s = lerpFloat(1f, 1f / ratio, t)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = s; scaleY = s
-                        translationX = lerpFloat(mini.left, big.left, t)
-                        translationY = lerpFloat(mini.top, big.top, t)
-                        alpha = 1f - handover()
-                    }
-            ) {
-                Text(title, color = ink, fontSize = MINI_TITLE_SP.sp, lineHeight = com.abn3li.telemusic.ui.navigation.MiniTitleLine, fontWeight = FontWeight.SemiBold,
-                    fontFamily = appFontFamily, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = com.abn3li.telemusic.ui.navigation.MiniArtistLine,
-                    fontFamily = appFontFamily, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // As the player draws it, shrunk to the mini player's size at first.
-            Column(
-                Modifier
-                    .width(with(density) { big.width.toDp() })
-                    .graphicsLayer {
-                        if (!textFlying()) { alpha = 0f; return@graphicsLayer }
-                        val t = travel()
-                        val s = lerpFloat(ratio, 1f, t)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = s; scaleY = s
-                        translationX = lerpFloat(mini.left, big.left, t)
-                        translationY = lerpFloat(mini.top, big.top, t)
-                        alpha = handover()
-                    }
-            ) {
-                Text(title, color = Color.White, fontSize = PLAYER_TITLE_SP.sp, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(artist, color = Color.White.copy(alpha = 0.55f), fontSize = 18.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        val miniPlay = transition.miniPlay
-        val bigPlay = transition.playerPlay
-        if (!miniPlay.isEmpty && !bigPlay.isEmpty) {
-            val playIcon = if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play
-            val side = with(density) { PLAYER_PLAY_DP.dp.toPx() }
-            // One copy per look, both centred on the same moving point.
-            for (asPlayer in listOf(false, true)) {
-                Icon(
-                    playIcon, contentDescription = null,
-                    tint = if (asPlayer) Color.White else ink,
-                    modifier = Modifier
-                        .size(PLAYER_PLAY_DP.dp)
-                        .graphicsLayer {
-                            if (!playFlying()) { alpha = 0f; return@graphicsLayer }
-                            val t = travel()
-                            val s = lerpFloat(MINI_PLAY_DP / PLAYER_PLAY_DP, 1f, t)
-                            scaleX = s; scaleY = s
-                            translationX = lerpFloat(miniPlay.center.x, bigPlay.center.x, t) - side / 2f
-                            translationY = lerpFloat(miniPlay.center.y, bigPlay.center.y, t) - side / 2f
-                            alpha = if (asPlayer) handover() else 1f - handover()
-                        }
-                )
-            }
-        }
+private fun Modifier.movementFade(fade: PlayerTransition.() -> Float): Modifier {
+    val transition = LocalPlayerTransition.current ?: return this
+    return graphicsLayer {
+        alpha = transition.fade()
+        compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 }
 
-/** The growing player's card inside its full-size layer: [left]..[right], from the top down
- * [height], with [corner] rounding - all in the layer's own pixels. */
+/** The player's panel inside its full-size layer: [left]..[right], from [top] down to [height],
+ * with [corner] rounding - all in the layer's own pixels. */
 private class PlayerCardShape(
     private val left: Float,
     private val right: Float,
     private val height: Float,
-    private val corner: Float
+    private val corner: Float,
+    private val top: Float = 0f
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(left, 0f, right, height, CornerRadius(corner)))
+        Outline.Rounded(RoundRect(left, top, right, height, CornerRadius(corner)))
 }
 
 /**
@@ -355,89 +207,67 @@ fun PlayerSheetOverlay(
     var isExpanded by remember { mutableStateOf(false) }
 
     val parentHeightPx = constraints.maxHeight.toFloat()
-    // Rounded at the top while it moves; square once it fills the screen.
-    val sheetShape = remember { RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) }
+    transition.window = Size(constraints.maxWidth.toFloat(), parentHeightPx)
 
-    // [releaseVelocity] (of the expansion, per second) when a finger let go: the movement then
-    // carries on at that speed instead of starting again from rest.
-    // Turned around mid-movement (a tap or Back while it runs), it carries its speed into the
-    // new direction instead of stopping dead first.
-    fun expand(releaseVelocity: Float? = null) {
+    // [velocity] (of the expansion, per second) when a finger let go: the movement carries on at
+    // that speed. Turned around mid-movement (a tap or Back while it runs), it carries the speed
+    // it had into the new direction instead of stopping dead first.
+    fun expand(velocity: Float = expansionFraction.velocity) {
         isExpanded = true
-        val velocity = releaseVelocity ?: expansionFraction.velocity.takeIf { expansionFraction.isRunning }
-        coroutineScope.launch {
-            if (velocity == null) expansionFraction.animateTo(1f, SHEET_OPEN_SPEC)
-            else expansionFraction.animateTo(1f, SHEET_RELEASE_SPEC, velocity)
-        }
+        coroutineScope.launch { expansionFraction.animateTo(1f, playerSpring(transition.travel()), velocity) }
     }
-    fun collapse(releaseVelocity: Float? = null) {
+    fun collapse(velocity: Float = expansionFraction.velocity) {
         isExpanded = false
-        val velocity = releaseVelocity ?: expansionFraction.velocity.takeIf { expansionFraction.isRunning }
-        coroutineScope.launch {
-            if (velocity == null) expansionFraction.animateTo(0f, SHEET_CLOSE_SPEC)
-            else expansionFraction.animateTo(0f, SHEET_RELEASE_SPEC, velocity)
-        }
+        coroutineScope.launch { expansionFraction.animateTo(0f, playerSpring(transition.travel()), velocity) }
     }
 
     key(isExpanded) {
         BackHandler(enabled = isExpanded) { collapse() }
     }
 
-    // Pulled up out of the mini player: it doesn't follow the finger. Once the finger has gone a
-    // little way up (or flicks up), it opens on its own, the same as a tap. Following the finger
-    // left the growing card half-way, showing a dark strip above the mini player.
-    val swipeUpOpen = with(LocalDensity.current) { 24.dp.toPx() }
-    // Upward travel so far in this drag, and whether it has opened the player.
-    val swipeUp = remember { floatArrayOf(0f, 0f) }
+    // A finger moves the panel one to one, up out of the mini player or down from open. Let go, a
+    // flick decides by its direction and anything slower by which half it was left in.
+    val density = LocalDensity.current
+    val flick = with(density) { 400.dp.toPx() }
+    val pull = remember { PlayerPull() }
     SideEffect {
-        transition.dragBy = { dy ->
-            if (swipeUp[1] == 0f) {
-                swipeUp[0] -= dy
-                if (swipeUp[0] >= swipeUpOpen) { swipeUp[1] = 1f; expand() }
+        transition.dragBy = { dy, atMs ->
+            pull.add(dy, atMs)
+            coroutineScope.launch {
+                expansionFraction.snapTo((expansionFraction.value - dy / transition.travel()).coerceIn(0f, 1f))
             }
         }
-        transition.dragEnd = { velocityPx ->
-            if (swipeUp[1] == 0f && velocityPx < -800f) expand()
-            swipeUp[0] = 0f; swipeUp[1] = 0f
+        transition.dragEnd = {
+            val speed = pull.finish()
+            val open = if (abs(speed) >= flick) speed < 0f else expansionFraction.value > 0.5f
+            val velocity = -speed / transition.travel()
+            if (open) expand(velocity) else collapse(velocity)
         }
     }
 
-    val density = LocalDensity.current
-    val cardCorner = with(density) { 30.dp.toPx() }
+    val sheetCorner = with(density) { 22.dp.toPx() }
     val miniArtLeft = with(density) { 12.dp.toPx() }
     val miniArtSide = with(density) { 40.dp.toPx() }
     val miniArtCorner = with(density) { 8.dp.toPx() }
-    // Growing out of the mini player (it has one to grow from), mid-movement.
-    val growing = {
-        val e = expansionFraction.value
-        e > 0.001f && e < 0.999f && !transition.miniBounds.isEmpty
-    }
-    // The cover flies on its own only from (and to) the cover page, and only once its picture is
-    // there; otherwise the player's own cover (or Lyrics / Queue) simply grows inside the card.
-    var onCoverPage by remember { mutableStateOf(true) }
-    var flyingReady by remember { mutableStateOf(false) }
-    // Only the cover travels: it grows out of the mini player's thumbnail into the open player's
-    // cover as the card grows. The title, artist and buttons just crossfade with the card.
-    val coverFlying = { growing() && onCoverPage && flyingReady }
+    // The cover flies to the big cover, or to the small one beside the title on Lyrics and Queue.
+    // The record page has neither: there the mini player's cover fades with its row.
+    var coverTarget by remember { mutableStateOf<CoverTarget?>(CoverTarget.BIG) }
+    val artwork = stableState.song?.displayArtwork?.takeIf { it.isNotEmpty() }
+    val fullArtwork = remember(artwork) { artwork?.let { fullSizeArtwork(it) } }
+    // Its picture is there (the full one, or the mini player's own standing in while it loads).
+    var flyingReady by remember(fullArtwork) { mutableStateOf(false) }
+    SideEffect { transition.coverReady = flyingReady && fullArtwork != null && coverTarget != null }
     // An animated cover playing on the open player: it stays in view near the open end while the
     // still cover fades in over it.
     var clipOnCover by remember { mutableStateOf(false) }
-    val ownCoverHidden = { coverFlying() && !(clipOnCover && expansionFraction.value > CLIP_HANDOFF) }
-    val textFlying = { false }
-    val miniBusy = stableState.isBuffering || stableState.loadingSongId == stableState.song?.telegramMessageId
-    val latestBusy by rememberUpdatedState(miniBusy)
-    val playFlying = { textFlying() && !latestBusy && !transition.miniPlay.isEmpty && !transition.playerPlay.isEmpty }
-    SideEffect {
-        transition.textFlying = textFlying
-        transition.playFlying = playFlying
-        transition.closedShiftPx = parentHeightPx.roundToInt() + 100f
-    }
+    val ownCoverHidden = { transition.coverFlying() && !(clipOnCover && expansionFraction.value > CLIP_HANDOFF) }
     // The player is dark in both themes: the system bars follow it while it's open.
     SideEffect { SystemBarsState.playerOpen = isExpanded }
     LaunchedEffect(isExpanded) { com.abn3li.telemusic.crash.CrashTrail.set("Player", if (isExpanded) "open" else "closed") }
 
-    // Flips twice a movement, not every frame.
-    val dockOver by remember { derivedStateOf { expansionFraction.value < DOCK_OVER_CARD } }
+    // The mini player's row rides on the panel until it has faded. Flips twice a movement, not
+    // every frame.
+    val dockOver by remember { derivedStateOf { expansionFraction.value < PlayerTransition.ROW_GONE } }
 
     DarkPlayerTheme {
     CompositionLocalProvider(LocalPlayerTransition provides transition) {
@@ -445,78 +275,58 @@ fun PlayerSheetOverlay(
         state = stableState,
         viewModel = viewModel,
         expansionFraction = expansionFraction,
-        screenHeightPx = parentHeightPx,
         isExpanded = isExpanded,
         onCollapse = { collapse() },
-        onDragRelease = { open, velocity -> if (open) expand(velocity) else collapse(velocity) },
         onOpenArtist = { artist -> collapse(); onOpenArtist(artist) },
         onOpenAlbum = { album -> collapse(); onOpenAlbum(album) },
-        growing = growing,
         coverFlying = ownCoverHidden,
-        onCoverPage = { onCoverPage = it },
+        onCoverTarget = { coverTarget = it },
         onClipOnCover = { clipOnCover = it },
         onCoverHeight = { transition.coverHeightPx = it },
         modifier = Modifier
-            // Above the dock once it has grown past the mini player; below it near the mini
-            // player, where the mini player fades in over the card instead of the card (in the
-            // song's own colour) showing as a block in its place.
             .zIndex(if (dockOver) 0f else 1f)
             .fillMaxSize()
             .offset {
                 // Parked off-screen while collapsed so it never intercepts touches meant for the
                 // screen underneath.
-                if (expansionFraction.value <= 0.001f) IntOffset(0, parentHeightPx.roundToInt() + 100) else IntOffset.Zero
+                if (expansionFraction.value <= 0f) IntOffset(0, parentHeightPx.roundToInt() + 100) else IntOffset.Zero
             }
             .graphicsLayer {
                 // The whole player is one layer, laid out full size, so every frame shows a
-                // finished player. It is seen through a rounded card that grows out of the mini
-                // player to the whole screen (and shrinks back into it); the content rides with
-                // the card's top edge.
-                val e = expansionFraction.value
-                val mini = transition.miniBounds
-                val moving = e > 0.001f && e < 0.999f
-                if (mini.isEmpty) {
-                    translationY = size.height * (1f - e)
-                    shape = if (moving) sheetShape else RectangleShape
-                } else {
-                    // Blends with the mini player's glass at the very start and end, instead of
-                    // swapping with it (a dark card on light glass popped in light mode).
-                    // Gone as it reaches the mini player's size, under the mini player fading in over it.
-                    alpha = ((e - CARD_BLEND) / CARD_FADE).coerceIn(0f, 1f)
-                    val g = cardGrowth(e)
-                    val top = lerpFloat(mini.top, 0f, cardTopProgress(g))
-                    // Not shifted at rest: a pixel or two left at the very end showed a line.
-                    translationY = if (moving) top else 0f
-                    shape = if (!moving) RectangleShape else PlayerCardShape(
-                        left = lerpFloat(mini.left, 0f, g),
-                        right = lerpFloat(mini.right, size.width, g),
-                        height = lerpFloat(mini.bottom, size.height, cardBottomProgress(g)) - top,
-                        corner = cardCornerAt(g, mini.height / 2f, cardCorner)
-                    )
-                }
-                clip = moving
+                // finished player. It is seen through the panel, and rides with its top edge.
+                // Closed, it is not drawn at all: its background is larger than the screen, and
+                // reached up over the page from where the player is parked.
+                if (expansionFraction.value <= 0f) { alpha = 0f; return@graphicsLayer }
+                if (!transition.moving()) return@graphicsLayer
+                val panel = transition.panel()
+                // Within the mini player's glass while that covers it, so no dark line shows
+                // around light glass.
+                val inset = transition.glass(false)
+                translationY = panel.top
+                shape = PlayerCardShape(
+                    left = panel.left + inset,
+                    right = panel.right - inset,
+                    height = panel.height - inset,
+                    corner = transition.corner(sheetCorner),
+                    top = inset
+                )
+                clip = true
             }
-            // The frame the open player's parts measure their resting spots in.
-            .onPlaced { transition.playerFrame = it }
     )
     }
 
-    // The cover on its way: from the mini player's thumbnail to the top of the open player, where
-    // the player's own cover takes over (it is hidden while this one flies). Same picture, same
-    // fade, so the hand-over doesn't show.
-    val song = stableState.song
-    if (song == null || song.displayArtwork.isNullOrEmpty()) SideEffect { flyingReady = false }
-    if (song != null && !song.displayArtwork.isNullOrEmpty()) {
+    // The cover on its way between the mini player and the open player: both hide their own while
+    // it flies. Same picture, same fade, so taking over from it doesn't show.
+    if (artwork != null && fullArtwork != null) {
         val context = LocalContext.current
-        val fullArtwork = remember(song.displayArtwork) { fullSizeArtwork(song.displayArtwork) }
-        LaunchedEffect(fullArtwork) { flyingReady = false }
-        val shadeHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 54.dp
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val shadeHeight = statusBar + 54.dp
         val request = remember(fullArtwork, context) {
             ImageRequest.Builder(context)
                 .data(fullArtwork)
                 .memoryCacheKey(fullArtwork)
                 .diskCacheKey(fullArtwork)
-                .placeholderMemoryCacheKey(song.displayArtwork)
+                .placeholderMemoryCacheKey(artwork)
                 // In flight it only ever sharpens; a fade would show through the moving card.
                 .crossfade(false)
                 .build()
@@ -524,37 +334,60 @@ fun PlayerSheetOverlay(
         val coverHeight = with(density) {
             transition.coverHeightPx.takeIf { it > 0f }?.toDp() ?: (maxWidth * 1.22f)
         }
+        // Lyrics and Queue: the small cover's place in the player (below the grabber).
+        val thumbnail = with(density) {
+            Rect(Offset(ThumbnailLeft.toPx(), (statusBar + GrabberHeight + ThumbnailTop).toPx()),
+                Size(ThumbnailSide.toPx(), ThumbnailSide.toPx()))
+        }
+        val thumbnailCorner = with(density) { ThumbnailCorner.toPx() }
+        // Where the cover is within the panel, this frame.
+        fun flight(coverHeightPx: Float): Rect {
+            val e = expansionFraction.value
+            val big = coverTarget != CoverTarget.SMALL
+            val target = if (big) Rect(0f, 0f, transition.window.width, coverHeightPx) else thumbnail
+            val a = if (big) coverFlight(e) else thumbnailFlight(e)
+            // It rises a little ahead of its growing, so it climbs to the panel's top instead of
+            // hanging low in it.
+            val rise = if (big) a + (1f - a) * a * 0.25f else a
+            val mini = transition.miniBounds
+            val left = lerpFloat(mini.left + miniArtLeft, target.left, a)
+            val top = lerpFloat(mini.top + (mini.height - miniArtSide) / 2f - transition.panel(e).top, target.top, rise)
+                .coerceAtLeast(0f)
+            return Rect(Offset(left, top),
+                Size(lerpFloat(miniArtSide, target.width, a), lerpFloat(miniArtSide, target.height, a)))
+        }
+        // How much of a big cover it has become: its fade into the background, its square corners.
+        fun grownIn(): Float = if (coverTarget == CoverTarget.SMALL) 0f else easeInOut((expansionFraction.value - 0.05f) / 0.55f)
         Box(
             Modifier
                 .zIndex(2f)
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Kept inside the panel, whose corners it fills.
+                    if (!transition.coverFlying()) { alpha = 0f; return@graphicsLayer }
+                    val panel = transition.panel()
+                    translationY = panel.top
+                    shape = PlayerCardShape(panel.left, panel.right, panel.height, transition.corner(sheetCorner))
+                    clip = true
+                }
+        ) {
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .height(coverHeight)
                 .graphicsLayer {
-                    val mini = transition.miniBounds
-                    if (!coverFlying()) { alpha = 0f; return@graphicsLayer }
+                    if (!transition.coverFlying()) return@graphicsLayer
                     val e = expansionFraction.value
-                    val g = cardGrowth(e)
-                    // The card this cover sits in (the same one the player is seen through).
-                    val cardLeft = lerpFloat(mini.left, 0f, g)
-                    val cardTop = lerpFloat(mini.top, 0f, cardTopProgress(g))
-                    val cardWidth = lerpFloat(mini.right, size.width, g) - cardLeft
-                    val cardBottom = lerpFloat(mini.bottom, parentHeightPx, cardBottomProgress(g))
-                    val cardRound = cardCornerAt(g, mini.height / 2f, cardCorner)
-                    // The cover fills the card's width early (by half way), so the card is never
-                    // a bare block with a small picture in its corner; it stays inside the card.
-                    val a = coverGrowth(g)
-                    val width = lerpFloat(miniArtSide, cardWidth, a)
-                    val top = cardTop + lerpFloat((mini.height - miniArtSide) / 2f, 0f, a)
-                    val height = minOf(lerpFloat(miniArtSide, size.height, a), cardBottom - top)
-                    val scale = width / size.width
-                    alpha = (e / CARD_BLEND).coerceIn(0f, 1f) *
-                        (if (clipOnCover) ((1f - e) / (1f - CLIP_HANDOFF)).coerceIn(0f, 1f) else 1f)
+                    val at = flight(size.height)
+                    val scale = at.width / size.width
+                    alpha = if (clipOnCover) ((1f - e) / (1f - CLIP_HANDOFF)).coerceIn(0f, 1f) else 1f
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = scale
                     scaleY = scale
-                    translationX = cardLeft + lerpFloat(miniArtLeft, 0f, a)
-                    translationY = top
-                    shape = PlayerCardShape(0f, size.width, height / scale, lerpFloat(miniArtCorner, cardRound, a) / scale)
+                    translationX = at.left
+                    translationY = at.top
+                    val corner = if (coverTarget == CoverTarget.SMALL) thumbnailCorner else miniArtCorner * (1f - grownIn())
+                    shape = PlayerCardShape(0f, size.width, at.height / scale, lerpFloat(miniArtCorner, corner, e) / scale)
                     clip = true
                     // Offscreen, so the fade below can cut the picture's own alpha.
                     compositingStrategy = CompositingStrategy.Offscreen
@@ -562,14 +395,16 @@ fun PlayerSheetOverlay(
                 .drawWithContent {
                     drawContent()
                     // The cover's fade, grown in with the cover: none on the thumbnail.
-                    val e = coverGrowth(cardGrowth(expansionFraction.value))
+                    val shown = grownIn()
+                    if (shown <= 0f) return@drawWithContent
+                    val at = flight(size.height)
                     drawRect(
                         Brush.verticalGradient(
                             colorStops = Array(CoverFadeCurve.size) { i ->
                                 val (position, shade) = CoverFadeCurve[i]
-                                position to Color.Black.copy(alpha = lerpFloat(1f, shade, e))
+                                position to Color.Black.copy(alpha = lerpFloat(1f, shade, shown))
                             },
-                            startY = 0f, endY = size.height
+                            startY = 0f, endY = at.height / (at.width / size.width)
                         ),
                         blendMode = BlendMode.DstIn
                     )
@@ -581,6 +416,7 @@ fun PlayerSheetOverlay(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
+                onLoading = { if (it.painter != null) flyingReady = true },
                 onSuccess = { flyingReady = true },
                 onError = { flyingReady = false },
                 modifier = Modifier
@@ -588,9 +424,9 @@ fun PlayerSheetOverlay(
                     .graphicsLayer {
                         // Zoomed only as far as the shown part needs: on the first frame it is the
                         // thumbnail's own picture, uncropped, and the crop comes in as it grows.
-                        if (!coverFlying()) return@graphicsLayer
-                        val shown = flyingCoverShown(cardGrowth(expansionFraction.value), transition.miniBounds,
-                            size.width, size.height, parentHeightPx, miniArtSide)
+                        if (!transition.coverFlying()) return@graphicsLayer
+                        val at = flight(size.height)
+                        val shown = at.height / (at.width / size.width)
                         // A box wider than tall (a frame mid-grow, or the phone turned) would put
                         // the lower bound above 1; capped so the range is never empty.
                         val zoom = (shown / size.height).coerceIn((size.width / size.height).coerceAtMost(1f), 1f)
@@ -600,27 +436,58 @@ fun PlayerSheetOverlay(
                     }
             )
             // The same shade under the status bar as the player's own cover, grown in with it,
-            // so nothing darkens in one frame at the hand-over.
+            // so nothing darkens in one frame when that one takes over.
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .height(shadeHeight)
-                    .graphicsLayer {
-                        alpha = coverGrowth(cardGrowth(expansionFraction.value))
-                    }
+                    .graphicsLayer { alpha = grownIn() }
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.32f), Color.Transparent)))
             )
+        }
         }
     }
     }
 
-    stableState.song?.let { flyingSong ->
-        FlyingPlayerParts(flyingSong.title, flyingSong.artist.orEmpty(), stableState.isPlaying, transition,
-            textFlying, playFlying, Modifier.zIndex(3f))
+    miniPlayerContent(stableState, { expand() }, Modifier.align(Alignment.BottomCenter))
+}
+
+/** Which of the open player's covers the mini player's flies into. */
+private enum class CoverTarget { BIG, SMALL }
+
+private val GrabberHeight = 30.dp
+// The small cover beside the title on Lyrics and Queue, below the grabber.
+private val ThumbnailSide = 62.dp
+private val ThumbnailLeft = 26.dp
+private val ThumbnailTop = 10.dp
+private val ThumbnailCorner = 7.dp
+
+/** One pull of the player by a finger. */
+private class PlayerPull {
+    private val tracker = VelocityTracker()
+    private var startedAt = -1L
+    private var lastAt = 0L
+    private var moved = 0f
+
+    fun add(dy: Float, atMs: Long) {
+        if (startedAt < 0L) { startedAt = atMs; tracker.resetTracking() }
+        lastAt = atMs
+        moved += dy
+        // The distance pulled, not the finger's place: what it holds moves with it.
+        tracker.addPosition(atMs, Offset(0f, moved))
     }
 
-    miniPlayerContent(stableState, { expand() }, Modifier.align(Alignment.BottomCenter))
+    /** Lets go: its speed in pixels a second (down positive) as the finger lifted, or over the
+     * whole pull if that was faster - a short quick flick can lift with no speed at its end. */
+    fun finish(): Float {
+        val seconds = (lastAt - startedAt) / 1000f
+        val average = if (startedAt >= 0L && seconds > 0f) moved / seconds else 0f
+        val lifting = if (startedAt >= 0L) tracker.calculateVelocity().y else 0f
+        startedAt = -1L
+        moved = 0f
+        return if (abs(average) > abs(lifting)) average else lifting
+    }
 }
 
 @Composable
@@ -628,31 +495,25 @@ private fun NowPlayingContent(
     state: NowPlayingUiState,
     viewModel: NowPlayingViewModel,
     expansionFraction: Animatable<Float, *>,
-    screenHeightPx: Float,
     isExpanded: Boolean,
     onCollapse: () -> Unit,
-    // A drag on the player let go: settle open or closed, from that speed (expansion per second).
-    onDragRelease: (open: Boolean, velocity: Float) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenAlbum: (String) -> Unit,
-    // Growing out of the mini player: the cover is flying on its own (hidden here) and the rest
-    // arrives as the card gets big enough to hold it.
-    growing: () -> Boolean,
+    // The cover is flying on its own, and hidden here.
     coverFlying: () -> Boolean,
-    onCoverPage: (Boolean) -> Unit,
+    onCoverTarget: (CoverTarget?) -> Unit,
     onClipOnCover: (Boolean) -> Unit,
     onCoverHeight: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+    val transition = checkNotNull(LocalPlayerTransition.current)
     val effects by (context.applicationContext as TgMusicApp).settingsStore.playerEffects.collectAsState()
 
-    val playerVisible by remember { derivedStateOf { expansionFraction.value > 0.001f } }
+    val playerVisible by remember { derivedStateOf { expansionFraction.value > 0f } }
     var page by rememberSaveable { mutableStateOf(PlayerPage.ARTWORK) }
-    // The record page has no square cover for the mini player's cover to fly into.
     val vinyl = effects.vinylPlayer && page == PlayerPage.ARTWORK
-    SideEffect { onCoverPage(page == PlayerPage.ARTWORK && !effects.vinylPlayer) }
+    SideEffect { onCoverTarget(if (page != PlayerPage.ARTWORK) CoverTarget.SMALL else if (vinyl) null else CoverTarget.BIG) }
     var showControls by remember { mutableStateOf(true) }
     var lastInteractionMs by remember { mutableLongStateOf(0L) }
     var showManualLyricsDialog by remember { mutableStateOf(false) }
@@ -682,7 +543,7 @@ private fun NowPlayingContent(
     // artwork while it's still visible).
     LaunchedEffect(isExpanded) {
         if (isExpanded) return@LaunchedEffect
-        snapshotFlow { expansionFraction.value }.first { it <= 0.001f }
+        snapshotFlow { expansionFraction.value }.first { it <= 0f }
         page = PlayerPage.ARTWORK
         showControls = true
         showQuality = false
@@ -712,32 +573,20 @@ private fun NowPlayingContent(
     // Vertical drag-to-dismiss, attached only to the grabber, the header and the cover - never the
     // lyrics/queue lists (those scroll) or the controls (a drag there fighting a button tap is what
     // caused accidental pauses before).
-    val dismissDrag = Modifier.pointerInput(Unit) {
-        var gestureStartMs = 0L
-        var totalDragPx = 0f
+    val dismissDrag = Modifier.pointerInput(transition) {
         detectVerticalDragGestures(
-            onDragStart = {
-                gestureStartMs = SystemClock.uptimeMillis()
-                totalDragPx = 0f
-            },
-            onDragEnd = {
-                val elapsedMs = (SystemClock.uptimeMillis() - gestureStartMs).coerceAtLeast(1L)
-                val averageVelocity = totalDragPx / (elapsedMs / 1000f)
-                onDragRelease(
-                    !(expansionFraction.value < 0.6f || averageVelocity > 500f),
-                    -averageVelocity / screenHeightPx
-                )
-            },
-            onDragCancel = { onDragRelease(true, 0f) },
-            onVerticalDrag = { change, dragAmount ->
+            onDragEnd = { transition.dragEnd() },
+            onDragCancel = { transition.dragEnd() },
+            onVerticalDrag = { change, dy ->
                 change.consume()
-                totalDragPx += dragAmount
-                coroutineScope.launch {
-                    expansionFraction.snapTo((expansionFraction.value - dragAmount / screenHeightPx).coerceIn(0f, 1f))
-                }
+                transition.dragBy(dy, change.uptimeMillis)
             }
         )
     }
+    // The grabber comes in only once the player is all the way open, and goes at the first move.
+    val moving by remember { derivedStateOf { expansionFraction.value < 1f } }
+    val grabber = animateFloatAsState(if (moving) 0f else 1f,
+        if (moving) tween(90) else tween(280, delayMillis = 40), label = "grabber")
 
     Box(modifier) {
         Box(
@@ -749,17 +598,13 @@ private fun NowPlayingContent(
             FloatingArtworkBackground(
                 artwork = state.song?.displayArtwork,
                 animate = isExpanded && visualsActive && state.isPlaying && effects.animatedBackground && !clipShowing,
-                dim = if (page == PlayerPage.LYRICS) 0.2f else 0.36f
+                dim = if (page == PlayerPage.LYRICS) 0.2f else 0.36f,
+                plain = { transition.plain() }
             )
 
             Column(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        // The player's content comes in once the card is big enough to hold it.
-                        alpha = if (growing()) ((expansionFraction.value - CARD_BLEND) / 0.25f).coerceIn(0f, 1f) else 1f
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                    }
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
@@ -767,13 +612,14 @@ private fun NowPlayingContent(
                     Modifier
                         .zIndex(1f)
                         .fillMaxWidth()
-                        .height(30.dp)
+                        .height(GrabberHeight)
                         .then(dismissDrag)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onCollapse),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         Modifier
+                            .graphicsLayer { alpha = grabber.value }
                             .size(width = 36.dp, height = 5.dp)
                             .clip(RoundedCornerShape(2.5.dp))
                             .background(Color.White.copy(alpha = 0.6f))
@@ -801,7 +647,7 @@ private fun NowPlayingContent(
                                     onClick = { onInteraction(); showQuality = true })
                             }
                         },
-                        modifier = Modifier.weight(1f).fillMaxWidth()
+                        modifier = Modifier.weight(1f).fillMaxWidth().movementFade { content() }
                     )
                 } else {
                 PlayerPageArea(
@@ -831,6 +677,7 @@ private fun NowPlayingContent(
 
                 AnimatedVisibility(
                     visible = showControls,
+                    modifier = Modifier.movementFade { content() },
                     enter = fadeIn(tween(260)) + expandVertically(tween(320, easing = EaseOutQuart), expandFrom = Alignment.Top),
                     exit = fadeOut(tween(200)) + shrinkVertically(tween(320, easing = EaseOutQuart), shrinkTowards = Alignment.Top)
                 ) {
@@ -932,6 +779,21 @@ private fun NowPlayingContent(
                 }
             }
         }
+
+        // The mini player's glass edge, lingering on the panel as it grows. A layer of its own, so
+        // only this line is drawn again each frame.
+        Box(Modifier.fillMaxSize().graphicsLayer { }.drawBehind {
+            if (!transition.moving() || transition.edge() <= 0f) return@drawBehind
+            val panel = transition.panel()
+            val line = 0.5.dp.toPx()
+            drawRoundRect(
+                Color.White.copy(alpha = 0.16f * transition.edge()),
+                topLeft = Offset(panel.left + line / 2f, line / 2f),
+                size = Size(panel.width - line, panel.height - line),
+                cornerRadius = CornerRadius(transition.corner(22.dp.toPx())),
+                style = Stroke(line)
+            )
+        })
 
         // The ••• menu's dim, drawn here over the whole player - up through the status bar.
         val menuDim by animateFloatAsState(if (overflowSong != null) 0.32f else 0f, tween(250), label = "menuDim")
@@ -1036,7 +898,7 @@ private fun PlayerPageArea(
     // title, which sits just above the controls. It runs right down to the
     // title so no empty band separates them: a square cover is shown up to 1.22 times taller than
     // wide, on a very tall screen the band comes back rather than trimming the sides further.
-    val coverLift = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 30.dp
+    val coverLift = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + GrabberHeight
     // Lyrics and Queue make this area taller. The cover and title keep the place they had on the
     // cover page while they fade, instead of following the new height down the screen.
     val coverPageHeight = remember { arrayOf(maxHeight) }
@@ -1045,9 +907,9 @@ private fun PlayerPageArea(
     val coverHeight = minOf(maxWidth * 1.22f, coverLift + titleTop).coerceAtLeast(160.dp)
     val coverHeightPx = with(LocalDensity.current) { coverHeight.toPx() }
     SideEffect { onCoverHeight(coverHeightPx) }
-    val smallSide = 62.dp
-    val smallLeft = 26.dp
-    val smallTop = 10.dp
+    val smallSide = ThumbnailSide
+    val smallLeft = ThumbnailLeft
+    val smallTop = ThumbnailTop
 
     val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
     var swipeOffset by remember { mutableFloatStateOf(0f) }
@@ -1086,6 +948,7 @@ private fun PlayerPageArea(
             .wrapContentHeight(Alignment.Top, unbounded = true)
             .height(bodyHeight)
             .padding(top = smallTop + smallSide + 8.dp)
+            .movementFade { content() }
             .graphicsLayer { alpha = morph.value }
     ) {
         Crossfade(targetState = page, animationSpec = tween(280), label = "playerPageBody") { shown ->
@@ -1112,20 +975,16 @@ private fun PlayerPageArea(
                 .zIndex(1f)
                 .padding(top = titleTop)
                 .padding(horizontal = horizontalPadding)
+                .movementFade { title() }
                 .graphicsLayer { alpha = (1f - morph.value * 2f).coerceIn(0f, 1f) }
                 .then(dismissDrag),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val morphTransition = LocalPlayerTransition.current
-            Column(
-                Modifier.weight(1f).padding(end = 14.dp)
-                    .playerRestingSpot(morphTransition) { playerText = it }
-                    .graphicsLayer { alpha = if (morphTransition?.textFlying?.invoke() == true) 0f else 1f }
-            ) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
                 Text(
                     text = song?.title ?: "Not Playing",
                     color = Color.White,
-                    fontSize = PLAYER_TITLE_SP.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1164,8 +1023,6 @@ private fun PlayerPageArea(
     // The line being sung, between the title and the seek bar (saved synced lyrics only - it
     // never searches on its own). Tapping it opens Lyrics.
     if (showCoverTitle && state.lyricLines.isNotEmpty()) {
-        // Gone while the player opens or closes, so the flying title never passes over it.
-        val lineTransition = LocalPlayerTransition.current
         CurrentLyricLine(
             lines = state.lyricLines,
             viewModel = viewModel,
@@ -1180,10 +1037,8 @@ private fun PlayerPageArea(
                 .padding(horizontal = 26.dp)
                 .fillMaxWidth()
                 .height(26.dp)
-                .graphicsLayer {
-                    val open = lineTransition?.let { ((it.expansion.value - 0.9f) / 0.1f).coerceIn(0f, 1f) } ?: 1f
-                    alpha = (1f - morph.value * 2f).coerceIn(0f, 1f) * open
-                }
+                .movementFade { content() }
+                .graphicsLayer { alpha = (1f - morph.value * 2f).coerceIn(0f, 1f) }
         )
     }
 
@@ -1193,6 +1048,7 @@ private fun PlayerPageArea(
                 .fillMaxWidth()
                 .padding(top = smallTop, start = smallLeft + smallSide + 14.dp, end = 26.dp)
                 .height(smallSide)
+                .movementFade { title() }
                 .graphicsLayer { alpha = ((morph.value - 0.5f) * 2f).coerceIn(0f, 1f) }
                 .then(dismissDrag),
             verticalAlignment = Alignment.CenterVertically
@@ -1237,6 +1093,7 @@ private fun PlayerPageArea(
     // The full-width cover, drawn first so the title sits on top of its fade. Lyrics and Queue
     // fade it out. Moving and fading it are layer changes only - the faded picture itself is
     // drawn again only when the artwork changes.
+    val transition = LocalPlayerTransition.current
     if (showCoverTitle) {
         Box(
             Modifier
@@ -1244,7 +1101,7 @@ private fun PlayerPageArea(
                 .fillMaxWidth()
                 .height(coverHeight)
                 .graphicsLayer {
-                    alpha = if (coverHidden()) 0f else (1f - morph.value * 1.6f).coerceIn(0f, 1f)
+                    alpha = if (coverHidden()) 0f else (1f - morph.value * 1.6f).coerceIn(0f, 1f) * (transition?.content() ?: 1f)
                     translationX = swipeSettle.value
                     // Offscreen, so the fade below can cut the picture's own alpha.
                     compositingStrategy = CompositingStrategy.Offscreen
@@ -1334,11 +1191,11 @@ private fun PlayerPageArea(
                 .size(smallSide)
                 .graphicsLayer {
                     val t = morph.value
-                    alpha = ((t - 0.3f) / 0.7f).coerceIn(0f, 1f)
+                    alpha = if (coverHidden()) 0f else ((t - 0.3f) / 0.7f).coerceIn(0f, 1f) * (transition?.content() ?: 1f)
                     val scale = lerpFloat(0.85f, 1f, t)
                     scaleX = scale
                     scaleY = scale
-                    shape = RoundedCornerShape(7.dp)
+                    shape = RoundedCornerShape(ThumbnailCorner)
                     clip = true
                     shadowElevation = 4.dp.toPx()
                 }

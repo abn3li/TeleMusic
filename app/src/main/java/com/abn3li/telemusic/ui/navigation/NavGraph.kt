@@ -53,8 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -294,7 +292,7 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
 
     val frostedBackdrop = rememberFrostedBackdrop()
     val backdropHost = remember { FrostedBackdropHost() }
-    // The player's open/close movement: the page steps back under it, the dock moves with it.
+    // The player's open/close movement: the page darkens under it, the dock moves with it.
     val playerTransition = remember { com.abn3li.telemusic.ui.nowplaying.PlayerTransition() }
     val searchFocusRequest = rememberSaveable { mutableIntStateOf(0) }
     val navigateTab: (String) -> Unit = { route ->
@@ -353,40 +351,20 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
         onOpen = openCollection,
         onPlay = playStreams, onPlayNext = { ids -> playerViewModel.playNext(ids) }
     ) {
-    // Behind the page while it steps back under the opening player: its own colour (dimmed with
-    // it), so the edges it uncovers blend in - black there showed as a black band.
-    val pageBackground = LocalPalette.current.background
-    Box(Modifier.fillMaxSize().drawBehind {
-        if (playerTransition.expansion.value.isPartlyOpen()) drawRect(pageBackground)
-    }) {
+    Box(Modifier.fillMaxSize()) {
       // The status bar's gap is kept on the pages themselves (below), not here: the Scaffold clips
       // to its own bounds, and an artist / album / playlist page draws its artwork up behind
       // the status bar.
       val barsInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
       Box(Modifier.fillMaxSize()
           .graphicsLayer {
-              // The page steps back a little as the player grows over it (a layer move, nothing
-              // drawn again). Fully under the open (opaque) player it is not drawn at all:
-              // drawing it anyway, frosted glass and all, put ~9 ms of GPU work in every player
-              // frame - past a 120 Hz frame.
+              // The page stays where it is as the player comes up over it. Fully under the open
+              // (opaque) player it is not drawn at all: drawing it anyway, frosted glass and all,
+              // put ~9 ms of GPU work in every player frame - past a 120 Hz frame.
               val e = playerTransition.expansion.value
-              alpha = if (e >= FULLY_OPEN) 0f else 1f
-              if (e.isPartlyOpen()) {
-                  val scale = 1f - PAGE_STEP_BACK * e
-                  scaleX = scale
-                  scaleY = scale
-                  // Pinned at the top, so no band opens above it.
-                  transformOrigin = TransformOrigin(0.5f, 0f)
-                  shape = RoundedCornerShape(PageCorner * e)
-                  clip = true
-                  // One cached picture while it moves: the page is not drawn again every frame.
-                  compositingStrategy = CompositingStrategy.Offscreen
-              } else {
-                  scaleX = 1f
-                  scaleY = 1f
-                  clip = false
-                  compositingStrategy = CompositingStrategy.Auto
-              }
+              alpha = if (e >= 1f) 0f else 1f
+              // One cached picture while it moves: the page is not drawn again every frame.
+              compositingStrategy = if (playerTransition.moving()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
           }
           .windowInsetsPadding(barsInsets.only(WindowInsetsSides.Horizontal))) {
         Scaffold(
@@ -589,14 +567,13 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.4f)))))
         // The page darkens as the player grows over it, and takes no taps meanwhile (they would
         // land on the page and the faded tabs around the card).
-        val playerMoving by remember { derivedStateOf { playerTransition.expansion.value.isPartlyOpen() } }
+        val playerMoving by remember { derivedStateOf { playerTransition.moving() } }
         Box(Modifier.fillMaxSize()
             .then(if (playerMoving) Modifier.pointerInput(Unit) {
                 awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
             } else Modifier)
             .drawBehind {
-                val progress = playerTransition.expansion.value
-                if (progress.isPartlyOpen()) drawRect(Color.Black.copy(alpha = 0.55f * progress))
+                if (playerTransition.moving()) drawRect(Color.Black.copy(alpha = 0.32f * playerTransition.expansion.value))
             })
 
         PlayerSheetOverlay(
@@ -663,15 +640,6 @@ private fun DownloadLocationPrompt(app: TgMusicApp) {
         )
     }
 }
-
-// The player's expansion at which it covers the whole screen (see the page layer above).
-private const val FULLY_OPEN = 0.999f
-// How far the page steps back (shrinks) under the open player, and its corners meanwhile.
-private const val PAGE_STEP_BACK = 0.08f
-private val PageCorner = 22.dp
-
-/** Between closed and fully open: the page and its dimming behind the player are on screen. */
-private fun Float.isPartlyOpen() = this > 0.001f && this < FULLY_OPEN
 
 /** How long opening a Library page waits for its songs and colour. */
 private const val PAGE_READ_WAIT_MS = 200L

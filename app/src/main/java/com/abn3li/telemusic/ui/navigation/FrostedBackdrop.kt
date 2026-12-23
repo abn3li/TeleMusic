@@ -240,14 +240,18 @@ internal fun pinnedGlass(light: Boolean): FrostedGlass {
 internal class FrostedCapsules {
     val bounds = mutableStateMapOf<Int, Rect>()
     // While true (the dock moving with the player) the glass is not blurred again: the blur
-    // already made is drawn moved, scaled and faded with each capsule ([moves]) - the same
+    // already made is drawn moved, grown and faded with each capsule ([moves]) - the same
     // glass throughout, so nothing is swapped (or flashes) when the movement ends.
     var moving: () -> Boolean = { false }
     val moves = mutableMapOf<Int, () -> CapsuleMove>()
 }
 
-/** Where a capsule is drawn while it moves: shifted down by [dy], scaled about its centre, faded. */
-internal class CapsuleMove(val dy: Float, val scale: Float, val alpha: Float)
+/** Where a capsule is drawn while it moves: shifted by [dx] and [dy], faded, or at [grown] with
+ * [corner] instead of its own place and round ends. */
+internal class CapsuleMove(
+    val dx: Float = 0f, val dy: Float = 0f, val alpha: Float = 1f,
+    val grown: Rect? = null, val corner: Float = 0f
+)
 
 /** One of [capsules]: its place in the group, so the group's material shows inside it. */
 @Composable
@@ -332,14 +336,12 @@ private fun DrawScope.drawMovingCapsules(capsules: FrostedCapsules, surface: Nat
     // the glass was made again - a flash as the player finished closing.
     if (recorded) clipRect(0f, 0f, 0f, 0f) { surface!!.drawRecorded(this) }
     val border = Stroke(0.5.dp.toPx())
-    for ((id, rect) in capsules.bounds) {
-        val move = capsules.moves[id]?.invoke() ?: CapsuleMove(0f, 1f, 1f)
+    for ((id, resting) in capsules.bounds) {
+        val move = capsules.moves[id]?.invoke() ?: CapsuleMove()
         if (move.alpha <= 0.001f) continue
-        val corner = CornerRadius(rect.height / 2f)
-        withTransform({
-            translate(0f, move.dy)
-            scale(move.scale, move.scale, rect.center)
-        }) {
+        val rect = move.grown ?: resting
+        val corner = CornerRadius(if (move.grown != null) move.corner else rect.height / 2f)
+        withTransform({ translate(move.dx, move.dy) }) {
             val outline = Path().apply { addRoundRect(RoundRect(rect, corner)) }
             clipPath(outline) {
                 drawIntoCanvas { canvas ->

@@ -34,13 +34,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -79,8 +77,6 @@ import com.abn3li.telemusic.data.local.displayArtwork
 import com.abn3li.telemusic.ui.library.CalmSpinner
 import com.abn3li.telemusic.ui.nowplaying.NowPlayingUiState
 import com.abn3li.telemusic.ui.nowplaying.PlayerTransition
-import com.abn3li.telemusic.ui.nowplaying.CARD_BLEND
-import com.abn3li.telemusic.ui.nowplaying.DOCK_OVER_CARD
 import com.abn3li.telemusic.ui.theme.LocalPalette
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -89,9 +85,6 @@ import com.abn3li.telemusic.ui.theme.MenuIcons
 internal val ClassicDockInset = 128.dp
 internal val ClassicTabsInset = 64.dp
 internal val ClassicMiniPlayerInset = 58.dp
-// The mini player's two lines, and those of the copy that flies into the open player.
-internal val MiniTitleLine = 19.sp
-internal val MiniArtistLine = 14.sp
 
 /**
  * Whether the dock is folded: scrolling a page down folds the tabs into one round button and
@@ -117,16 +110,6 @@ internal class DockCollapse(private val threshold: Float) : NestedScrollConnecti
 private val TabRoutes = listOf(Routes.HOME, Routes.DISCOVER, Routes.LIBRARY)
 private val DockGap = 8.dp
 private val MiniHeight = 56.dp
-/** Records where this mini-player part rests, in root pixels: only while the player is closed
- * and the capsule isn't pressed in (both move it a little). */
-private fun Modifier.miniRestingSpot(transition: PlayerTransition?, press: () -> Float, store: PlayerTransition.(Rect) -> Unit): Modifier =
-    if (transition == null) this else onGloballyPositioned { coordinates ->
-        if (transition.expansion.value > 0.001f || press() > 0.001f) return@onGloballyPositioned
-        transition.store(Rect(coordinates.positionInRoot(), coordinates.size.toSize()))
-    }
-
-// How far the tabs drop while the player opens over them.
-private val TabsDrop = 40.dp
 
 /**
  * The player above the tabs, with Search in its own circle beside them. Folded ([collapse]),
@@ -159,51 +142,58 @@ internal fun ClassicDock(
         spring(dampingRatio = 0.86f, stiffness = 380f), label = "dockFold")
 
     // The player and the tabs share one frosted material: the page is blurred once for both,
-    // except while they move with the player (see FrostedCapsules.paused).
-    // The player grows out of the mini player: the card fades in over its capsule, which stays
-    // solid underneath until the card is (CARD_BLEND) - two fading layers let the page show
-    // through. The tabs drop a little and are gone just as fast. Once covered nothing here draws.
-    val dropPx = with(LocalDensity.current) { TabsDrop.toPx() }
-    // The mini player sits over the card near its own size and fades in over it as it shrinks.
+    // except while they move with the player (see FrostedCapsules.moving).
+    // The mini player is the open player's panel at its smallest: its glass grows with the panel
+    // as the panel turns solid under it, its row rides on the panel's top until it has faded, and
+    // the panel pushes the tabs down ahead of it - or, folded, out to the sides.
+    val light = LocalPalette.current.isLight
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sheetCorner = with(LocalDensity.current) { 22.dp.toPx() }
+    // The mini player's resting place in the dock (set while placing).
+    val miniRest = remember { arrayOf(Rect.Zero) }
     val miniMove = {
+        val mini = transition.miniBounds
+        CapsuleMove(alpha = transition.glass(light),
+            grown = transition.panel().translate(miniRest[0].topLeft - mini.topLeft),
+            corner = transition.corner(sheetCorner))
+    }
+    // [end]: the capsule on the far side of the folded player.
+    fun tabsMove(end: Boolean): CapsuleMove {
         val e = transition.expansion.value
-        CapsuleMove(dy = 0f, scale = 1f,
-            alpha = 1f - ((e - CARD_BLEND) / (DOCK_OVER_CARD - CARD_BLEND)).coerceIn(0f, 1f))
+        val mini = transition.miniBounds
+        if (e <= 0f || mini.isEmpty) return CapsuleMove()
+        val panel = transition.panel(e)
+        val aside = if (end != rtl) panel.right - mini.right else panel.left - mini.left
+        return CapsuleMove(dx = aside * fold.value, dy = (panel.bottom - mini.bottom) * (1f - fold.value),
+            // Off the screen by now: nothing of the dock is drawn under the open player.
+            alpha = if (e >= 1f) 0f else 1f)
     }
-    val tabsMove = {
-        val e = transition.expansion.value
-        CapsuleMove(dy = e * dropPx, scale = 1f, alpha = (1f - e / CARD_BLEND).coerceIn(0f, 1f))
+    val capsules = remember(transition) { FrostedCapsules().apply { moving = { transition.expansion.value > 0f } } }
+    SideEffect {
+        capsules.moves[0] = miniMove
+        capsules.moves[1] = { tabsMove(false) }
+        capsules.moves[2] = { tabsMove(true) }
     }
-    val capsules = remember(transition) {
-        FrostedCapsules().apply {
-            moving = { transition.expansion.value > 0.001f }
-            moves[0] = miniMove
-            moves[1] = tabsMove
-            moves[2] = tabsMove
-        }
-    }
+    // The movement as far as the row rides along: it is not measured again beyond that.
+    val riding = remember(transition) { derivedStateOf { transition.expansion.value.coerceAtMost(PlayerTransition.ROW_GONE) } }
     // The tabs' row keeps its open width while the capsule shrinks around it (set while measuring).
     val tabsRowWidth = remember { IntArray(1) }
     Layout(
         content = {
             if (hasMini) {
                 ClassicMiniPlayer(state, onExpand, onPlayPause, onNext, onPrevious, compact = folded,
-                    onDragUp = transition.dragBy, onDragUpEnd = transition.dragEnd, transition = transition,
+                    transition = transition,
                     modifier = Modifier.layoutId("mini")
-                        // Where the player grows from (and shrinks back to). The movement never
-                        // moves this capsule, so it is kept current even mid-way - the page under
-                        // it can change while the player closes.
-                        .onGloballyPositioned { transition.miniBounds = it.boundsInRoot() }
-                        .graphicsLayer { alpha = miniMove().alpha }
+                        .graphicsLayer { alpha = transition.row(light) }
                         .frostedCapsule(capsules, 0))
             }
             if (showTabs) {
                 ClassicTabs(currentRoute, onNavigate, fold::value, folded, { collapse.collapsed = false },
                     { tabsRowWidth[0] },
-                    Modifier.layoutId("tabs").graphicsLayer { tabsMove().let { alpha = it.alpha; translationY = it.dy } }
+                    Modifier.layoutId("tabs").graphicsLayer { tabsMove(false).let { alpha = it.alpha; translationX = it.dx; translationY = it.dy } }
                         .frostedCapsule(capsules, 1))
                 ClassicSearchButton(currentRoute == Routes.SEARCH, { onNavigate(Routes.SEARCH) },
-                    Modifier.layoutId("search").graphicsLayer { tabsMove().let { alpha = it.alpha; translationY = it.dy } }
+                    Modifier.layoutId("search").graphicsLayer { tabsMove(true).let { alpha = it.alpha; translationX = it.dx; translationY = it.dy } }
                         .frostedCapsule(capsules, 2))
             }
         },
@@ -236,11 +226,24 @@ internal fun ClassicDock(
         val miniX = lerp(0, miniH + gap, t)
         val miniW = lerp(width, width - 2 * (miniH + gap), t)
         val miniY = if (tabs != null) lerp(0, height - miniH, t) else 0
-        val miniP = mini?.measure(Constraints.fixed(miniW, miniH))
+        // Riding on the panel's top, as wide as the panel.
+        val e = riding.value
+        val rest = transition.miniBounds
+        val panel = if (e > 0f && !rest.isEmpty) transition.panel(e) else rest
+        val rideX = panel.left - rest.left
+        val rideY = panel.top - rest.top
+        val rideW = panel.width - rest.width
+        val miniP = mini?.measure(Constraints.fixed((miniW + rideW).roundToInt().coerceAtLeast(0), miniH))
         val tabsP = tabs?.measure(Constraints.fixed(tabsW, rowH))
         val searchP = search?.measure(Constraints.fixed(rowH, rowH))
         layout(width, height) {
-            miniP?.placeRelative(miniX, miniY)
+            if (miniP != null) {
+                // Its resting place, kept current even mid-way: the page under it can change
+                // while the player closes.
+                miniRest[0] = Rect(Offset(miniX.toFloat(), miniY.toFloat()), Size(miniW.toFloat(), miniH.toFloat()))
+                coordinates?.let { transition.miniBounds = miniRest[0].translate(it.positionInRoot()) }
+                miniP.place((miniX + rideX).roundToInt(), (miniY + rideY).roundToInt())
+            }
             tabsP?.placeRelative(0, height - rowH)
             searchP?.placeRelative(width - rowH, height - rowH)
         }
@@ -372,17 +375,11 @@ private fun ClassicMiniPlayer(
     onPlayPause: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit,
     // Folded between the two round buttons: Next gives its room to the title.
     compact: Boolean = false,
-    // A finger pulling the player up out of it: pixels moved (down positive), then the release
-    // speed in pixels per second.
-    onDragUp: (Float) -> Unit = {},
-    onDragUpEnd: (Float) -> Unit = {},
-    // Where its title and play button rest, for the copies that fly into the player.
-    transition: PlayerTransition? = null,
+    // A finger on it pulls the player up out of it, and its cover flies into the player.
+    transition: PlayerTransition,
     modifier: Modifier
 ) {
     val song = state.song ?: return
-    val latestDragUp by rememberUpdatedState(onDragUp)
-    val latestDragUpEnd by rememberUpdatedState(onDragUpEnd)
     val ink = LocalPalette.current.ink
     val haptics = LocalHapticFeedback.current
     val latestNext by rememberUpdatedState(onNext)
@@ -408,16 +405,13 @@ private fun ClassicMiniPlayer(
         modifier
             .drawBehind { if (press.value > 0.001f) drawRect(ink.copy(alpha = 0.12f * press.value)) }
             // Up pulls the player out of the mini player; sideways (on the title) changes song.
-            .pointerInput(Unit) {
-                val tracker = VelocityTracker()
+            .pointerInput(transition) {
                 detectVerticalDragGestures(
-                    onDragStart = { tracker.resetTracking() },
-                    onDragEnd = { latestDragUpEnd(tracker.calculateVelocity().y) },
-                    onDragCancel = { latestDragUpEnd(0f) },
+                    onDragEnd = { transition.dragEnd() },
+                    onDragCancel = { transition.dragEnd() },
                     onVerticalDrag = { change, dy ->
                         change.consume()
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        latestDragUp(dy)
+                        transition.dragBy(dy, change.uptimeMillis)
                     }
                 )
             }
@@ -429,6 +423,7 @@ private fun ClassicMiniPlayer(
             .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(40.dp)
+            .graphicsLayer { alpha = if (transition.coverFlying()) 0f else 1f }
             .clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center) {
             Icon(MenuIcons.Note, null, tint = ink.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
@@ -447,9 +442,7 @@ private fun ClassicMiniPlayer(
                     }
                 }
                 swipeTravel[0] = 0f
-            })
-            .miniRestingSpot(transition, press::value) { miniText = it }
-            .graphicsLayer { alpha = if (transition?.textFlying?.invoke() == true) 0f else 1f }) {
+            })) {
             AnimatedContent(
                 targetState = MiniTitle(song.telegramMessageId, song.title, song.artist.orEmpty()),
                 // A changed name of the same song is just shown.
@@ -467,10 +460,10 @@ private fun ClassicMiniPlayer(
                 label = "miniTitle"
             ) { (_, title, artist) ->
                 Column(Modifier.fillMaxWidth()) {
-                    Text(title, color = ink, fontSize = 14.sp, lineHeight = MiniTitleLine, fontWeight = FontWeight.SemiBold,
+                    Text(title, color = ink, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
                         fontFamily = appFontFamily, letterSpacing = 0.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = MiniArtistLine,
+                    Text(artist, color = ink.copy(alpha = 0.6f), fontSize = 11.sp, lineHeight = 14.sp,
                         fontFamily = appFontFamily, letterSpacing = 0.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -482,9 +475,7 @@ private fun ClassicMiniPlayer(
             state.isPlaying -> PlayerIcons.Pause
             else -> PlayerIcons.Play
         }
-        MiniButton(onPlayPause, Modifier
-            .miniRestingSpot(transition, press::value) { miniPlay = it }
-            .graphicsLayer { alpha = if (transition?.playFlying?.invoke() == true) 0f else 1f }) {
+        MiniButton(onPlayPause) {
             AnimatedContent(
                 targetState = glyph,
                 transitionSpec = {
