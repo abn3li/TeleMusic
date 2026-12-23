@@ -298,7 +298,8 @@ class TdlibManager(private val context: Context) {
             nextDelivery = info.nextType?.let { describeCodeDelivery(it) },
             resendAtMillis = android.os.SystemClock.elapsedRealtime() + info.timeout.coerceAtLeast(0) * 1000L,
             digits = type !is TdApi.AuthenticationCodeTypeSmsWord && type !is TdApi.AuthenticationCodeTypeSmsPhrase,
-            link = (type as? TdApi.AuthenticationCodeTypeFragment)?.url?.takeIf { it.startsWith("https://") }
+            link = (type as? TdApi.AuthenticationCodeTypeFragment)?.url?.takeIf { it.startsWith("https://") },
+            inTelegram = type is TdApi.AuthenticationCodeTypeTelegramMessage
         )
     }
 

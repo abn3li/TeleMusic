@@ -72,11 +72,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import com.abn3li.telemusic.ui.settings.ProxyRows
 import kotlinx.coroutines.launch
+import com.abn3li.telemusic.ui.settings.rememberTelegramLogOut
 import com.abn3li.telemusic.ui.settings.rememberTelegramNetworkForm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import com.abn3li.telemusic.ui.library.ChevronIcon
 import com.abn3li.telemusic.ui.library.DestructiveRed
 import com.abn3li.telemusic.ui.library.FilterPill
 import com.abn3li.telemusic.ui.library.GroupActionRow
@@ -105,6 +105,11 @@ fun SyncScreen(onBack: () -> Unit) {
     val connection by app.tdlibManager.connectionState.collectAsState()
     // No API ID/hash yet (a new install, or after Log Out): Telegram setup comes first.
     var configured by remember { mutableStateOf(app.credentialsStore.hasCredentials()) }
+
+    val loggingOut by app.telegramLoggingOut.collectAsState()
+    val logOut = rememberTelegramLogOut { }
+    // Also for a log out that was already running when this page opened.
+    LaunchedEffect(loggingOut) { if (!loggingOut) configured = app.credentialsStore.hasCredentials() }
 
     // A wrong number typed: back to the number from any later step.
     var changingNumber by remember { mutableStateOf(false) }
@@ -154,13 +159,18 @@ fun SyncScreen(onBack: () -> Unit) {
         title = "Sync",
         onBack = onBack,
         grouped = true, titleInBar = true,
+        barSubtitle = if (configured) { { ConnectionLine(connection) } } else null,
+        barActions = if (configured) { {
+            if (loggingOut) CalmSpinner(color = DestructiveRed, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            else Box(
+                Modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = logOut::ask).padding(start = 8.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) { Text("Log Out", color = DestructiveRed, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+        } } else null,
         stickyContent = if (ready) {
             { LibrarySearchField(state.searchQuery, "Search Chats", viewModel::setSearchQuery) }
         } else null
     ) {
-        if (ready && connection != TelegramConnectionState.CONNECTED) {
-            item("connection") { ConnectionStatus(connection) }
-        }
         if (progress.isNotBlank()) {
             item("progress") {
                 GroupHeader(if (syncing) "Syncing" else "Last Sync")
@@ -184,14 +194,8 @@ fun SyncScreen(onBack: () -> Unit) {
             TelegramAuthState.WaitingForPhoneNumber -> item("phone") { PhoneStep(viewModel, connection) { changingNumber = false } }
             is TelegramAuthState.WaitingForCode ->
                 if (changingNumber) item("phone") { PhoneStep(viewModel, connection) { changingNumber = false } }
-                else item("code") {
-                    ConnectionStatus(connection)
-                    CodeStep(viewModel, auth) { changingNumber = true }
-                }
-            is TelegramAuthState.WaitingForQrScan -> item("qr") {
-                ConnectionStatus(connection)
-                QrStep(auth.link)
-            }
+                else item("code") { CodeStep(viewModel, auth) { changingNumber = true } }
+            is TelegramAuthState.WaitingForQrScan -> item("qr") { QrStep(auth.link) }
             TelegramAuthState.WaitingForEmail ->
                 if (changingNumber) item("phone") { PhoneStep(viewModel, connection) { changingNumber = false } }
                 else item("email") { EmailStep(viewModel) { changingNumber = true } }
@@ -204,7 +208,7 @@ fun SyncScreen(onBack: () -> Unit) {
             is TelegramAuthState.WaitingForPassword -> item("password") { PasswordStep(viewModel, auth.hint) }
             TelegramAuthState.Ready -> chatPicker(
                 state = state,
-                syncing = syncing,
+                syncing = syncing || loggingOut,
                 onRetry = viewModel::loadChats,
                 onPick = { chatId -> openChatId = chatId },
                 onFilterChange = viewModel::setFilter
@@ -218,48 +222,39 @@ fun SyncScreen(onBack: () -> Unit) {
                 ) {
                     CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(10.dp))
-                    Text("Connecting to Telegram…", color = GroupLabelColor, fontSize = 15.sp)
+                    Text(if (loggingOut) "Logging out…" else "Connecting to Telegram…", color = GroupLabelColor, fontSize = 15.sp)
                 }
             }
         }
     }
+    logOut.Alert()
     }
 }
 
 private val ConnectedGreen = Color(0xFF30D158)
 private const val PROXY_CONNECT_DELAY_MS = 1_000L
 
-/** Whether the app can reach Telegram right now - shown through login, where no code arriving is
- * otherwise the only sign of a blocked connection. */
+/** Whether the app can reach Telegram right now, under the page's title: through login, where no
+ * code arriving is otherwise the only sign of a blocked connection, and over the chats too. */
 @Composable
-private fun ConnectionStatus(connection: TelegramConnectionState) {
-    val connected = connection == TelegramConnectionState.CONNECTED
-    GroupHeader("Telegram")
-    GroupCard {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (connected) {
-                Box(Modifier.size(10.dp).background(ConnectedGreen, CircleShape))
-                Spacer(Modifier.size(12.dp))
-            } else if (connection != TelegramConnectionState.DISCONNECTED) {
-                CalmSpinner(color = AppAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(12.dp))
-            }
-            Text(
-                when (connection) {
-                    TelegramConnectionState.CONNECTED -> "Connected"
-                    TelegramConnectionState.CONNECTING_TO_PROXY -> "Connecting to proxy…"
-                    TelegramConnectionState.WAITING_FOR_NETWORK -> "Waiting for network…"
-                    TelegramConnectionState.UPDATING -> "Updating…"
-                    TelegramConnectionState.DISCONNECTED -> "Disconnected"
-                    else -> "Connecting…"
-                },
-                color = if (connection == TelegramConnectionState.DISCONNECTED) DestructiveRed else ink,
-                fontSize = 15.sp
-            )
-        }
+private fun ConnectionLine(connection: TelegramConnectionState) {
+    val lost = connection == TelegramConnectionState.DISCONNECTED
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(
+            if (connection == TelegramConnectionState.CONNECTED) ConnectedGreen else if (lost) DestructiveRed else GroupLabelColor, CircleShape))
+        Spacer(Modifier.size(6.dp))
+        Text(
+            when (connection) {
+                TelegramConnectionState.CONNECTED -> "Telegram connected"
+                TelegramConnectionState.CONNECTING_TO_PROXY -> "Connecting to proxy…"
+                TelegramConnectionState.WAITING_FOR_NETWORK -> "Waiting for network…"
+                TelegramConnectionState.UPDATING -> "Updating…"
+                TelegramConnectionState.DISCONNECTED -> "Disconnected"
+                else -> "Connecting…"
+            },
+            color = if (lost) DestructiveRed else GroupLabelColor,
+            fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -305,8 +300,7 @@ private fun PhoneStep(viewModel: SyncViewModel, connection: TelegramConnectionSt
     // once the auth state moves on.
     var isSubmitting by remember { mutableStateOf(false) }
 
-    ConnectionStatus(connection)
-    if (!canSend) GroupFooter("A login code can't be sent until this says Connected. If it stays like this, try a proxy below.")
+    if (!canSend) GroupFooter("A login code can't be sent until Telegram is connected. If it stays like this, try a proxy below.")
 
     GroupHeader("Phone Number")
     GroupCard {
@@ -519,11 +513,11 @@ private fun LazyListScope.chatPicker(
                     )
                 }
             } else {
-                item("chats_header") { GroupHeader("Pick a Chat to Sync") }
+                item("chats_top") { Spacer(Modifier.height(14.dp)) }
                 if (savedMessages != null) {
                     item("saved_messages") {
                         ChatCard(isFirst = true, isLast = filteredChats.isEmpty()) {
-                            ChatRow(savedMessages.title, "Your own saved audio files", MenuIcons.BookmarkFilled, Color(0xFF0A84FF), !syncing) {
+                            ChatRow("Saved Messages", null, MenuIcons.BookmarkFilled, Color(0xFF0A84FF), !syncing) {
                                 onPick(savedMessages.id)
                             }
                         }
@@ -532,8 +526,8 @@ private fun LazyListScope.chatPicker(
                 itemsIndexed(filteredChats, key = { _, chat -> chat.id }, contentType = { _, _ -> "chat" }) { index, chat ->
                     val style = chatRowStyle(chat)
                     ChatCard(isFirst = index == 0 && savedMessages == null, isLast = index == filteredChats.lastIndex) {
-                        if (index > 0 || savedMessages != null) GroupDivider(start = 62.dp)
-                        ChatRow(chat.title, style.subtitle, style.icon, style.tint, !syncing) { onPick(chat.id) }
+                        if (index > 0 || savedMessages != null) GroupDivider(start = 64.dp)
+                        ChatRow(chat.title, style.kind, style.icon, style.tint, !syncing) { onPick(chat.id) }
                     }
                 }
                 item("chats_footer") { GroupFooter("Open a chat to pick which of its songs to add to your library.") }
@@ -547,10 +541,10 @@ private fun LazyListScope.chatPicker(
 @Composable
 private fun ChatCard(isFirst: Boolean, isLast: Boolean, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(
-        topStart = if (isFirst) 10.dp else 0.dp,
-        topEnd = if (isFirst) 10.dp else 0.dp,
-        bottomStart = if (isLast) 10.dp else 0.dp,
-        bottomEnd = if (isLast) 10.dp else 0.dp
+        topStart = if (isFirst) 22.dp else 0.dp,
+        topEnd = if (isFirst) 22.dp else 0.dp,
+        bottomStart = if (isLast) 22.dp else 0.dp,
+        bottomEnd = if (isLast) 22.dp else 0.dp
     )
     Column(
         Modifier
@@ -562,26 +556,24 @@ private fun ChatCard(isFirst: Boolean, isLast: Boolean, content: @Composable () 
 }
 
 @Composable
-private fun ChatRow(title: String, subtitle: String, icon: ImageVector, tint: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun ChatRow(title: String, kind: String?, icon: ImageVector, tint: Color, enabled: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = kind, tint = Color.White, modifier = Modifier.size(19.dp))
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = ink.copy(alpha = 0.5f), fontSize = 13.sp)
-        }
-        ChevronIcon()
+        Text(title, color = ink, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 14.dp))
     }
 }
 
-private data class ChatRowStyle(val icon: ImageVector, val tint: Color, val subtitle: String)
+/** [kind] is read out with the icon, which is what tells it on screen. */
+private data class ChatRowStyle(val icon: ImageVector, val tint: Color, val kind: String)
 
 private fun chatRowStyle(chat: TelegramChatInfo): ChatRowStyle = when (chat.category) {
     TelegramChatCategory.CHANNEL -> if (chat.isPublic) {

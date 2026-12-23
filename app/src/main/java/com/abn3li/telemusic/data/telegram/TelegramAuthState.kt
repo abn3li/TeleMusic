@@ -13,7 +13,9 @@ sealed class TelegramAuthState {
         val resendAtMillis: Long,
         val digits: Boolean = true,
         // Fragment's page, for a number bought there.
-        val link: String? = null
+        val link: String? = null,
+        /** Sent as a message inside Telegram itself. */
+        val inTelegram: Boolean = false
     ) : TelegramAuthState() {
         fun secondsUntilResend(): Int =
             ((resendAtMillis - android.os.SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0).toInt()

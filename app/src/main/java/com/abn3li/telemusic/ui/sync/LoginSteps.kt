@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,7 +63,7 @@ internal fun CodeStep(viewModel: SyncViewModel, state: TelegramAuthState.Waiting
             waitSeconds = state.secondsUntilResend()
         }
     }
-    GroupHeader("Login Code")
+    GroupHeader(if (state.phoneNumber.isBlank()) "Login Code" else "Login Code for ${state.phoneNumber}")
     GroupCard {
         GroupTextField(value = code, onValueChange = { code = it; error = null }, placeholder = "Code",
             // Some codes are a word or a phrase.
@@ -77,9 +79,9 @@ internal fun CodeStep(viewModel: SyncViewModel, state: TelegramAuthState.Waiting
         }
     }
     error?.let { GroupFooter(it, color = DestructiveRed) }
-    GroupFooter("${state.phoneNumber.ifBlank { "Code" }}: ${state.delivery}")
+    GroupFooter(if (state.inTelegram) "Open the Telegram app.\nThe code is in the \"Telegram\" chat." else "Sent by ${state.delivery}")
 
-    GroupHeader("No code?")
+    Spacer(Modifier.height(24.dp))
     GroupCard {
         state.link?.let { link ->
             GroupActionRow("Open Fragment") {
@@ -103,10 +105,7 @@ internal fun CodeStep(viewModel: SyncViewModel, state: TelegramAuthState.Waiting
         GroupDivider()
         QrAction(viewModel) { error = it }
     }
-    GroupFooter(
-        if (state.nextDelivery != null) "Next way: ${state.nextDelivery}"
-        else "Telegram doesn't offer another way to send this code. If it was sent inside Telegram, sign in to the Telegram app with this number first."
-    )
+    state.nextDelivery?.let { GroupFooter("Next way: $it") }
 }
 
 /** Sign in without a code: shown on the phone-number and code steps. */

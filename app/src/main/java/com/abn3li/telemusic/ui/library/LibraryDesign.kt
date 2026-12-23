@@ -186,6 +186,8 @@ internal fun LargeTitleList(
     // The title sits in the bar itself, beside its buttons, and stays there: a page of songs starts
     // right under it. [barSearch], while set, takes the title's and the buttons' place.
     titleInBar: Boolean = false,
+    // A small line under that title, always there with it.
+    barSubtitle: (@Composable () -> Unit)? = null,
     barSearch: (@Composable RowScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
@@ -197,7 +199,7 @@ internal fun LargeTitleList(
         }
     }
     CompositionLocalProvider(LocalPalette provides if (grouped) palette.groupedPage() else palette) {
-        LargeTitleListBody(title, onBack, listState, titleTrailing, barActions, stickyContent, stickyHeight, overlay, showTopBar, pinnedButton, onPinnedClick, pinnedDescription, coverGlow, titleInBar, barSearch, content)
+        LargeTitleListBody(title, onBack, listState, titleTrailing, barActions, stickyContent, stickyHeight, overlay, showTopBar, pinnedButton, onPinnedClick, pinnedDescription, coverGlow, titleInBar, barSubtitle, barSearch, content)
     }
 }
 
@@ -217,6 +219,7 @@ private fun LargeTitleListBody(
     pinnedDescription: String?,
     coverGlow: Boolean,
     titleInBar: Boolean,
+    barSubtitle: (@Composable () -> Unit)?,
     barSearch: (@Composable RowScope.() -> Unit)?,
     content: LazyListScope.() -> Unit
 ) {
@@ -312,6 +315,7 @@ private fun LargeTitleListBody(
             showToolbar = showTopBar,
             coverGlow = coverGlow,
             titleInBar = titleInBar,
+            subtitle = barSubtitle,
             search = barSearch,
             modifier = Modifier.onSizeChanged { barHeightPx = it.height }
         )
@@ -427,6 +431,7 @@ private fun LibraryTitleBar(
     showToolbar: Boolean = true,
     coverGlow: Boolean = false,
     titleInBar: Boolean = false,
+    subtitle: (@Composable () -> Unit)? = null,
     search: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -483,8 +488,12 @@ private fun LibraryTitleBar(
         ) {
             if (search != null) search()
             else {
-                Text(title, color = ink, fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.022).em,
+                if (subtitle == null) Text(title, color = ink, fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.022).em,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                else Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(title, color = ink, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    subtitle()
+                }
                 actions?.invoke(this)
             }
         } else AnimatedVisibility(
