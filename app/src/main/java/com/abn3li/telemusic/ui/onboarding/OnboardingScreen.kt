@@ -11,25 +11,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -49,24 +47,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.abn3li.telemusic.R
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.ui.library.AppAccent
 import com.abn3li.telemusic.ui.library.GroupCardColor
 import com.abn3li.telemusic.ui.library.GroupLabelColor
-import com.abn3li.telemusic.ui.library.LibraryTileColor
 import com.abn3li.telemusic.data.settings.releaseFolderAccess
 import com.abn3li.telemusic.data.settings.takeFolderAccess
 import com.abn3li.telemusic.ui.settings.readableFolderName
@@ -80,9 +78,7 @@ private const val STEP_FEATURES = 1
 private const val STEP_NOTIFICATIONS = 2
 private const val STEP_DOWNLOADS = 3
 
-private val Hairline = Color.White.copy(alpha = 0.12f)
 private val OnGreen = Color(0xFF30D158)
-private val MixDaily = Color(0xFF72243E)
 
 /**
  * The hello screens shown once, on the very first start: Welcome, what the app does,
@@ -132,13 +128,15 @@ private fun OnboardingContent(onFinished: () -> Unit) {
     // just because another page was showing.
     val pageStates = rememberSaveableStateHolder()
     val step = steps[index.coerceIn(0, steps.lastIndex)]
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    val progress = Progress(index, steps.size)
+    // Clear of the navigation bar: the app draws behind it, and its three buttons would cover ours.
+    Box(Modifier.fillMaxSize().background(Color.Black).navigationBarsPadding()) {
         pageStates.SaveableStateProvider(step) {
             when (step) {
                 STEP_WELCOME -> WelcomeStep(onNext = next)
-                STEP_FEATURES -> FeaturesStep(onBack = back, onNext = next)
-                STEP_NOTIFICATIONS -> NotificationsStep(onBack = back, onNext = next)
-                else -> DownloadsStep(onBack = back, onDone = ::finish)
+                STEP_FEATURES -> FeaturesStep(progress, onBack = back, onNext = next)
+                STEP_NOTIFICATIONS -> NotificationsStep(progress, onBack = back, onNext = next)
+                else -> DownloadsStep(progress, onBack = back, onDone = ::finish)
             }
         }
     }
@@ -148,76 +146,57 @@ private fun OnboardingContent(onFinished: () -> Unit) {
 
 @Composable
 private fun WelcomeStep(onNext: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .offset((-90).dp, (-110).dp)
-                .size(340.dp)
-                .background(Brush.radialGradient(listOf(AppAccent.copy(alpha = 0.34f), Color.Transparent)))
-        )
-        StepLayout(
-            onBack = null,
-            bottom = {
-                PrimaryButton("Get Started", onNext)
-                Text(
-                    "Telegram needs a quick setup. You can do it any time in Settings > Telegram.",
-                    color = GroupLabelColor,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-                )
-            }
-        ) {
-            AppIcon()
-            Spacer(Modifier.height(16.dp))
-            StepTitle("Welcome to TeleMusic", "Your music from Telegram, YouTube and Spotify, together in one player.")
-            Spacer(Modifier.height(24.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GroupCardColor)) {
-                SourceRow(TileIcons.Telegram, "Telegram", "Play songs from your channels and chats")
-                RowDivider()
-                SourceRow(TileIcons.YouTube, "YouTube Music", "Stream or download any song")
-                RowDivider()
-                SourceRow(TileIcons.AddToPlaylist, "Spotify playlists", "Bring your playlists and Liked Songs")
-                RowDivider()
-                SourceRow(TileIcons.Folder, "On this phone", "Add your own music files")
-            }
+    Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
+        WelcomeBoard(Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            StepTitle("Welcome to\nTeleMusic", "Telegram, YouTube, Spotify and your own files, in one player.")
+            Spacer(Modifier.height(26.dp))
+            PrimaryButton("Get Started", onNext)
         }
     }
 }
 
 @Composable
-private fun FeaturesStep(onBack: () -> Unit, onNext: () -> Unit) {
-    StepLayout(onBack = onBack, bottom = { PrimaryButton("Continue", onNext) }) {
-        StepTitle("Everything in one player", "Made to feel good every time you press play.")
+private fun FeaturesStep(progress: Progress, onBack: () -> Unit, onNext: () -> Unit) {
+    StepLayout(
+        progress = progress,
+        onBack = onBack,
+        lower = {
+            FeatureLine(TileIcons.Download, "Play without internet")
+            FeatureLine(TileIcons.Sparkle, "Mixes made for you")
+            FeatureLine(TileIcons.Car, "Android Auto and widgets")
+        },
+        buttons = { PrimaryButton("Continue", onNext) }
+    ) {
         Spacer(Modifier.height(24.dp))
+        // Looks like the player's lyrics: the line being sung is lit, up to the word it's on.
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureRow(
-                Triple(TileIcons.Lyrics, "Synced lyrics", "Sing along, line by line"),
-                Triple(TileIcons.Download, "Play offline", "Download songs and whole playlists")
+            LyricLine(buildAnnotatedString { append("Press play,") }, 0.24f)
+            LyricLine(
+                buildAnnotatedString {
+                    append("Sing along,\nword ")
+                    withStyle(SpanStyle(color = Color.White.copy(alpha = 0.36f))) { append("by word") }
+                },
+                1f
             )
-            FeatureRow(
-                Triple(TileIcons.Sparkle, "Made for You", "Daily mixes from what you play"),
-                Triple(TileIcons.Car, "In the car", "Android Auto, Bluetooth and lock screen")
-            )
-            FeatureRow(
-                Triple(TileIcons.Widgets, "Widgets", "Control music from your home screen"),
-                Triple(TileIcons.Lock, "Private", "No sign-up. Your music stays on your phone")
-            )
+            LyricLine(buildAnnotatedString { append("Turn it up,") }, 0.24f)
+            LyricLine(buildAnnotatedString { append("and play it again") }, 0.14f)
         }
     }
 }
 
 @Composable
-private fun NotificationsStep(onBack: () -> Unit, onNext: () -> Unit) {
+private fun NotificationsStep(progress: Progress, onBack: () -> Unit, onNext: () -> Unit) {
     var allowed by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // A "Don't allow" just moves on - asking again here would only nag.
         if (granted) allowed = true else onNext()
     }
     StepLayout(
+        progress = progress,
         onBack = onBack,
-        bottom = {
+        lower = { StepTitle("Music on your lock screen", "Turn on notifications to control it there.") },
+        buttons = {
             if (allowed) {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -232,40 +211,22 @@ private fun NotificationsStep(onBack: () -> Unit, onNext: () -> Unit) {
             } else {
                 // Only shown on Android 13+, where notifications need asking (see needsNotifications).
                 PrimaryButton("Allow Notifications") { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                LinkButton("Not now", onNext)
+                LinkButton("Not Now", onNext)
             }
         }
     ) {
-        Spacer(Modifier.height(12.dp))
-        Box {
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(width = 320.dp, height = 220.dp)
-                    .background(Brush.radialGradient(listOf(AppAccent.copy(alpha = 0.26f), Color.Transparent)))
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PlayerNotificationPreview()
-                DownloadNotificationPreview()
-            }
-        }
-        Spacer(Modifier.height(34.dp))
-        StepTitle(
-            "Turn on notifications",
-            "See what's playing, control your music from the lock screen, and follow downloads, Telegram syncs and Spotify imports."
-        )
+        LockScreenPreview()
     }
 }
 
 @Composable
-private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
+private fun DownloadsStep(progress: Progress, onBack: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as TgMusicApp
     val settings = app.settingsStore
     // Starts on what's already chosen, if anything; else on a folder.
     var useFolder by rememberSaveable { mutableStateOf(!(settings.downloadLocationChosen && settings.downloadFolderUri == null)) }
     var folder by rememberSaveable { mutableStateOf(settings.downloadFolderUri) }
-    var finishAfterPick by rememberSaveable { mutableStateOf(false) }
 
     // A folder picked here but not kept gives back the access Android granted for it.
     fun releaseIfUnsaved(uri: String?) {
@@ -294,115 +255,139 @@ private fun DownloadsStep(onBack: () -> Unit, onDone: () -> Unit) {
             takeFolderAccess(context.contentResolver, treeUri)
             if (treeUri.toString() != folder) releaseIfUnsaved(folder)
             folder = treeUri.toString()
-            if (finishAfterPick) save()
         }
-        finishAfterPick = false
     }
 
     StepLayout(
+        progress = progress,
         onBack = onBack,
-        bottom = {
-            PrimaryButton("Start Listening") {
-                if (useFolder && folder == null) {
-                    finishAfterPick = true
-                    folderPicker.launch(null)
-                } else {
-                    save()
-                }
+        buttons = {
+            if (useFolder && folder == null) {
+                PrimaryButton("Choose Folder") { folderPicker.launch(null) }
+            } else {
+                PrimaryButton("Start Listening", ::save)
             }
             // Leaves the choice open: the first download asks, like before.
-            LinkButton("Decide later", ::decideLater)
+            LinkButton("Decide Later", ::decideLater)
         }
     ) {
-        StepTitle("Where should downloads go?", "Songs you download play without internet. You can change this later in Settings.")
-        Spacer(Modifier.height(24.dp))
+        StepTitle("Where should downloads go?", "You can change it later in Settings.")
+        Spacer(Modifier.height(26.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceCard(
                 icon = TileIcons.Folder,
                 title = "A folder on your phone",
-                desc = "Your file manager and other music apps can see the songs",
+                desc = "Other apps see the songs.",
                 selected = useFolder,
                 onClick = {
                     useFolder = true
                     if (folder == null) folderPicker.launch(null)
-                }
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF2C2C2E))
-                        .clickable { folderPicker.launch(null) }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(SmallIcons.Folder, contentDescription = null, tint = GroupLabelColor, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        folder?.let { readableFolderName(Uri.parse(it)) } ?: "No folder chosen yet",
-                        color = if (folder != null) Color.White else GroupLabelColor,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(if (folder != null) "Change" else "Choose", color = AppAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-            }
+                },
+                extra = folder?.let { picked -> { PickedFolder(picked) { folderPicker.launch(null) } } }
+            )
             ChoiceCard(
                 icon = TileIcons.Lock,
                 title = "Inside TeleMusic",
-                desc = "Private to the app, removed if you uninstall it",
+                desc = "Only this app sees them.",
                 selected = !useFolder,
                 onClick = { useFolder = false }
             )
         }
+    }
+}
+
+/** The folder picked on Downloads, with a way to pick another. */
+@Composable
+private fun PickedFolder(uri: String, onChange: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(onClick = onChange)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            "No storage permission needed: TeleMusic can only use the folder you pick.",
-            color = GroupLabelColor,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp)
+            readableFolderName(Uri.parse(uri)),
+            color = Color.White,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
+        Spacer(Modifier.width(12.dp))
+        Text("Change", color = AppAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 // ---- Building blocks ----
 
-/** A step's page: optional back arrow, scrolling content, and buttons pinned to the bottom. */
+/** Which of the welcome pages is showing, for the dots at the top. */
+private data class Progress(val page: Int, val pages: Int)
+
+/** A step's page: back arrow and progress dots, the page itself, and [buttons] pinned under
+ * it. [lower] sits just above the buttons, and scrolls with the rest when the screen is too short. */
 @Composable
 private fun StepLayout(
-    onBack: (() -> Unit)?,
-    bottom: @Composable ColumnScope.() -> Unit,
+    progress: Progress,
+    onBack: () -> Unit,
+    buttons: @Composable ColumnScope.() -> Unit,
+    lower: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 24.dp)) {
-        if (onBack != null) {
+        Box(Modifier.fillMaxWidth().height(44.dp)) {
             Box(
                 Modifier.offset(x = (-10).dp).size(44.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(TileIcons.Back, contentDescription = "Back", tint = AppAccent, modifier = Modifier.size(22.dp))
             }
-        } else {
-            Spacer(Modifier.height(44.dp))
+            ProgressDots(progress, Modifier.align(Alignment.Center))
         }
         // Each page fits on one screen and stays still; it only scrolls on a phone too short for it.
         val scroll = rememberScrollState()
-        Column(
-            Modifier.weight(1f).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(top = 8.dp, bottom = 16.dp),
-            content = content
-        )
-        bottom()
+        BoxWithConstraints(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll, enabled = scroll.maxValue > 0)
+                    .heightIn(min = maxHeight)
+                    .padding(top = 20.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.padding(bottom = 16.dp), content = content)
+                Column(content = lower)
+            }
+        }
+        buttons()
+    }
+}
+
+@Composable
+private fun ProgressDots(progress: Progress, modifier: Modifier) {
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = "Page ${progress.page + 1} of ${progress.pages}" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        repeat(progress.pages) { page ->
+            val current = page == progress.page
+            Box(
+                Modifier
+                    .size(width = if (current) 20.dp else 6.dp, height = 6.dp)
+                    .background(Color.White.copy(alpha = if (current) 1f else 0.22f), CircleShape)
+            )
+        }
     }
 }
 
 @Composable
 private fun StepTitle(title: String, subtitle: String) {
-    Text(title, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(12.dp))
-    Text(subtitle, color = GroupLabelColor, fontSize = 17.sp, lineHeight = 23.sp)
+    Text(title, color = Color.White, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(10.dp))
+    Text(subtitle, color = GroupLabelColor, fontSize = 16.sp, lineHeight = 23.sp)
 }
 
 @Composable
@@ -411,89 +396,43 @@ private fun PrimaryButton(label: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CircleShape)
             .background(AppAccent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun LinkButton(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        Modifier.fillMaxWidth().padding(top = 4.dp).height(48.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = AppAccent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-/** The launcher icon's own artwork. Its drawable carries the adaptive-icon margin (the artwork
- * is the middle 2/3), so it's drawn larger than its slot to line the artwork up with the text. */
-@Composable
-private fun AppIcon() {
-    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-        Image(
-            painterResource(R.drawable.ic_launcher_tile),
-            contentDescription = null,
-            modifier = Modifier.requiredSize(114.dp)
-        )
-    }
-}
-
-/** A white rounded tile with a pink icon, like the Home screen's shortcut tiles. */
-@Composable
-private fun IconTile(icon: ImageVector, size: Dp = 42.dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.24f)).background(LibraryTileColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = AppAccent, modifier = Modifier.size(size * 0.54f))
+        Text(label, color = GroupLabelColor, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun SourceRow(icon: ImageVector, title: String, desc: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon)
+private fun LyricLine(text: AnnotatedString, alpha: Float) {
+    Text(
+        text,
+        color = Color.White.copy(alpha = alpha),
+        fontSize = 34.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.5).sp,
+        fontWeight = FontWeight.Bold
+    )
+}
+
+@Composable
+private fun FeatureLine(icon: ImageVector, text: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = AppAccent, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
-        Column {
-            Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            Text(desc, color = GroupLabelColor, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun RowDivider() {
-    Box(Modifier.fillMaxWidth().padding(start = 71.dp).height(0.5.dp).background(Hairline))
-}
-
-@Composable
-private fun FeatureRow(left: Triple<ImageVector, String, String>, right: Triple<ImageVector, String, String>) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FeatureTile(left, Modifier.weight(1f))
-        FeatureTile(right, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun FeatureTile(feature: Triple<ImageVector, String, String>, modifier: Modifier) {
-    Column(
-        modifier
-            .fillMaxHeight()
-            .heightIn(min = 124.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(GroupCardColor)
-            .padding(16.dp)
-    ) {
-        IconTile(feature.first, size = 38.dp)
-        Spacer(Modifier.height(12.dp))
-        Text(feature.second, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(4.dp))
-        Text(feature.third, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 17.sp)
+        Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -506,7 +445,7 @@ private fun ChoiceCard(
     onClick: () -> Unit,
     extra: (@Composable () -> Unit)? = null
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
             .fillMaxWidth()
@@ -514,90 +453,65 @@ private fun ChoiceCard(
             .background(GroupCardColor)
             .border(BorderStroke(2.dp, if (selected) AppAccent else Color.Transparent), shape)
             .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+            .padding(horizontal = 18.dp, vertical = 18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon)
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Text(desc, color = GroupLabelColor, fontSize = 13.sp, lineHeight = 17.sp)
+                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(3.dp))
+                Text(desc, color = GroupLabelColor, fontSize = 14.sp, lineHeight = 19.sp)
             }
             Spacer(Modifier.width(12.dp))
             if (selected) {
-                Box(Modifier.size(26.dp).clip(CircleShape).background(AppAccent), contentAlignment = Alignment.Center) {
-                    Icon(SmallIcons.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(17.dp))
+                Box(Modifier.size(24.dp).clip(CircleShape).background(AppAccent), contentAlignment = Alignment.Center) {
+                    Icon(SmallIcons.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             } else {
-                Box(Modifier.size(22.dp).border(2.dp, Color(0xFF48484A), CircleShape))
+                Box(Modifier.size(24.dp).border(2.dp, Color(0xFF48484A), CircleShape))
             }
         }
         if (selected && extra != null) extra()
     }
 }
 
-/** What the playback notification looks like - a picture, nothing in it is tappable. */
+/** The lock screen with a song on it - a picture, nothing in it is tappable. */
 @Composable
-private fun PlayerNotificationPreview() {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(GroupCardColor)
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                Image(painterResource(R.drawable.ic_launcher_tile), contentDescription = null, modifier = Modifier.requiredSize(27.dp))
+private fun LockScreenPreview() {
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "9:41",
+            color = Color.White.copy(alpha = 0.88f),
+            fontSize = 76.sp,
+            lineHeight = 80.sp,
+            letterSpacing = (-3).sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(24.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GroupCardColor).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ScenePicture(Scene.Dusk, Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Evening Light", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("North Harbour", color = GroupLabelColor, fontSize = 14.sp)
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            Text("TeleMusic · now", color = GroupLabelColor, fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(MixDaily), contentAlignment = Alignment.Center) {
-                Icon(TileIcons.Note, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.18f), CircleShape)) {
+                Box(Modifier.fillMaxWidth(0.38f).height(4.dp).background(Color.White, CircleShape))
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Song title", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Text("Artist", color = GroupLabelColor, fontSize = 15.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(34.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(PlayerIcons.Previous, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                Icon(PlayerIcons.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(PlayerIcons.Next, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
             }
-            Icon(PlayerIcons.Previous, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(12.dp))
-            Icon(PlayerIcons.Pause, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(12.dp))
-            Icon(PlayerIcons.Next, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
-        Spacer(Modifier.height(12.dp))
-        ProgressBar(0.38f, Color.White)
-    }
-}
-
-@Composable
-private fun DownloadNotificationPreview() {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(GroupCardColor.copy(alpha = 0.85f))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconTile(TileIcons.Download, size = 36.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Downloading 12 of 40 songs", color = Color.White, fontSize = 15.sp)
-            Spacer(Modifier.height(8.dp))
-            ProgressBar(0.3f, AppAccent)
-        }
-    }
-}
-
-@Composable
-private fun ProgressBar(fraction: Float, color: Color) {
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
-        Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color))
     }
 }

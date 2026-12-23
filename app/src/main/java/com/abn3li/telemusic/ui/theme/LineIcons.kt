@@ -291,8 +291,4 @@ internal class LineIcons(private val shownAt: Float) {
             "${rect(3.6f, 11.4f, 16.8f, 6.2f, 2.2f)} M6.4,17.8 V19.8 M17.6,17.8 V19.8", shownAt),
             solid(circle(7.4f, 14.5f, 1.2f)), solid(circle(16.6f, 14.5f, 1.2f)))
     }
-    val Widgets by lazy {
-        icon("Widgets", lines("${rect(3.8f, 3.8f, 16.4f, 7.2f, 2.2f)} ${rect(3.8f, 14f, 6.4f, 6.2f, 1.8f)} " +
-            "${rect(13.8f, 14f, 6.4f, 6.2f, 1.8f)}", shownAt))
-    }
 }
