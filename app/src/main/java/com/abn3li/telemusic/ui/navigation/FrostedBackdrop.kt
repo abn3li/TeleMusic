@@ -277,7 +277,7 @@ internal fun Modifier.frostedCapsuleGroup(backdrop: FrostedBackdrop, capsules: F
     var position by remember { mutableStateOf(Offset.Zero) }
     val surface = remember { if (Build.VERSION.SDK_INT >= 31) NativeFrostedSurface() else null }
     DisposableEffect(surface) {
-        onDispose { if (Build.VERSION.SDK_INT >= 31) surface?.node?.discardDisplayList() }
+        onDispose { if (Build.VERSION.SDK_INT >= 31) surface?.discard() }
     }
     return onGloballyPositioned { position = it.positionInRoot() }
         .drawWithCache {
@@ -331,28 +331,32 @@ private fun FrostedBackdrop.drawnSource(): NativeFrostedSource? =
 private fun DrawScope.drawMovingCapsules(capsules: FrostedCapsules, surface: NativeFrostedSurface?, light: Boolean) {
     val tint = if (light) Color(0xFFF7F7F9) else Color(0xFF0D0D0F)
     val recorded = Build.VERSION.SDK_INT >= 31 && surface != null && surface.hasRecording()
-    // Kept in every frame of the movement, even with both capsules faded out: a picture the
-    // screen stops drawing is thrown away, and the capsules then came back as plain black until
-    // the glass was made again - a flash as the player finished closing.
-    if (recorded) clipRect(0f, 0f, 0f, 0f) { surface!!.drawRecorded(this) }
-    val border = Stroke(0.5.dp.toPx())
-    for ((id, resting) in capsules.bounds) {
+    val shown = capsules.bounds.mapNotNull { (id, resting) ->
         val move = capsules.moves[id]?.invoke() ?: CapsuleMove()
-        if (move.alpha <= 0.001f) continue
+        if (move.alpha <= 0.001f) null else resting to move
+    }
+    // Drawn in every frame of the movement, even with every capsule faded out: a picture the
+    // screen stops drawing is thrown away, and the capsules then came back as plain black until
+    // the glass was made again - a flash as the player finished closing. Not the finished blur
+    // here: under the open player that one would be made again whenever the page changes.
+    if (recorded && shown.isEmpty()) clipRect(0f, 0f, 0f, 0f) { surface!!.drawRecorded(this) }
+    val border = Stroke(0.5.dp.toPx())
+    for ((resting, move) in shown) {
         val rect = move.grown ?: resting
         val corner = CornerRadius(if (move.grown != null) move.corner else rect.height / 2f)
         withTransform({ translate(move.dx, move.dy) }) {
             val outline = Path().apply { addRoundRect(RoundRect(rect, corner)) }
             clipPath(outline) {
                 drawIntoCanvas { canvas ->
-                    // One capsule's glass faded as a whole (an offscreen layer, during the movement only).
-                    canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint().apply { alpha = move.alpha })
+                    // One capsule's glass faded as a whole (an offscreen layer, only while it fades).
+                    val fading = move.alpha < 1f
+                    if (fading) canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint().apply { alpha = move.alpha })
                     if (recorded) {
-                        surface!!.drawRecorded(this)
+                        surface!!.drawFinished(this)
                         drawRect(FrostedGrain.brush)
                     }
                     drawRect(tint.copy(alpha = if (recorded) DockGlassTint(light) else 1f))
-                    canvas.restore()
+                    if (fading) canvas.restore()
                 }
             }
             drawRoundRect(Color.White.copy(alpha = DockGlassEdge * move.alpha), topLeft = rect.topLeft, size = rect.size,
@@ -377,16 +381,51 @@ internal class NativeFrostedSurface {
     private var recordedUnderPosition = Offset.Unspecified
     private var recordedBackground = Color.Unspecified
 
+    // The finished blur as a plain picture (see drawFinished).
+    private var finished: RenderNode? = null
+
     fun hasRecording(): Boolean = node.hasDisplayList()
 
-    /** The blur as last recorded, drawn again without recording it (the surface moving). */
-    fun drawRecorded(scope: DrawScope) = with(scope) {
+    fun discard() {
+        node.discardDisplayList()
+        finished?.discardDisplayList()
+    }
+
+    /** The blur as last recorded, drawn again without recording it. */
+    fun drawRecorded(scope: DrawScope) = scope.place(node)
+
+    /**
+     * The blur as last recorded, from a picture of it already finished: for drawing it several
+     * times, or through a clip that moves. Android keeps a blur only for the clip it was drawn
+     * through, so [node] itself is blurred again for every new one - each capsule, each frame.
+     */
+    fun drawFinished(scope: DrawScope) {
+        val picture = finished ?: RenderNode("Finished glass").also {
+            it.setUseCompositingLayer(true, null)
+            finished = it
+        }
+        // It holds the live blur, so a page that changes under it still shows. Recorded once a
+        // movement: Android discards it when it is no longer drawn.
+        if (!picture.hasDisplayList() || picture.width != node.width || picture.height != node.height) {
+            picture.setPosition(0, 0, node.width, node.height)
+            val recording = picture.beginRecording(node.width, node.height)
+            try {
+                recording.drawRenderNode(node)
+            } finally {
+                picture.endRecording()
+            }
+        }
+        scope.place(picture)
+    }
+
+    /** [picture], recorded small and with a margin, over the surface at its real size. */
+    private fun DrawScope.place(picture: RenderNode) {
         val canvas = drawContext.canvas.nativeCanvas
         canvas.save()
         try {
             canvas.translate(-recordedPadding, -recordedPadding)
             canvas.scale(1f / recordedScale, 1f / recordedScale)
-            canvas.drawRenderNode(node)
+            canvas.drawRenderNode(picture)
         } finally {
             canvas.restore()
         }

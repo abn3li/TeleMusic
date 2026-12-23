@@ -184,17 +184,26 @@ internal fun VinylPlayerPage(
             placeable.place((center.x - radiusPx).toInt(), (center.y - radiusPx).toInt())
         }
     }
+    // While the page fades with the player's movement the record is see-through, and the shadow
+    // shows under all of it.
+    val transition = LocalPlayerTransition.current
+    val solid by remember(transition) { derivedStateOf { transition == null || transition.content() >= 1f } }
     Box(Modifier.fillMaxSize().then(dismissDrag)) {
-        Canvas(recordSpot) {
-            drawCircle(
-                Brush.radialGradient(
-                    0.84f to Color.Black.copy(alpha = 0.75f), 1f to Color.Transparent,
-                    center = this.center.copy(y = this.center.y + 18.dp.toPx()), radius = size.minDimension / 2f * 1.1f
-                ),
-                radius = size.minDimension / 2f * 1.1f,
-                center = this.center.copy(y = this.center.y + 18.dp.toPx())
+        Canvas(recordSpot.drawWithCache {
+            val drop = 18.dp.toPx()
+            val middle = Offset(size.width / 2f, size.height / 2f + drop)
+            val outer = size.minDimension / 2f * 1.1f
+            val shadow = Brush.radialGradient(
+                0.84f to Color.Black.copy(alpha = 0.75f), 1f to Color.Transparent, center = middle, radius = outer
             )
-        }
+            // Under a solid record only the shadow's rim can be seen, and only the rim is painted:
+            // the whole circle was most of the screen, on every frame the record turned.
+            val inner = size.minDimension / 2f - drop - 2.dp.toPx()
+            onDrawBehind {
+                if (solid) drawCircle(shadow, (outer + inner) / 2f, middle, style = Stroke(outer - inner))
+                else drawCircle(shadow, outer, middle)
+            }
+        }) {}
         Box(
             // Drawn once into its own picture; each frame only turns that picture.
             recordSpot.graphicsLayer {

@@ -11,10 +11,11 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.util.LruCache
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -26,15 +27,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
@@ -50,8 +54,12 @@ private const val KEN_BURNS_STEP_MS = 9_000
 // a 60Hz screen every frame. Just under 1/60s so a frame arriving a hair early still counts.
 private const val KEN_BURNS_FRAME_NANOS = 15_500_000L
 
-/** The blurred artwork, and its one average colour. */
-private class Backdrop(val image: ImageBitmap, val tone: Color)
+// How far past the screen's edges the backdrop is painted, as a part of its size: at the far end of
+// the drift a corner of the screen reaches just outside the picture (6% at most).
+private const val BACKDROP_REACH = 0.25f
+
+/** The blurred artwork, its one average colour, and whether nothing shows through it. */
+private class Backdrop(val image: ImageBitmap, val tone: Color, val opaque: Boolean)
 
 private val backdropCache = LruCache<String, Backdrop>(8)
 
@@ -64,6 +72,7 @@ private val backdropCache = LruCache<String, Backdrop>(8)
  * true (player expanded and playing); when it turns false the coroutine is cancelled and the
  * image simply holds its current position.
  */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun FloatingArtworkBackground(
     artwork: String?,
@@ -130,24 +139,45 @@ fun FloatingArtworkBackground(
 
     val animatedDim by animateFloatAsState(targetValue = dim, animationSpec = tween(350), label = "backdropDim")
 
+    val change = updateTransition(backdrop, label = "backdropCrossfade")
     Box(
         modifier
             .fillMaxSize()
             .drawWithCache {
                 val page = Brush.verticalGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0C)))
-                onDrawBehind { drawRect(page, colorFilter = dimmed(animatedDim)) }
+                onDrawBehind {
+                    // Only without a backdrop, or while one fades in: a settled one covers all of
+                    // this, and the whole screen was painted twice on every frame.
+                    val covered = change.targetState?.opaque == true &&
+                        change.currentState === change.targetState && !change.isRunning
+                    if (!covered) drawRect(page, colorFilter = dimmed(animatedDim))
+                }
             }
     ) {
-        Crossfade(targetState = backdrop, animationSpec = tween(700), label = "backdropCrossfade") { shown ->
+        change.Crossfade(animationSpec = tween(700)) { shown ->
             if (shown != null) {
-                Image(shown.image, null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
-                    colorFilter = dimmed(animatedDim),
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                Box(Modifier.fillMaxSize()
+                    .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
                         translationX = offsetX * size.width
                         translationY = offsetY * size.height
                         rotationZ = rotation
+                    }
+                    .drawWithCache {
+                        // The artwork filling the screen, its edges carried on past it.
+                        val picture = ShaderBrush(ImageShader(shown.image))
+                        val fit = maxOf(size.width / shown.image.width, size.height / shown.image.height)
+                        val left = (size.width - shown.image.width * fit) / 2f
+                        val top = (size.height - shown.image.height * fit) / 2f
+                        val reach = Offset(size.width * BACKDROP_REACH, size.height * BACKDROP_REACH)
+                        val from = Offset((-reach.x - left) / fit, (-reach.y - top) / fit)
+                        val area = Size((size.width + 2 * reach.x) / fit, (size.height + 2 * reach.y) / fit)
+                        onDrawBehind {
+                            withTransform({ translate(left, top); scale(fit, fit, Offset.Zero) }) {
+                                drawRect(picture, from, area, colorFilter = dimmed(animatedDim))
+                            }
+                        }
                     })
             }
         }
@@ -197,7 +227,9 @@ private suspend fun buildBlurredArtwork(
     graded.setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
     var r = 0; var g = 0; var b = 0
     for (p in pixels) { r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF }
-    return Backdrop(graded.asImageBitmap(), Color(r / pixels.size, g / pixels.size, b / pixels.size))
+    return Backdrop(graded.asImageBitmap(), Color(r / pixels.size, g / pixels.size, b / pixels.size),
+        // A cover with see-through parts still needs the page's colour under it.
+        opaque = pixels.all { it ushr 24 >= 254 })
 }
 
 // Separable box blur (horizontal then vertical pass) with edge clamping. Repeated passes of this
