@@ -314,7 +314,7 @@ internal fun SongListPage(
     }
 }
 
-private val FilterStickyHeight = 52.dp
+internal val FilterStickyHeight = 52.dp
 
 /** Over the songs: how they're sorted (tap to change) and how many there are, with Shuffle and Play. */
 @Composable

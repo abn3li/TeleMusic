@@ -345,19 +345,17 @@ fun LibraryHomeScreen(
     val offlineMode by com.abn3li.telemusic.data.settings.OfflineMode.enabled.collectAsState()
     LargeTitleList(
         title = "Library",
-        showTopBar = false,
-        pinnedButton = { AccountBadge(account, null, PinnedAccountSize) },
-        onPinnedClick = onOpenSettings,
-        pinnedDescription = "Settings",
-        titleTrailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LibraryHeaderButton(MenuIcons.Search, "Search Library", onOpenSearch)
-                LibraryHeaderButton(MenuIcons.Add, "Create Playlist") { createPlaylist = true }
-            }
+        titleInBar = true,
+        barActions = {
+            LibraryHeaderButton(MenuIcons.Search, "Search Library", onOpenSearch)
+            Spacer(Modifier.width(12.dp))
+            LibraryHeaderButton(MenuIcons.Add, "Create Playlist") { createPlaylist = true }
+            Spacer(Modifier.width(12.dp))
+            AccountBadge(account, onOpenSettings, 38.dp)
         },
-        stickyHeight = 46.dp,
+        stickyHeight = FilterStickyHeight,
         stickyContent = {
-            Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 // Every filter stays: tapping another switches to it, tapping the picked one again
                 // shows everything.
                 FilterRow {
