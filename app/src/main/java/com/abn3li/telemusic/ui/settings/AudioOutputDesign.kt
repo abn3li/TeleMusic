@@ -45,7 +45,9 @@ private val PathWarn = Color(0xFFFFB800)
 internal fun NowPlayingOutput() {
     val app = LocalContext.current.applicationContext as TgMusicApp
     val status by app.audioOutput.status.collectAsState()
-    val path = remember(status) { app.audioOutput.signalPath() }
+    val sounds by app.settingsStore.equalizers.collectAsState()
+    val output by app.audioOutput.equalizerOutput.collectAsState()
+    val path = remember(status, sounds, output) { app.audioOutput.signalPath() }
     var showPath by remember { mutableStateOf(false) }
     val muted = ink.copy(alpha = 0.5f)
 
@@ -66,6 +68,7 @@ internal fun NowPlayingOutput() {
             path.exact == false -> "Not exact" to PathWarn
             path.route != SignalPath.Route.MIXER && path.lossless -> "Bit-perfect" to PathOk
             path.route != SignalPath.Route.MIXER -> "Unchanged · lossy source" to null
+            path.equalizer != null -> "Equalizer on" to PathWarn
             path.mixerRateHz != null -> "May resample" to PathWarn
             else -> "Android Mixer" to null
         }

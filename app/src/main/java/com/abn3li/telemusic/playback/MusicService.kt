@@ -37,6 +37,7 @@ import androidx.media3.session.MediaSession
 import com.abn3li.telemusic.AppActivity
 import com.abn3li.telemusic.TgMusicApp
 import com.abn3li.telemusic.data.download.DownloadQuality
+import com.abn3li.telemusic.data.local.SongEntity
 import com.abn3li.telemusic.data.local.displayArtworkUri
 import com.abn3li.telemusic.data.local.isTelegramSong
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,14 @@ class MusicService : MediaLibraryService() {
     // Android Auto/Automotive - see AutoLibraryCallback for the actual browse tree/car playback
     // resolution wired in below via .setCallback().
     private var mediaSession: MediaLibrarySession? = null
+    // The player heard now. A crossfade replaces it with the one that loaded the next song.
     private lateinit var player: ExoPlayer
+    private var crossfade: Crossfade? = null
+    private lateinit var mediaSources: androidx.media3.exoplayer.source.MediaSource.Factory
+    private val musicAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .build()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var flacUpgrade: FlacUpgradeController? = null
     private var youtubeHistory: YouTubeHistoryReporter? = null
@@ -89,7 +97,7 @@ class MusicService : MediaLibraryService() {
         val defaultSources = DefaultMediaSourceFactory(dataSourceFactory,
             FlacStreamingExtractorsFactory(extractorsFactory))
         // An addon's HLS or DASH link may not end in .m3u8 or .mpd, so the player is told what it is.
-        val mediaSourceFactory = object : androidx.media3.exoplayer.source.MediaSource.Factory by defaultSources {
+        mediaSources = object : androidx.media3.exoplayer.source.MediaSource.Factory by defaultSources {
             override fun createMediaSource(mediaItem: MediaItem): androidx.media3.exoplayer.source.MediaSource {
                 val config = mediaItem.localConfiguration
                 val type = when {
@@ -109,59 +117,14 @@ class MusicService : MediaLibraryService() {
         val supportsFlac = FfmpegLibrary.supportsFormat("audio/flac")
         Log.d("MusicService", "FFmpeg Native Engine Loaded: $isFfmpegAvailable, ALAC: $supportsAlac, FLAC: $supportsFlac")
 
-        // Float is built in but only offered for an external output that asks for it (see
-        // AudioOutputRouter); the phone speaker keeps 16-bit.
-        val audioOutput = app.audioOutput
-        val renderersFactory = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
-                                        enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
-                RoutedAudioSink(
-                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                        .setEnableFloatOutput(true)
-                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .build(),
-                    audioOutput
-                )
-
-            // The FFmpeg decoder, with the app deciding per source whether it decodes to float.
-            override fun buildAudioRenderers(
-                context: android.content.Context, extensionRendererMode: Int,
-                mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector, enableDecoderFallback: Boolean,
-                audioSink: androidx.media3.exoplayer.audio.AudioSink, eventHandler: android.os.Handler,
-                eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
-                out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>
-            ) {
-                super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
-                    audioSink, eventHandler, eventListener, out)
-                val index = out.indexOfFirst { it is androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer }
-                if (index >= 0) out[index] = androidx.media3.decoder.ffmpeg.SourceAwareFfmpegAudioRenderer(
-                    eventHandler, eventListener, audioSink, audioOutput)
-            }
-        }
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-            .setEnableAudioTrackPlaybackParams(true)
-
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
-
-        player = ExoPlayer.Builder(this, renderersFactory)
-            .setMediaSourceFactory(mediaSourceFactory)
-            .setAudioAttributes(audioAttributes, true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
+        player = createPlayer(standby = false).player
         // The app drives that DAC itself, so Android won't announce it leaving: pause like an unplug.
-        audioOutput.onDacLost = { android.os.Handler(android.os.Looper.getMainLooper()).post { if (::player.isInitialized) player.pause() } }
-        // Audio only: a YouTube stream can be a video file (YouTube now often answers with one),
-        // and its picture was decoded in the background for nothing - CPU, battery and heat.
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
-            .build()
+        app.audioOutput.onDacLost = { android.os.Handler(android.os.Looper.getMainLooper()).post { if (::player.isInitialized) player.pause() } }
         // A song's names or cover changed by hand while it plays: the notification and lock
         // screen take them at once. Wakes only when something is edited.
         serviceScope.launch {
             app.musicRepository.songInfoChanged.collect { id ->
+                crossfade?.onSongChanged(id)
                 val item = player.currentMediaItem ?: return@collect
                 if (item.mediaId != id.toString()) return@collect
                 val song = withContext(Dispatchers.IO) { app.musicRepository.getSongById(id) } ?: return@collect
@@ -176,6 +139,7 @@ class MusicService : MediaLibraryService() {
         // showing it. Wakes only when something is removed.
         serviceScope.launch {
             app.musicRepository.songRemoved.collect { id ->
+                crossfade?.onSongChanged(id)
                 val mediaId = id.toString()
                 for (index in player.mediaItemCount - 1 downTo 0) {
                     if (player.getMediaItemAt(index).mediaId == mediaId) player.removeMediaItem(index)
@@ -192,79 +156,20 @@ class MusicService : MediaLibraryService() {
                 try {
                     val steps = 40
                     for (step in 1..steps) {
-                        player.volume = 1f - step / steps.toFloat()
+                        crossfade?.setSleepLevel(1f - step / steps.toFloat())
                         kotlinx.coroutines.delay(SleepTimer.FADE_MS / steps)
                     }
                     player.pause()
                 } finally {
-                    player.volume = 1f
+                    crossfade?.setSleepLevel(1f)
                 }
                 app.sleepTimer.cancel()
             }
         }
-        player.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                if (player.currentMediaItem?.localConfiguration?.uri?.scheme == "quality") {
-                    android.util.Log.i("FlacTransfer", "FLAC playback error: ${error.errorCodeName}")
-                }
-                if (flacUpgrade?.fallback() != true) {
-                    if (skipCutOffSong()) return
-                    refreshExpiredStreamLink(error)
-                    playYouTubeTwin(error)
-                }
-            }
-
-            // The end-of-song advance lives here, in the service, so the queue keeps playing
-            // with the app closed (it used to live only in Now Playing's listener, which goes
-            // away with the app's screen). The app follows along via its transition listener.
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) {
-                    flacUpgrade?.onReady()
-                    // The client that gave this link works here (see NativeStreamResolver).
-                    player.currentMediaItem?.localConfiguration?.uri?.let {
-                        com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.reportPlaybackSuccess(it.toString())
-                    }
-                }
-                if (playbackState == Player.STATE_ENDED) {
-                    SabrSessions.release(player.currentMediaItem?.localConfiguration?.uri)
-                    advanceAfterSongEnded()
-                }
-            }
-
-            override fun onEvents(player: Player, events: Player.Events) {
-                // A SABR song fetches as playback goes: tell it where playback is, and stop it
-                // fetching while paused (see SabrSessions). Only on events - nothing polls.
-                val uri = player.currentMediaItem?.localConfiguration?.uri
-                // The link played before stops fetching, and is kept in the cache if it came whole
-                // (see SabrSessions.leave). An upgrade to FLAC changes the link, not always the song.
-                if (lastSabrUri != uri) {
-                    SabrSessions.leave(lastSabrUri)
-                    if (player.playWhenReady) SabrSessions.enter(uri, player.currentPosition)
-                }
-                lastSabrUri = uri?.takeIf { SabrSessions.handles(it) }
-                if (SabrSessions.handles(uri)) {
-                    if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_POSITION_DISCONTINUITY,
-                            Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
-                        SabrSessions.onPosition(uri, player.currentPosition, player.isPlaying, player.playbackParameters.speed)
-                    }
-                    if (events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
-                        if (player.playWhenReady) SabrSessions.onResume(uri, player.currentPosition)
-                        else SabrSessions.onPause(uri)
-                    }
-                }
-                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
-                        Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_TIMELINE_CHANGED)) {
-                    flacUpgrade?.onPlayerEvent()
-                }
-                if (events.containsAny(
-                        Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
-                        Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY
-                    )
-                ) onPlayerChangedForWidgets()
-            }
-        })
+        player.addListener(playerListener)
         flacUpgrade = FlacUpgradeController(app, player, serviceScope)
         youtubeHistory = YouTubeHistoryReporter(app, player, serviceScope)
+        crossfade = Crossfade(app, serviceScope, crossfadeHost)
         ContextCompat.registerReceiver(
             this, screenReceiver,
             IntentFilter().apply {
@@ -273,14 +178,6 @@ class MusicService : MediaLibraryService() {
                 addAction(Intent.ACTION_USER_PRESENT)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-
-        val queueAwarePlayer = QueueAwareForwardingPlayer(
-            player = player,
-            queueHasNext = { app.playbackQueue.hasNext() },
-            queueHasPrevious = { app.playbackQueue.hasPrevious() },
-            onSeekToNext = { skipTo(app.musicRepository.nextToPlay(app.playbackQueue)) },
-            onSeekToPrevious = { skipTo(app.musicRepository.previousToPlay(app.playbackQueue)) }
         )
 
         val sessionActivity = PendingIntent.getActivity(
@@ -293,10 +190,179 @@ class MusicService : MediaLibraryService() {
         )
 
         mediaSession = MediaLibrarySession.Builder(
-            this, queueAwarePlayer, AutoLibraryCallback(app.musicRepository, app.playbackQueue, serviceScope) { app.discoveryRepository }
+            this, sessionPlayer(player), AutoLibraryCallback(app.musicRepository, app.playbackQueue, serviceScope) { app.discoveryRepository }
         )
             .setSessionActivity(sessionActivity)
             .build()
+    }
+
+    @OptIn(UnstableApi::class)
+    private val playerListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            if (player.currentMediaItem?.localConfiguration?.uri?.scheme == "quality") {
+                android.util.Log.i("FlacTransfer", "FLAC playback error: ${error.errorCodeName}")
+            }
+            if (flacUpgrade?.fallback() != true) {
+                if (skipCutOffSong()) return
+                refreshExpiredStreamLink(error)
+                playYouTubeTwin(error)
+            }
+        }
+
+        // The end-of-song advance lives here, in the service, so the queue keeps playing
+        // with the app closed (it used to live only in Now Playing's listener, which goes
+        // away with the app's screen). The app follows along via its transition listener.
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) onSongReady()
+            if (playbackState == Player.STATE_ENDED) {
+                SabrSessions.release(player.currentMediaItem?.localConfiguration?.uri)
+                advanceAfterSongEnded()
+            }
+        }
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) crossfade?.onSeek()
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            // A SABR song fetches as playback goes: tell it where playback is, and stop it
+            // fetching while paused (see SabrSessions). Only on events - nothing polls.
+            val uri = player.currentMediaItem?.localConfiguration?.uri
+            // The link played before stops fetching, and is kept in the cache if it came whole
+            // (see SabrSessions.leave). An upgrade to FLAC changes the link, not always the song.
+            if (lastSabrUri != uri) {
+                SabrSessions.leave(lastSabrUri)
+                if (player.playWhenReady) SabrSessions.enter(uri, player.currentPosition)
+            }
+            lastSabrUri = uri?.takeIf { SabrSessions.handles(it) }
+            if (SabrSessions.handles(uri)) {
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
+                    SabrSessions.onPosition(uri, player.currentPosition, player.isPlaying, player.playbackParameters.speed)
+                }
+                if (events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
+                    if (player.playWhenReady) SabrSessions.onResume(uri, player.currentPosition)
+                    else SabrSessions.onPause(uri)
+                }
+            }
+            if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_TIMELINE_CHANGED)) {
+                flacUpgrade?.onPlayerEvent()
+            }
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY
+                )
+            ) onPlayerChangedForWidgets()
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_IS_LOADING_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED
+                )
+            ) crossfade?.update()
+        }
+    }
+
+    /** A player with the app's decoders and output. A [standby] one gets ready without being the one
+     * heard (see Crossfade). */
+    @OptIn(UnstableApi::class)
+    private fun createPlayer(standby: Boolean): PlayerVoice {
+        // Float is built in but only offered for an external output that asks for it (see
+        // AudioOutputRouter); the phone speaker keeps 16-bit.
+        val audioOutput = (application as TgMusicApp).audioOutput
+        val output = PlayerOutput(audioOutput, standby)
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
+                                        enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                RoutedAudioSink(
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(true)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build(),
+                    audioOutput, output
+                )
+
+            // The FFmpeg decoder, with the app deciding per source whether it decodes to float.
+            override fun buildAudioRenderers(
+                context: android.content.Context, extensionRendererMode: Int,
+                mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector, enableDecoderFallback: Boolean,
+                audioSink: androidx.media3.exoplayer.audio.AudioSink, eventHandler: android.os.Handler,
+                eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
+                out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>
+            ) {
+                super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+                    audioSink, eventHandler, eventListener, out)
+                val index = out.indexOfFirst { it is androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer }
+                if (index >= 0) out[index] = androidx.media3.decoder.ffmpeg.SourceAwareFfmpegAudioRenderer(
+                    eventHandler, eventListener, audioSink, output)
+            }
+        }
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setEnableAudioTrackPlaybackParams(true)
+
+        val player = ExoPlayer.Builder(this, renderersFactory)
+            .setMediaSourceFactory(mediaSources)
+            .setAudioAttributes(musicAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        // Audio only: a YouTube stream can be a video file (YouTube now often answers with one),
+        // and its picture was decoded in the background for nothing - CPU, battery and heat.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
+            .build()
+        return PlayerVoice(player, output)
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun sessionPlayer(player: Player): Player {
+        val app = application as TgMusicApp
+        return QueueAwareForwardingPlayer(
+            player = player,
+            queueHasNext = { app.playbackQueue.hasNext() },
+            queueHasPrevious = { app.playbackQueue.hasPrevious() },
+            onSeekToNext = { skipTo(app.musicRepository.nextToPlay(app.playbackQueue)) },
+            onSeekToPrevious = { skipTo(app.musicRepository.previousToPlay(app.playbackQueue)) }
+        )
+    }
+
+    @OptIn(UnstableApi::class)
+    private val crossfadeHost = object : Crossfade.Host {
+        override val player: ExoPlayer get() = this@MusicService.player
+        override val changingSong: Boolean get() = this@MusicService.changingSong
+        override fun newStandbyPlayer() = createPlayer(standby = true)
+        override fun mediaItem(song: SongEntity, uri: Uri) = mediaItemOf(song, uri)
+        override fun takeOver(next: PlayerVoice, song: SongEntity) = switchPlayer(next, song)
+    }
+
+    /** Crossfade: [next], which already holds [song], becomes the service's player and starts. The
+     * old one is left playing, without anything listening to it. */
+    @OptIn(UnstableApi::class)
+    private fun switchPlayer(next: PlayerVoice, song: SongEntity) {
+        val old = player
+        val outgoingId = old.currentMediaItem?.mediaId?.toLongOrNull()
+        old.removeListener(playerListener)
+        // It lets go of the audio focus first: the new player asking for it would pause it.
+        old.setAudioAttributes(musicAttributes, false)
+        cacheJob?.cancel()
+        next.output.goLive()
+        player = next.player
+        player.addListener(playerListener)
+        youtubeHistory?.follow(player)
+        flacUpgrade?.follow(player)
+        // Playing before the session sees it, so the service stays in the foreground throughout.
+        player.play()
+        mediaSession?.player = sessionPlayer(player)
+        // It was ready before anyone listened.
+        if (player.playbackState == Player.STATE_READY) onSongReady()
+        serviceScope.launch { afterSongStarted(song, outgoingId) }
+    }
+
+    private fun onSongReady() {
+        flacUpgrade?.onReady()
+        // The client that gave this link works here (see NativeStreamResolver).
+        player.currentMediaItem?.localConfiguration?.uri?.let {
+            com.abn3li.telemusic.data.youtube.stream.NativeStreamResolver.reportPlaybackSuccess(it.toString())
+        }
     }
 
     // Notification / headset / lock screen / Android Auto skips. One at a time: a newer skip
@@ -318,7 +384,12 @@ class MusicService : MediaLibraryService() {
         changingSong = true
         val job = serviceScope.launch { block() }
         skipJob = job
-        job.invokeOnCompletion { if (skipJob === job) changingSong = false }
+        job.invokeOnCompletion {
+            if (skipJob !== job) return@invokeOnCompletion
+            changingSong = false
+            // The crossfade waited for this change; the new song's end is worked out from here.
+            widgetHandler.post { crossfade?.update() }
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -333,6 +404,14 @@ class MusicService : MediaLibraryService() {
     /** Widget next/previous: the same skip the notification buttons do. Main thread only. */
     fun skipToNextFromWidget() = (application as TgMusicApp).let { skipTo(it.musicRepository.nextToPlay(it.playbackQueue)) }
     fun skipToPreviousFromWidget() = (application as TgMusicApp).let { skipTo(it.musicRepository.previousToPlay(it.playbackQueue)) }
+
+    /** The app is changing songs: this one fades out and pauses. False when it should just pause. */
+    @OptIn(UnstableApi::class)
+    fun fadeOutToChange(): Boolean = crossfade?.fadeOutToChange() == true
+
+    /** Returns once that fade is over. */
+    @OptIn(UnstableApi::class)
+    suspend fun awaitFadeOut() { crossfade?.awaitFadeOut() }
 
     private fun skipTo(songId: Long?) {
         if (songId == null) return
@@ -354,6 +433,8 @@ class MusicService : MediaLibraryService() {
         // played from search (the queue is empty then) or an item already replaced.
         val endedId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
         if (endedId != queue.currentSongId()) return
+        // The next song was already loading for a crossfade: it carries on right here.
+        if (crossfade?.continueAfterEnd() == true) return
         startSongChange {
             val before = queue.snapshot()
             var lastTried: Long? = null
@@ -383,14 +464,24 @@ class MusicService : MediaLibraryService() {
         // never came back (see changingSong). The old song stays loaded until the new one
         // replaces it below.
         val outgoingId = player.currentMediaItem?.mediaId?.toLongOrNull()
-        player.pause()
+        if (crossfade?.fadeOutToChange() != true) player.pause()
         cacheJob?.cancel()
 
         val song = withContext(Dispatchers.IO) { repository.getSongById(songId) } ?: return false
         val uri = withContext(Dispatchers.IO) { repository.resolvePlaybackUri(song) } ?: return false
         if (app.playbackQueue.currentSongId() != songId) return false
 
-        val item = MediaItem.Builder()
+        crossfade?.awaitFadeOut()
+        if (app.playbackQueue.currentSongId() != songId) return false
+        player.setMediaItem(mediaItemOf(song, uri), true)
+        player.prepare()
+        player.play()
+        afterSongStarted(song, outgoingId)
+        return true
+    }
+
+    private fun mediaItemOf(song: SongEntity, uri: Uri): MediaItem =
+        MediaItem.Builder()
             .setUri(uri)
             .setMediaId(song.telegramMessageId.toString())
             .setMediaMetadata(
@@ -404,14 +495,14 @@ class MusicService : MediaLibraryService() {
                     .build()
             )
             .build()
-        player.setMediaItem(item, true)
-        player.prepare()
-        player.play()
 
+    /** What follows once [song] is in the player in place of [outgoingId]. */
+    private suspend fun afterSongStarted(song: SongEntity, outgoingId: Long?) {
+        val repository = (application as TgMusicApp).musicRepository
         // The old song's background download stops only now that it's out of the player:
         // cancelling it while still loaded could fail its source and stop the player anyway.
         // (Otherwise every skipped-past stream kept downloading to completion, untracked.)
-        if (outgoingId != null && outgoingId != songId) {
+        if (outgoingId != null && outgoingId != song.telegramMessageId) {
             val outgoing = withContext(Dispatchers.IO) { repository.getSongById(outgoingId) }
             if (outgoing != null && !outgoing.isLocalImport && outgoing.youtubeVideoId == null &&
                 !outgoing.isExplicitDownload && outgoing.localFilePath == null && outgoing.telegramFileId != 0
@@ -421,10 +512,11 @@ class MusicService : MediaLibraryService() {
         }
 
         withContext(Dispatchers.IO) { repository.stampLastPlayed(song) }
+        // Skipped past meanwhile: the poll below belongs to the song playing now.
+        if (player.currentMediaItem?.mediaId != song.telegramMessageId.toString()) return
         if (song.isTelegramSong && song.localFilePath == null) {
             cacheJob = serviceScope.launch(Dispatchers.IO) { repository.markStreamedFileCached(song) }
         }
-        return true
     }
 
     // ---- Home-screen widgets ----
@@ -596,6 +688,8 @@ class MusicService : MediaLibraryService() {
         MusicWidgets.onPlayerChanged(
             this, last.copy(isPlaying = false, positionMs = last.positionNow(), atElapsedMs = SystemClock.elapsedRealtime())
         )
+        crossfade?.close()
+        crossfade = null
         flacUpgrade?.close()
         youtubeHistory?.close()
         serviceScope.cancel()

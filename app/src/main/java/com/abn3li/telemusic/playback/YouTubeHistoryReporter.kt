@@ -27,7 +27,7 @@ import java.security.SecureRandom
  */
 internal class YouTubeHistoryReporter(
     private val app: TgMusicApp,
-    private val player: Player,
+    private var player: Player,
     private val scope: CoroutineScope
 ) : Player.Listener {
     private class Play(val mediaId: String, val instanceId: String?, val accountSession: String?) {
@@ -57,6 +57,15 @@ internal class YouTubeHistoryReporter(
     private var ended = false
 
     init { player.addListener(this) }
+
+    /** Crossfade: another player carries on, with the next song. */
+    fun follow(next: Player) {
+        player.removeListener(this)
+        player = next
+        ended = false
+        next.addListener(this)
+        update()
+    }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         val restart = ended || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT

@@ -34,7 +34,7 @@ class TgMusicApp : Application(), ImageLoaderFactory {
     val addons by lazy { com.abn3li.telemusic.data.addons.AddonRepository(this) }
     internal val flacCache by lazy { com.abn3li.telemusic.data.quality.FlacCache(java.io.File(filesDir, "flac_cache")) }
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    val audioOutput by lazy { com.abn3li.telemusic.playback.AudioOutputRouter(this, settingsStore.audioOutput) }
+    val audioOutput by lazy { com.abn3li.telemusic.playback.AudioOutputRouter(this, settingsStore.audioOutput, settingsStore.equalizers) }
     val youtubeAudioCache by lazy { com.abn3li.telemusic.playback.YouTubeAudioCache(this) }
     val animatedCovers by lazy { com.abn3li.telemusic.data.animatedcover.AnimatedCoverRepository(this) }
     val sleepTimer = com.abn3li.telemusic.playback.SleepTimer()

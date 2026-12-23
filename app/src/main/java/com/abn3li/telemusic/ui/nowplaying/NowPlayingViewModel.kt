@@ -750,13 +750,13 @@ class NowPlayingViewModel(
 
     fun nextSong() {
         val id = repository.nextToPlay(queue) ?: return nothingKept()
-        loadCurrentQueuePosition(songIdOverride = id)
+        loadCurrentQueuePosition(songIdOverride = id, skipping = true)
         refreshQueue()
     }
 
     fun previousSong() {
         val id = repository.previousToPlay(queue) ?: return nothingKept()
-        loadCurrentQueuePosition(songIdOverride = id)
+        loadCurrentQueuePosition(songIdOverride = id, skipping = true)
         refreshQueue()
     }
 
@@ -822,13 +822,14 @@ class NowPlayingViewModel(
         }
     }
 
-    private fun loadCurrentQueuePosition(songIdOverride: Long? = null) {
+    private fun loadCurrentQueuePosition(songIdOverride: Long? = null, skipping: Boolean = false) {
         loadJob?.cancel()
         cancelLyricsFetch()
         // Silence whatever was playing right away, before any slow work (YouTube stream
         // resolution, Telegram prebuffer wait). Pause, not stop: a stopped (idle) player makes
-        // Media3 take the system notification down until the next song starts.
-        playbackController.pause()
+        // Media3 take the system notification down until the next song starts. With Crossfade on, Next
+        // and Previous fade it out first, while the next song is looked up.
+        if (!skipping || com.abn3li.telemusic.playback.MusicService.running?.fadeOutToChange() != true) playbackController.pause()
 
         // The song being navigated AWAY from - if it was still mid-stream (no localFilePath yet,
         // so markStreamedFileCached's poll never caught it finishing), tell TDLib to actually
@@ -950,6 +951,7 @@ class NowPlayingViewModel(
                     durationMs = ((freshSong?.durationSeconds ?: song.durationSeconds) * 1000L).takeIf { it > 0 } ?: _uiState.value.durationMs
                 )
             }
+            com.abn3li.telemusic.playback.MusicService.running?.awaitFadeOut()
             playbackController.playUri(uri, song.telegramMessageId, song.title, song.artist, song.displayArtwork)
         } else {
             val reason = (resolution as? PlaybackResolution.Unplayable)?.reason ?: "it isn't available"
@@ -991,7 +993,9 @@ class NowPlayingViewModel(
         tickerJob?.cancel()
         tickerJob = viewModelScope.launch {
             while (true) {
-                val pos = playbackController.currentPositionMs()
+                // While the next song loads, the player may still be on the one before (fading out).
+                val loading = _uiState.value.loadingSongId != null && playbackController.currentSongId() != _uiState.value.song?.telegramMessageId
+                val pos = if (loading) _uiState.value.currentPositionMs else playbackController.currentPositionMs()
                 val sampledAt = System.nanoTime()
                 val playing = playbackController.isPlaying()
                 val knownDurationMs = _uiState.value.song?.durationSeconds?.takeIf { it > 0 }?.times(1000L)

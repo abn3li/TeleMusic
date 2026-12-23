@@ -55,6 +55,18 @@ data class AudioOutputSettings(
     val floatOutput: Boolean = false
 )
 
+/** How one song leads into the next. Off by default. */
+data class CrossfadeSettings(
+    val enabled: Boolean = false,
+    val seconds: Int = 5,
+    // A short fade on Next and Previous.
+    val onSkip: Boolean = true,
+    // Songs of one album follow each other as they were made to.
+    val keepAlbums: Boolean = true
+) {
+    companion object { val LENGTHS = 1..12 }
+}
+
 enum class DnsResolver(
     val displayName: String,
     val source: String,
@@ -389,6 +401,37 @@ class AppSettingsStore(context: Context) {
         _audioOutput.value = updated
     }
 
+    private val _crossfade = MutableStateFlow(CrossfadeSettings(
+        enabled = prefs.getBoolean(KEY_CROSSFADE, false),
+        seconds = prefs.getInt(KEY_CROSSFADE_SECONDS, 5).coerceIn(CrossfadeSettings.LENGTHS),
+        onSkip = prefs.getBoolean(KEY_CROSSFADE_SKIP, true),
+        keepAlbums = prefs.getBoolean(KEY_CROSSFADE_ALBUMS, true)
+    ))
+    val crossfade: StateFlow<CrossfadeSettings> = _crossfade
+
+    fun updateCrossfade(transform: (CrossfadeSettings) -> CrossfadeSettings) {
+        val updated = transform(_crossfade.value)
+        prefs.edit().putBoolean(KEY_CROSSFADE, updated.enabled)
+            .putInt(KEY_CROSSFADE_SECONDS, updated.seconds)
+            .putBoolean(KEY_CROSSFADE_SKIP, updated.onSkip)
+            .putBoolean(KEY_CROSSFADE_ALBUMS, updated.keepAlbums).apply()
+        _crossfade.value = updated
+    }
+
+    // Each output (the speaker, one pair of headphones, a DAC) keeps its own sound.
+    private val _equalizers = MutableStateFlow(
+        prefs.all.entries.filter { it.key.startsWith(KEY_EQUALIZER) }
+            .associate { it.key.removePrefix(KEY_EQUALIZER) to EqualizerSettings.decode(it.value.toString()) }
+    )
+    val equalizers: StateFlow<Map<String, EqualizerSettings>> = _equalizers
+
+    /** Heard at once; [save] can wait until the finger lifts. */
+    fun updateEqualizer(output: String, save: Boolean = true, transform: (EqualizerSettings) -> EqualizerSettings) {
+        val updated = transform(_equalizers.value[output] ?: EqualizerSettings())
+        if (save) prefs.edit().putString(KEY_EQUALIZER + output, updated.encode()).apply()
+        _equalizers.value = _equalizers.value + (output to updated)
+    }
+
     private val _homeFeeds = MutableStateFlow(HomeFeeds(
         telegram = prefs.getBoolean(KEY_HOME_TELEGRAM, true),
         youtube = prefs.getBoolean(KEY_HOME_YOUTUBE, true)
@@ -465,6 +508,11 @@ class AppSettingsStore(context: Context) {
         private const val KEY_HOME_TELEGRAM = "home_feed_telegram"
         private const val KEY_HOME_YOUTUBE = "home_feed_youtube"
         private const val KEY_BIT_PERFECT = "audio_bit_perfect_mode"
+        private const val KEY_EQUALIZER = "equalizer:"
+        private const val KEY_CROSSFADE = "crossfade"
+        private const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
+        private const val KEY_CROSSFADE_SKIP = "crossfade_skip"
+        private const val KEY_CROSSFADE_ALBUMS = "crossfade_albums"
         private const val KEY_FLOAT_OUTPUT = "audio_float_output"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LYRICS_BLUR = "player_lyrics_blur"

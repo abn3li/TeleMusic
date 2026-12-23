@@ -56,6 +56,7 @@ internal fun SignalPathView(path: SignalPath?) {
             path.exact == false -> "Not exact · something changed the sound" to Step.WARN
             bitPerfectRoute && path.lossless -> "Bit-perfect" to Step.OK
             bitPerfectRoute -> "Unchanged after decoding · lossy source" to Step.NEUTRAL
+            path.equalizer != null -> "Changed by the equalizer" to Step.WARN
             path.mixerRateHz != null -> "Android may resample" to Step.WARN
             !path.lossless -> "Lossy source · normal path" to Step.NEUTRAL
             else -> "Android mixer" to Step.NEUTRAL
@@ -92,6 +93,7 @@ internal fun SignalPathView(path: SignalPath?) {
         ) {
             PathNode(SmallIcons.Note, "Source", path.source, path.sourceDetail, if (path.lossless) Step.OK else Step.NEUTRAL)
             PathNode(SmallIcons.Quality, "Decoded", path.decoded, null, if (clean) Step.OK else Step.NEUTRAL)
+            if (path.equalizer != null) PathNode(SmallIcons.Sliders, "Equalizer", path.equalizer, null, Step.WARN, note = "Changes the sound")
             PathNode(routeIcon, "Path", path.route.label, routeDetail, routeStep, note = routeNote)
             PathNode(SmallIcons.Headphones, "Output", path.output, path.outputDetail, routeStep, last = true)
         }

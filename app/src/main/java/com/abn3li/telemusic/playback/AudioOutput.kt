@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.audio.AudioOffloadSupport
 import androidx.media3.exoplayer.audio.AudioSink
 import com.abn3li.telemusic.data.settings.AudioOutputSettings
 import com.abn3li.telemusic.data.settings.BitPerfectMode
+import com.abn3li.telemusic.data.settings.EqualizerSettings
 import com.abn3li.telemusic.playback.bitperfect.ExclusiveAudioSink
 import com.abn3li.telemusic.playback.bitperfect.ExclusiveOpener
 import com.abn3li.telemusic.playback.bitperfect.NativeBitPerfect
@@ -68,12 +69,17 @@ data class SignalPath(
     val exact: Boolean?,
     /** The song's own bit depth (the decoded one when the file doesn't say) and rate, for the big readout. */
     val bits: Int,
-    val rateHz: Int
+    val rateHz: Int,
+    /** The equalizer's sound by name, while it's changing the song. */
+    val equalizer: String? = null
 ) {
     enum class Route(val label: String) {
         MIXER("Android Mixer"), ANDROID_BIT_PERFECT("Android Bit-Perfect"), DIRECT("Direct Driver"), EXCLUSIVE("Exclusive")
     }
 }
+
+/** An output as the equalizer remembers it: [key] is what its sound is saved under. */
+data class EqualizerOutput(val key: String, val name: String)
 
 /**
  * Knows which output the music goes to and how to feed it.
@@ -89,8 +95,11 @@ data class SignalPath(
  * Whenever a mode can't play a song exactly, that song plays the normal way.
  */
 @UnstableApi
-class AudioOutputRouter(private val context: Context, private val settings: StateFlow<AudioOutputSettings>) :
-    androidx.media3.decoder.ffmpeg.SourceAwareFfmpegAudioRenderer.SourcePolicy {
+class AudioOutputRouter(
+    private val context: Context,
+    private val settings: StateFlow<AudioOutputSettings>,
+    private val equalizers: StateFlow<Map<String, EqualizerSettings>>
+) {
 
     enum class Kind(val label: String) { PHONE("Phone"), USB("USB DAC"), WIRED("Wired"), BLUETOOTH("Bluetooth") }
 
@@ -106,7 +115,6 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
     @Volatile private var bitPerfectFormat: AudioFormat? = null
 
     // The song being played: its source (from the decoder) and how it left the app.
-    @Volatile private var pendingSource: Format? = null
     @Volatile private var songSource: Format? = null
     @Volatile private var songFormat: Format? = null
     @Volatile private var songRoute = SignalPath.Route.MIXER
@@ -124,6 +132,10 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
     private val _status = MutableStateFlow<String?>(null)
     /** One line for Song Info, e.g. "USB DAC · Direct · 24-bit / 96 kHz". */
     val status: StateFlow<String?> = _status
+
+    private val _equalizerOutput = MutableStateFlow(EqualizerOutput("phone", "Phone Speaker"))
+    /** Whose sound the equalizer uses now; changes as outputs are plugged in and out. */
+    val equalizerOutput: StateFlow<EqualizerOutput> = _equalizerOutput
 
     /** Set by the service: pause when the device the app drives goes away, like unplugging headphones. */
     @Volatile var onDacLost: (() -> Unit)? = null
@@ -184,6 +196,10 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
         wired = wiredOut
         usbOut = usb
         kind = pickedKind
+        _equalizerOutput.value = if (picked == null) EqualizerOutput("phone", "Phone Speaker") else {
+            val name = deviceName(picked)
+            EqualizerOutput("${pickedKind.name.lowercase(Locale.US)}:$name", if (name == "Wired") "Wired Headphones" else name)
+        }
         if (usb != null) normalHoldUntil = 0L  // Android has the DAC again
         // A DAC plugged in while the direct driver is chosen: ask for it now, so the next song can use it.
         if (settings.value.bitPerfect == BitPerfectMode.USB_DIRECT && usbSession == null) usbDac()?.let { requestPermission(it) }
@@ -192,10 +208,8 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
 
     // ---------- decoder policy ----------
 
-    override fun onDecoderInput(input: Format) { pendingSource = input }
-
     /** Float only where it carries something 16-bit can't: hi-res lossless sources. */
-    override fun allowFloat(input: Format): Boolean = isLossless(input) && sourceBits(input).let { it == null || it > 16 }
+    fun allowFloat(input: Format): Boolean = isLossless(input) && sourceBits(input).let { it == null || it > 16 }
 
     /** A lossless source's bit depth, when it can be told. */
     private fun sourceBits(format: Format?): Int? = if (format == null) null else when {
@@ -210,8 +224,23 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
 
     private fun isLossless(format: Format?) = format?.sampleMimeType in LOSSLESS
 
-    /** Takes the source recorded for the song now being configured (null if another decoder ran). */
-    internal fun takeSource(): Format? = pendingSource.also { pendingSource = null; songSource = it }
+    /** The source of the song now being configured (null if another decoder ran). */
+    internal fun onSongSource(source: Format?) { songSource = source }
+
+    // ---------- equalizer ----------
+
+    /** Whether the output in use is one the bit-perfect mode covers: songs play unchanged there, so
+     * the equalizer and crossfade rest. */
+    fun bitPerfectInUse(): Boolean = when (settings.value.bitPerfect) {
+        BitPerfectMode.OFF -> false
+        BitPerfectMode.USB_ANDROID -> kind == Kind.USB
+        BitPerfectMode.USB_DIRECT -> usbSession != null || kind == Kind.USB
+        BitPerfectMode.DAP_EXCLUSIVE -> kind == Kind.USB || kind == Kind.WIRED
+    }
+
+    /** The sound to give what's playing; asked for with every buffer, so a change is heard right away. */
+    internal fun equalizer(): EqualizerSettings? =
+        if (bitPerfectInUse()) null else equalizers.value[_equalizerOutput.value.key]
 
     // ---------- choosing ----------
 
@@ -487,7 +516,8 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
             mixerRateHz = mixerRate,
             exact = exact,
             bits = sourceBits(source) ?: sourceBits(format) ?: 16,
-            rateHz = sourceRate
+            rateHz = sourceRate,
+            equalizer = if (route == SignalPath.Route.MIXER) equalizer()?.takeIf { it.changesSound }?.label else null
         )
     }
 
@@ -565,15 +595,60 @@ class AudioOutputRouter(private val context: Context, private val settings: Stat
 }
 
 /**
+ * One player's place at the output. While crossfading there are two players: the one getting ready
+ * stands by, and what it loads isn't shown as playing until it takes over.
+ */
+@UnstableApi
+internal class PlayerOutput(private val router: AudioOutputRouter, private var standby: Boolean) :
+    androidx.media3.decoder.ffmpeg.SourceAwareFfmpegAudioRenderer.SourcePolicy {
+    @Volatile private var pendingSource: Format? = null
+    // What a standby player has set up, told to the router once it's the one heard.
+    private var held: Pair<Format?, Format?>? = null
+    var exclusive: ExclusiveAudioSink? = null
+        set(value) { field = value; if (!standby) router.exclusiveSink = value }
+
+    override fun onDecoderInput(input: Format) { pendingSource = input }
+    override fun allowFloat(input: Format): Boolean = router.allowFloat(input)
+
+    /** A song's source as it's configured; null [source] if another decoder ran. */
+    fun takeSource(): Format? = pendingSource.also { pendingSource = null }
+
+    @Synchronized fun isStandby() = standby
+
+    /** A song goes the normal way; [format] is null when it isn't plain audio samples. */
+    @Synchronized
+    fun onNormalSong(source: Format?, format: Format?) {
+        if (standby) { held = source to format; return }
+        router.onSongSource(source)
+        if (format != null) router.onSongFormat(format)
+    }
+
+    /** This player is the one heard now. */
+    @Synchronized
+    fun goLive() {
+        if (!standby) return
+        standby = false
+        router.exclusiveSink = exclusive
+        held?.let { (source, format) -> onNormalSong(source, format) }
+        held = null
+    }
+}
+
+/**
  * The player's audio sink. Each song goes either to Android's normal sink (with float only where
  * the router allows it) or to the exclusive sink, chosen when the song's format is set.
  */
 @UnstableApi
-internal class RoutedAudioSink(private val normal: AudioSink, private val router: AudioOutputRouter) : AudioSink {
+internal class RoutedAudioSink(
+    private val normal: AudioSink,
+    private val router: AudioOutputRouter,
+    private val output: PlayerOutput
+) : AudioSink {
     private val exclusive = ExclusiveAudioSink(object : ExclusiveOpener {
         override fun open(format: Format) = router.openExclusive(format)
         override fun onIdleRelease() = router.onIdleRelease()
-    }).also { router.exclusiveSink = it }
+    }).also { output.exclusive = it }
+    private val equalizer = Equalizer(router::equalizer)
     private var active: AudioSink = normal
     private var lastConfig: Triple<Format, Int, IntArray?>? = null
     private val both get() = listOf(normal, exclusive)
@@ -595,14 +670,18 @@ internal class RoutedAudioSink(private val normal: AudioSink, private val router
 
     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
         lastConfig = Triple(inputFormat, specifiedBufferSize, outputChannels)
-        val source = router.takeSource()
-        if (router.exclusiveWanted(source) && exclusive.tryConfigure(inputFormat)) {
-            if (active !== exclusive) { normal.reset(); active = exclusive }
+        val source = output.takeSource()
+        // An exclusive output takes one player at a time, never one still getting ready.
+        val live = !output.isStandby()
+        if (live) router.onSongSource(source)
+        if (live && router.exclusiveWanted(source) && exclusive.tryConfigure(inputFormat)) {
+            if (active !== exclusive) { normal.reset(); equalizer.flush(); active = exclusive }
             router.onExclusiveSong(inputFormat)
             return
         }
         if (active !== normal) { exclusive.reset(); active = normal }
-        if (MimeTypes.AUDIO_RAW == inputFormat.sampleMimeType) router.onSongFormat(inputFormat)
+        output.onNormalSong(source, inputFormat.takeIf { MimeTypes.AUDIO_RAW == it.sampleMimeType })
+        equalizer.configure(inputFormat)
         normal.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
 
@@ -615,12 +694,14 @@ internal class RoutedAudioSink(private val normal: AudioSink, private val router
             exclusive.reset()
             active = normal
             if (MimeTypes.AUDIO_RAW == format.sampleMimeType) router.onSongFormat(format)
+            equalizer.configure(format)
             normal.configure(format, size, channels)
         }
         // Straight after the direct driver let the DAC go: wait until Android has it again, so
         // nothing meant for the DAC starts on the phone speaker (bounded, a few seconds at most).
         if (active === normal && router.normalOutputPending()) return false
-        return active.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        if (active !== normal) return active.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        return equalizer.feed(buffer) { normal.handleBuffer(it, presentationTimeUs, encodedAccessUnitCount) }
     }
     override fun playToEndOfStream() = active.playToEndOfStream()
     override fun isEnded() = active.isEnded()
@@ -641,7 +722,7 @@ internal class RoutedAudioSink(private val normal: AudioSink, private val router
     override fun setOffloadDelayPadding(delayInFrames: Int, paddingInFrames: Int) = normal.setOffloadDelayPadding(delayInFrames, paddingInFrames)
     override fun setVolume(volume: Float) = both.forEach { it.setVolume(volume) }
     override fun pause() = both.forEach { it.pause() }
-    override fun flush() = both.forEach { it.flush() }
-    override fun reset() = both.forEach { it.reset() }
+    override fun flush() { equalizer.flush(); both.forEach { it.flush() } }
+    override fun reset() { equalizer.flush(); both.forEach { it.reset() } }
     override fun release() = both.forEach { it.release() }
 }

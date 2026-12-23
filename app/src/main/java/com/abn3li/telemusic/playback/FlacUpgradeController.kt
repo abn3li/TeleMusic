@@ -18,7 +18,7 @@ import java.util.UUID
 /** One search per played item, owned by the service so background playback behaves the same. */
 internal class FlacUpgradeController(
     private val app: TgMusicApp,
-    private val player: ExoPlayer,
+    private var player: ExoPlayer,
     private val scope: CoroutineScope
 ) {
     private val store get() = app.flacUpgradeStore
@@ -102,6 +102,12 @@ internal class FlacUpgradeController(
         stopRequest()
         attempted = null
         lastSkip = null
+        onPlayerEvent()
+    }
+
+    /** Crossfade: another player carries on, with the next song. */
+    fun follow(next: ExoPlayer) {
+        player = next
         onPlayerEvent()
     }
 

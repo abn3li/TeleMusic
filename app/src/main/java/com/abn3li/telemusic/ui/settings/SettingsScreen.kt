@@ -509,8 +509,21 @@ fun SettingsScreen(
                 item("audio") {
                     Spacer(Modifier.height(8.dp))
                     NowPlayingOutput()
+                    SoundSettingsGroup(onOpenEqualizer = { openPage(SettingsPage.EQUALIZER) }, onOpenCrossfade = { openPage(SettingsPage.CROSSFADE) })
                     AudioOutputSettingsGroup(onOpenBitPerfect = { openPage(SettingsPage.BIT_PERFECT) })
                     YouTubeQualitySettingsGroup()
+                }
+            }
+            SettingsPage.EQUALIZER -> LargeTitleList(title = "Equalizer", onBack = ::closePage, grouped = true, titleInBar = true) {
+                item("equalizer") {
+                    Spacer(Modifier.height(8.dp))
+                    EqualizerContent()
+                }
+            }
+            SettingsPage.CROSSFADE -> LargeTitleList(title = "Crossfade", onBack = ::closePage, grouped = true, titleInBar = true) {
+                item("crossfade") {
+                    Spacer(Modifier.height(8.dp))
+                    CrossfadeContent()
                 }
             }
             SettingsPage.BIT_PERFECT -> LargeTitleList(title = "Bit-Perfect", onBack = ::closePage, grouped = true, titleInBar = true) {
@@ -881,7 +894,7 @@ private fun LinkRow(title: String, value: String, icon: androidx.compose.ui.grap
 /** Pages opened over Settings, each its own large-title list. */
 private enum class SettingsPage {
     // Sections, opened from Settings.
-    SYNC, BACKUP, HOME, APPEARANCE, PLAYER, LYRICS, AUDIO, BIT_PERFECT, LIBRARY, STORAGE, CONNECTION, ABOUT, ADDONS,
+    SYNC, BACKUP, HOME, APPEARANCE, PLAYER, LYRICS, AUDIO, EQUALIZER, CROSSFADE, BIT_PERFECT, LIBRARY, STORAGE, CONNECTION, ABOUT, ADDONS,
     // Lists and accounts, opened from a section or from Settings.
     LYRICS_SOURCES, TRANSLATE_TO, CACHE_LIMIT, DNS, TELEGRAM, SPOTIFY
 }
