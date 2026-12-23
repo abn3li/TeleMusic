@@ -72,6 +72,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -231,7 +232,7 @@ fun PlayerSheetOverlay(
     // flick decides by its direction and anything slower by which half it was left in.
     val density = LocalDensity.current
     val flick = with(density) { 400.dp.toPx() }
-    val pull = remember { PlayerPull() }
+    val pull = remember { PlayerPull(still = flick / 4f) }
     SideEffect {
         transition.dragBy = { dy, atMs ->
             pull.add(dy, atMs)
@@ -337,9 +338,11 @@ fun PlayerSheetOverlay(
             transition.coverHeightPx.takeIf { it > 0f }?.toDp() ?: (maxWidth * 1.22f)
         }
         // Lyrics and Queue: the small cover's place in the player (below the grabber).
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val thumbnail = with(density) {
-            Rect(Offset(ThumbnailLeft.toPx(), (statusBar + GrabberHeight + ThumbnailTop).toPx()),
-                Size(ThumbnailSide.toPx(), ThumbnailSide.toPx()))
+            val side = ThumbnailSide.toPx()
+            val left = if (rtl) constraints.maxWidth - ThumbnailLeft.toPx() - side else ThumbnailLeft.toPx()
+            Rect(Offset(left, (statusBar + GrabberHeight + ThumbnailTop).toPx()), Size(side, side))
         }
         val thumbnailCorner = with(density) { ThumbnailCorner.toPx() }
         // Where the cover is within the panel, this frame.
@@ -352,7 +355,8 @@ fun PlayerSheetOverlay(
             // hanging low in it.
             val rise = if (big) a + (1f - a) * a * 0.25f else a
             val mini = transition.miniBounds
-            val left = lerpFloat(mini.left + miniArtLeft, target.left, a)
+            val miniLeft = if (rtl) mini.right - miniArtLeft - miniArtSide else mini.left + miniArtLeft
+            val left = lerpFloat(miniLeft, target.left, a)
             val top = lerpFloat(mini.top + (mini.height - miniArtSide) / 2f - transition.panel(e).top, target.top, rise)
                 .coerceAtLeast(0f)
             return Rect(Offset(left, top),
@@ -465,8 +469,9 @@ private val ThumbnailLeft = 26.dp
 private val ThumbnailTop = 10.dp
 private val ThumbnailCorner = 7.dp
 
-/** One pull of the player by a finger. */
-private class PlayerPull {
+/** One pull of the player by a finger. Slower than [still] (pixels a second), it lifted without
+ * going anywhere. */
+private class PlayerPull(private val still: Float) {
     private val tracker = VelocityTracker()
     private var startedAt = -1L
     private var lastAt = 0L
@@ -481,14 +486,16 @@ private class PlayerPull {
     }
 
     /** Lets go: its speed in pixels a second (down positive) as the finger lifted, or over the
-     * whole pull if that was faster - a short quick flick can lift with no speed at its end. */
+     * whole pull if that was faster - a short quick flick can lift with no speed at its end. A
+     * finger that turned back goes by where it was heading last. */
     fun finish(): Float {
         val seconds = (lastAt - startedAt) / 1000f
         val average = if (startedAt >= 0L && seconds > 0f) moved / seconds else 0f
         val lifting = if (startedAt >= 0L) tracker.calculateVelocity().y else 0f
         startedAt = -1L
         moved = 0f
-        return if (abs(average) > abs(lifting)) average else lifting
+        val turnedBack = average * lifting < 0f && abs(lifting) >= still
+        return if (abs(average) > abs(lifting) && !turnedBack) average else lifting
     }
 }
 

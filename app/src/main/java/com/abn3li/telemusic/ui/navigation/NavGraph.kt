@@ -567,9 +567,9 @@ fun TgMusicNavGraph(navController: NavHostController = rememberNavController()) 
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.4f)))))
         // The page darkens as the player grows over it, and takes no taps meanwhile (they would
         // land on the page and the faded tabs around the card).
-        val playerMoving by remember { derivedStateOf { playerTransition.moving() } }
+        val pageCovered by remember { derivedStateOf { playerTransition.coversPage() } }
         Box(Modifier.fillMaxSize()
-            .then(if (playerMoving) Modifier.pointerInput(Unit) {
+            .then(if (pageCovered) Modifier.pointerInput(Unit) {
                 awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
             } else Modifier)
             .drawBehind {

@@ -49,6 +49,10 @@ class PlayerTransition {
     /** Between the mini player and fully open. */
     fun moving(): Boolean = expansion.value.let { it > 0f && it < 1f }
 
+    /** The page behind takes no touches. Closing, it has them back as soon as the player looks
+     * closed: the movement's last few pixels take almost as long as the rest of it. */
+    fun coversPage(): Boolean = moving() && (expansion.value > LOOKS_CLOSED || expansion.targetValue > 0f)
+
     /** The flying cover is on its way: both players' own covers stand aside for it. */
     fun coverFlying(): Boolean = moving() && coverReady
 
@@ -102,6 +106,7 @@ class PlayerTransition {
         /** From here up the mini player's row is gone and the player is drawn over the dock. */
         const val ROW_GONE = 0.2f
         private const val WIDE_AT = 0.8f
+        private const val LOOKS_CLOSED = 0.03f
     }
 }
 
