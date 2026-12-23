@@ -160,6 +160,16 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE telegramFileId != 0")
     fun observeTelegramSongs(): Flow<List<SongEntity>>
 
+    /** Songs that play from Telegram only (see [isTelegramSong]). */
+    @Query("SELECT * FROM songs WHERE telegramFileId != 0 AND youtubeVideoId IS NULL AND addonId IS NULL AND isLocalImport = 0")
+    suspend fun getTelegramOnlySongs(): List<SongEntity>
+
+    @Query("SELECT COUNT(*) FROM songs WHERE telegramFileId != 0 AND youtubeVideoId IS NULL AND addonId IS NULL AND isLocalImport = 0")
+    suspend fun countTelegramOnlySongs(): Int
+
+    @Query("SELECT * FROM songs WHERE telegramFileId != 0 AND localFilePath IS NOT NULL AND localFilePath NOT LIKE 'content:%'")
+    suspend fun getTelegramSongsWithFile(): List<SongEntity>
+
     /** The covers of the newest Telegram songs, one per artwork, for that list's own cover. */
     @Query(
         """

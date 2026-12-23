@@ -201,6 +201,48 @@ class TgMusicApp : Application(), ImageLoaderFactory {
         }
     }
 
+    private val _telegramLoggingOut = MutableStateFlow(false)
+    val telegramLoggingOut: StateFlow<Boolean> = _telegramLoggingOut
+
+    /**
+     * Logs out of Telegram on Telegram's side and wipes the session here, so it can't be silently
+     * restored. Downloaded songs stay; the others leave the library when [removeSongs]. Runs on its
+     * own, whatever screen is open. Null when a log out is already running.
+     */
+    fun logOutOfTelegram(removeSongs: Boolean): Job? {
+        if (!_telegramLoggingOut.compareAndSet(expect = false, update = true)) return null
+        return appScope.launch(Dispatchers.IO) {
+            try {
+                // Left running, it would put songs back after they were taken out.
+                com.abn3li.telemusic.sync.SyncService.stop()
+                musicRepository.moveDownloadsOutOfTelegram()
+                val result = tdlibManager.logOut()
+                credentialsStore.clear()
+                musicRepository.forgetTelegramSession()
+                if (removeSongs) {
+                    val removed = musicRepository.removeTelegramSongs()
+                    withContext(Dispatchers.Main) {
+                        if (playbackController.currentSongId() in removed) playbackController.clear()
+                        if (removed.isNotEmpty()) playbackQueue.removeAll(removed)
+                    }
+                }
+                // Only a logout that didn't fully happen says anything.
+                val problem = when {
+                    !result.sessionEnded -> "Logged out on this phone, but Telegram couldn't be reached to end the session. To be sure, remove it in Telegram > Settings > Devices."
+                    !result.localDataRemoved -> "Logged out, but some Telegram files couldn't be deleted from this phone. Reset Library or reinstalling removes them."
+                    else -> null
+                }
+                problem?.let { com.abn3li.telemusic.ui.message.AppMessages.show(this@TgMusicApp, it, long = true) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.e("TgMusicApp", "log out failed", e)
+                com.abn3li.telemusic.ui.message.AppMessages.show(this@TgMusicApp, "Couldn't finish logging out. Try again.", long = true)
+            } finally {
+                _telegramLoggingOut.value = false
+            }
+        }
+    }
+
     private fun startTelegram() = tdlibManager.start(
         apiId = credentialsStore.getApiId(),
         apiHash = credentialsStore.getApiHash(),

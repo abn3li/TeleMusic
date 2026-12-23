@@ -80,6 +80,7 @@ class SyncService : Service() {
                 stopSelf()
             }
         }
+        running = syncJob
         return START_NOT_STICKY
     }
 
@@ -108,6 +109,7 @@ class SyncService : Service() {
         private const val CHANNEL_ID = "sync_channel"
         private const val NOTIFICATION_ID = 42
         private const val EXTRA_CHAT_ID = "chat_id"
+        private const val STOP_WAIT_MS = 10_000L
 
         private val _progress = MutableStateFlow("")
         val progress: StateFlow<String> = _progress.asStateFlow()
@@ -117,6 +119,15 @@ class SyncService : Service() {
 
         // Songs picked on a chat's page, handed to the next start for that chat.
         @Volatile private var pendingPicked: Pair<Long, List<com.abn3li.telemusic.data.telegram.TelegramAudioMessage>>? = null
+
+        @Volatile private var running: kotlinx.coroutines.Job? = null
+
+        /** Ends a sync that's under way, and waits for it to have written its last song. */
+        suspend fun stop() {
+            val job = running ?: return
+            job.cancel()
+            kotlinx.coroutines.withTimeoutOrNull(STOP_WAIT_MS) { job.join() }
+        }
 
         /** Adds only [songs] from [chatId]. */
         fun startPicked(context: Context, chatId: Long, songs: List<com.abn3li.telemusic.data.telegram.TelegramAudioMessage>) {

@@ -224,7 +224,7 @@ fun SettingsScreen(
     var showClearCacheConfirm by remember { mutableStateOf(false) }
     var showClearLibraryConfirm by remember { mutableStateOf(false) }
     var storageActionStatus by remember { mutableStateOf<String?>(null) }
-    var showLogoutConfirm by remember { mutableStateOf(false) }
+    val telegramLogOut = rememberTelegramLogOut(onLoggedOut)
 
     val updateChecker = remember { UpdateChecker() }
     var isCheckingUpdate by remember { mutableStateOf(false) }
@@ -633,7 +633,8 @@ fun SettingsScreen(
                     item("telegram_account") {
                         Spacer(Modifier.height(24.dp))
                         GroupCard {
-                            GroupActionRow("Log Out of Telegram", color = DestructiveRed) { showLogoutConfirm = true }
+                            val loggingOut by app.telegramLoggingOut.collectAsState()
+                            GroupActionRow(if (loggingOut) "Logging Out…" else "Log Out of Telegram", color = DestructiveRed, loading = loggingOut, onClick = telegramLogOut::ask)
                         }
                     }
                 }
@@ -771,33 +772,7 @@ fun SettingsScreen(
         )
     }
 
-    if (showLogoutConfirm) {
-        AppAlert(
-            title = "Log Out?",
-            message = "This clears your saved Telegram credentials from this device. You'll need to enter your API credentials again to sign back in.",
-            onDismiss = { showLogoutConfirm = false },
-            actions = listOf(
-                AlertAction("Cancel", bold = true) { showLogoutConfirm = false },
-                AlertAction("Log Out", destructive = true) {
-                    showLogoutConfirm = false
-                    scope.launch {
-                        // A real logout (TdApi.LogOut + wiping the local session), not just a
-                        // disconnect - otherwise the old session could be silently restored.
-                        val result = app.tdlibManager.logOut()
-                        app.credentialsStore.clear()
-                        // Only a logout that didn't fully happen says anything.
-                        val problem = when {
-                            !result.sessionEnded -> "Logged out on this phone, but Telegram couldn't be reached to end the session. To be sure, remove it in Telegram > Settings > Devices."
-                            !result.localDataRemoved -> "Logged out, but some Telegram files couldn't be deleted from this phone. Reset Library or reinstalling removes them."
-                            else -> null
-                        }
-                        problem?.let { AppMessages.show(context, it, long = true) }
-                        onLoggedOut()
-                    }
-                }
-            )
-        )
-    }
+    telegramLogOut.Alert()
 
     availableUpdate?.let { update ->
         com.abn3li.telemusic.ui.update.UpdateDialog(

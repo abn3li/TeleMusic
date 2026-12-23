@@ -2179,6 +2179,65 @@ class MusicRepository(
         songRemoved.tryEmit(song.telegramMessageId)
     }
 
+    // ---- Logging out of Telegram ----
+
+    suspend fun telegramSongCount(): Int = songDao.countTelegramOnlySongs()
+
+    private fun inTelegramFolder(path: String): Boolean = runCatching {
+        File(path).canonicalPath.startsWith(File(appContext.filesDir, "tdlib").canonicalPath + File.separator)
+    }.getOrDefault(false)
+
+    /** Before a Log Out deletes Telegram's folder: downloads kept in it move out, so they stay. */
+    suspend fun moveDownloadsOutOfTelegram() = withContext(Dispatchers.IO) {
+        val folder = File(appContext.filesDir, "flac_downloads").apply { mkdirs() }
+        val moved = HashMap<String, File>()
+        for (song in songDao.getTelegramSongsWithFile()) {
+            val path = song.localFilePath ?: continue
+            if (!song.isExplicitDownload || !inTelegramFolder(path)) continue
+            val from = File(path)
+            val to = File(folder, "${song.telegramMessageId}-${java.util.UUID.randomUUID()}.${from.extension.ifBlank { "mp3" }}")
+            runCatching {
+                // The same file can be in the library twice (sent in two chats): each gets its own.
+                val before = moved[path]
+                if (before != null) before.copyTo(to) else if (!from.renameTo(to)) from.copyTo(to)
+                songDao.setLocalFilePath(song.telegramMessageId, to.absolutePath)
+                moved[path] = to
+            }.onFailure { Log.w("MusicRepository", "Couldn't keep the download of ${song.telegramMessageId}: ${it.message}") }
+        }
+    }
+
+    /** After a Log Out: what was only streamed is no longer on the phone, and Telegram's file
+     * numbers count for that session only, so a new sign-in asks for them again. */
+    suspend fun forgetTelegramSession() = withContext(Dispatchers.IO) {
+        verifiedFreshFileIdThisRun.clear()
+        val gone = songDao.getTelegramSongsWithFile().filter { song ->
+            song.localFilePath?.let { inTelegramFolder(it) && !File(it).exists() } == true
+        }
+        database.withTransaction { gone.forEach { songDao.setLocalFilePath(it.telegramMessageId, null) } }
+        cacheChanged()
+    }
+
+    /** Takes the songs that play from Telegram out of the library and its playlists, except the
+     * downloaded ones. Returns their ids. */
+    suspend fun removeTelegramSongs(): Set<Long> = withContext(Dispatchers.IO) {
+        val songs = songDao.getTelegramOnlySongs().filterNot { it.isExplicitDownload && it.localFilePath != null }
+        val ids = songs.mapTo(HashSet()) { it.telegramMessageId }
+        if (ids.isEmpty()) return@withContext ids
+        database.withTransaction {
+            for (id in ids) {
+                songDao.delete(id)
+                playlistDao.removeEntriesForSong(id)
+                playlistDao.clearCoverSong(id)
+            }
+        }
+        settingsStore.keepBothSongIds = settingsStore.keepBothSongIds - ids
+        originalArt.edit().apply { ids.forEach { remove(it.toString()) } }.apply()
+        songs.forEach { song -> song.localFilePath?.takeIf { it != song.exportedFileUri }?.let(::releaseLocalFile) }
+        ids.forEach { songRemoved.emit(it) }
+        cacheChanged()
+        ids
+    }
+
     /** A song gone from the library no longer needs its "keep both copies" mark. */
     private fun forgetKeepBoth(id: Long) {
         val keepBoth = settingsStore.keepBothSongIds

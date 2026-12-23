@@ -70,6 +70,15 @@ class PlaybackQueue {
 
     class Snapshot(val originalSongIds: List<Long>, val base: List<Long>, val baseIndex: Int, val nextInQueue: List<Long>, val sourceIds: List<Long>)
 
+    /** Takes [ids] out of the queue. When the playing one is among them nothing is left of it. */
+    fun removeAll(ids: Set<Long>) {
+        if (currentSongId().let { it == null || it in ids }) { clear(); return }
+        baseIndex -= base.take(baseIndex).count { it in ids }
+        base.removeAll(ids)
+        originalSongIds.removeAll(ids)
+        nextInQueue.removeAll(ids)
+    }
+
     fun nextInQueueIds(): List<Long> = nextInQueue.toList()
 
     fun upNextIds(): List<Long> =

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -70,6 +71,8 @@ internal class AlertAction(
     val destructive: Boolean = false,
     val enabled: Boolean = true,
     val loading: Boolean = false,
+    /** What the choice does, a line each, under its name. */
+    val detail: String? = null,
     val onClick: () -> Unit
 )
 
@@ -83,6 +86,7 @@ internal fun AppAlert(
     onDismiss: () -> Unit,
     actions: List<AlertAction>,
     message: String? = null,
+    width: Dp = 290.dp,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     // Drawn in the app's own window: a window of its own cost a stutter on every open and close.
@@ -90,7 +94,7 @@ internal fun AppAlert(
         AlertLayer(onDismiss) {
         Column(
             Modifier
-                .width(290.dp)
+                .width(width)
                 .clip(RoundedCornerShape(14.dp))
                 .background(AlertColor)
         ) {
@@ -182,6 +186,19 @@ private fun AlertLayer(onDismiss: () -> Unit, card: @Composable () -> Unit) {
 @Composable
 private fun AlertButton(action: AlertAction, modifier: Modifier) {
     val color = if (action.destructive) DestructiveRed else AppAccent
+    if (action.detail != null) {
+        Column(
+            modifier
+                .clickable(enabled = action.enabled && !LocalLayerLeaving.current, onClick = action.onClick)
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(action.label, color = color, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text(action.detail, color = ink.copy(alpha = 0.7f), fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+        }
+        return
+    }
     Box(
         modifier
             .height(46.dp)
