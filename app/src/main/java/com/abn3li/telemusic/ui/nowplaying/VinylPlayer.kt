@@ -529,7 +529,7 @@ private fun VinylTimes(
     progress: State<PlaybackProgress>,
     scrubMs: State<Long>,
     qualityStatus: @Composable () -> Unit
-) {
+) = LeftToRight {
     val held = scrubMs.value
     val p = progress.value
     val durationMs = p.durationMs.coerceAtLeast(1L)

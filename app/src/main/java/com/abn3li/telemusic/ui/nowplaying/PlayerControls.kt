@@ -58,6 +58,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -83,6 +84,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +97,12 @@ import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 
 enum class PlayerPage { ARTWORK, LYRICS, QUEUE }
+
+/** Playback runs left to right in every language: the bar fills that way, so its times, the volume
+ * and Previous / Next go with it. */
+@Composable
+internal fun LeftToRight(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
 
 /**
  * Thin, thumbless track that thickens while touched. [value] and the callbacks are fractions in
@@ -286,7 +294,7 @@ internal fun PlayerControls(
     val timesHeight = remember { intArrayOf(0) }
     val lastRowHeight = remember { intArrayOf(0) }
 
-    Layout(
+    LeftToRight { Layout(
         content = {
             PlayerScrubber(
                 viewModel = viewModel, active = visualsActive, onInteraction = onInteraction,
@@ -319,7 +327,6 @@ internal fun PlayerControls(
         modifier = modifier
     ) { measurables, constraints ->
         val width = constraints.maxWidth
-        val rtl = layoutDirection == LayoutDirection.Rtl
         // The cover page's last row: three equal columns, 8 dp in from the sides, under Previous,
         // Play and Next.
         val columnsInset = 8.dp.roundToPx()
@@ -360,13 +367,12 @@ internal fun PlayerControls(
             volume?.place(0, fullTop + volumeTop)
             output?.place((width - output.width) / 2, fullTop + lastRowY - output.height / 2)
 
-            // Centres, from the side the row starts at: on the cover page, then in the one row.
+            // Centres: on the cover page, then in the one row.
             fun move(part: ControlPart, fullX: Int, fullY: Int, rowX: Int, small: Float) {
                 val button = parts.getValue(part)
-                val x = if (rtl) width - fullX else fullX
-                val dx = (if (rtl) width - rowX else rowX) - x
+                val dx = rowX - fullX
                 val dy = (rowTop + rowY) - (fullTop + fullY)
-                button.placeWithLayer(x - button.width / 2, fullTop + fullY - button.height / 2) {
+                button.placeWithLayer(fullX - button.width / 2, fullTop + fullY - button.height / 2) {
                     val t = shrink.value
                     translationX = dx * t
                     translationY = dy * t
@@ -386,7 +392,7 @@ internal fun PlayerControls(
             move(ControlPart.LYRICS, side, lastRowY, rowSide, small = 1f)
             move(ControlPart.QUEUE, width - side, lastRowY, width - rowSide, small = 1f)
         }
-    }
+    } }
 }
 
 @Composable
@@ -495,7 +501,7 @@ internal fun PlayerBottomRow(
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
     modifier: Modifier = Modifier
-) {
+) = LeftToRight {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BottomRowButton(
             icon = PlayerIcons.Lyrics,
