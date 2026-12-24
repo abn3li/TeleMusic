@@ -250,11 +250,11 @@ internal class FlacUpgradeController(
         // Then the addons, in the user's order, for the kinds of songs chosen in Settings > Addons;
         // Soulseek is asked only when none has the song.
         val addonsHere = addonsOn && (if (youtube) app.addons.upgradeYouTube.value else app.addons.upgradeTelegram.value)
-        addonsWaitForWifi = false
+        addonsHeldBack = false
         if (addonsHere && !librarySong.isExplicitDownload && tryAddons(item, librarySong)) return
         if (!soulseekOn) {
             skip(item, if (com.abn3li.telemusic.data.settings.OfflineMode.on) "Offline Mode is on."
-                else if (addonsHere && addonsWaitForWifi) "On mobile data: addon copies download on Wi-Fi."
+                else if (addonsHere && addonsHeldBack) "Data Saver is on: better copies download on Wi-Fi."
                 else if (addonsHere) "None of your addons has this song."
                 else if (addonsOn) "Addons don't look for better copies of ${if (youtube) "YouTube" else "Telegram"} songs."
                 else "Automatic upgrade is off.")
@@ -357,12 +357,8 @@ internal class FlacUpgradeController(
         }
     }
 
-    // The last song's addon copy wasn't looked for because the phone is on mobile data.
-    private var addonsWaitForWifi = false
-
-    private fun onMeteredNetwork(): Boolean = runCatching {
-        app.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
-    }.getOrDefault(false)
+    // The last song's addon copy wasn't looked for because of Data Saver or Offline Mode.
+    private var addonsHeldBack = false
 
     /** Asks the addons for this recording and switches to the first copy found. True when it switched. */
     private suspend fun tryAddons(item: MediaItem, song: com.abn3li.telemusic.data.local.SongEntity): Boolean {
@@ -372,9 +368,9 @@ internal class FlacUpgradeController(
         // Clear Cache leaves the copy this song uses alone, while it downloads or plays.
         fun release() { if (app.addons.copies.inUse == item.mediaId) app.addons.copies.inUse = null }
         if (saved != null) app.addons.copies.inUse = item.mediaId
-        // A new copy (tens of MB) is only downloaded on Wi-Fi; on mobile data the song plays as it is.
-        addonsWaitForWifi = saved == null && (com.abn3li.telemusic.data.settings.OfflineMode.on || onMeteredNetwork() || com.abn3li.telemusic.data.settings.DataSaver.active())
-        if (addonsWaitForWifi) return false
+        // A new copy is tens of MB: with Data Saver on mobile data, or offline, the song plays as it is.
+        addonsHeldBack = saved == null && (com.abn3li.telemusic.data.settings.OfflineMode.on || com.abn3li.telemusic.data.settings.DataSaver.active())
+        if (addonsHeldBack) return false
         val (file, info) = if (saved != null) saved.file to saved.info else {
             store.status(item.mediaId, FlacUpgradeStage.SEARCHING, "Looking for this song in your addons.")
             val isrc = if (app.addons.wantsIsrc()) app.musicRepository.isrcOf(song) else song.isrc
