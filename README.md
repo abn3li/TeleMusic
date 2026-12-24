@@ -14,23 +14,59 @@
 ---
 
 <p align="center">
-  <img src="assets/screenshot-showcase-2.3.png" alt="TeleMusic Home, Library, Now Playing and Lyrics with Thunder" width="100%">
+  <img src="assets/screenshot-showcase-3.4.png" alt="TeleMusic Home, Library, Classic Player, Vinyl Player and Lyrics" width="100%">
 </p>
 
 ---
 
 ## ✨ Features
 
-- **Telegram library** — sync music from your channels and chats.
-- **YouTube Music** — sign in for your personalized Home feed; search, discover, stream and download songs.
-- **Spotify & local imports** — import playlists, albums or audio files from your phone.
-- **Personal Home** — Continue Listening, Recently Played, mixes and community playlists. Settings → Home Feeds lets you enable the Telegram/library and YouTube feeds independently.
-- **Organised library** — songs, albums, artists and playlists, with automatic metadata and artwork.
-- **Offline listening** — download favourites and manage your streaming cache.
-- **Synced lyrics** — follow lyrics line by line or word by word when available.
-- **Now Playing** — full-cover artwork, animated backgrounds and an expandable mini player.
-- **Dark & light themes** — choose Dark, Light or follow your system.
-- **Playback controls** — background playback, home-screen widgets, Bluetooth and Android Auto.
+### Your music
+- **Telegram** — sync songs from your channels, groups, chats and Saved Messages, or open a chat and pick only the ones you want.
+- **YouTube Music** — sign in for your own Home feed, mixes and moods. Search, stream and download songs, albums and playlists.
+- **Two-way sync** — likes, playlists, albums and followed artists stay in step with your YouTube account. You choose what syncs.
+- **Spotify** — import your playlists and albums.
+- **Local files** — import the audio files already on your phone.
+
+### Player
+- **Classic** — full-width artwork, animated covers and a moving background in the cover's colours.
+- **Vinyl** — the song plays on a spinning record with a moving tonearm. Turn the record with your finger to seek.
+- **Queue** — reorder it, swipe a song to play it next, or pick from You Might Like.
+- **Sleep timer**, song info, and a mini player that opens into the full player.
+
+### Lyrics
+- **Synced lyrics** — line by line, or word by word when available.
+- **Seven lyrics sources**, with timing you can adjust for each song.
+- **Translation**, right-to-left Arabic, and cards to share your favourite lines.
+
+### Sound
+- **Lossless** — FLAC and ALAC playback, and automatic lossless upgrades through Addons.
+- **Bit-perfect** output for USB DACs, and Signal Path to show what happens to the sound.
+- **Equalizer** — ten bands with ready-made sounds. Each output keeps its own.
+- **Crossfade** from 1 to 12 seconds, and **Volume Normalization**.
+
+### Library
+- **One list** for playlists, artists and albums, as a list or a grid, with filters and pins.
+- **Edit Info** — change a song's title, artist, album and cover.
+- **Find Artwork** — covers from iTunes, Deezer and YouTube Music, or your own picture.
+- **Select several songs** to play, download, like or add to a playlist.
+- **Backup** — save your songs, playlists, covers and lyrics to Telegram and restore them any time.
+
+### Offline and data
+- **Downloads** — keep songs on your phone, in a folder you choose, and share them as files.
+- **Offline Mode** — uses no internet and plays only what's on your phone.
+- **Data Saver** — plays the smallest YouTube format on mobile data.
+- **Storage** — set a limit for the streaming cache and clear it when you like.
+
+### Around your phone
+- **Android Auto** with voice, Bluetooth and lock screen controls.
+- **Home-screen widgets** in three sizes.
+- **Dark, Light or System** theme, eight app icons, and the app's font or your phone's.
+- **Connection** — choose the DNS, or use a proxy for Telegram.
+
+<p align="center">
+  <img src="assets/screenshot-showcase-3.4-settings.png" alt="Player styles, Equalizer, Audio Quality, Data Saver and Offline Mode" width="100%">
+</p>
 
 ---
 
@@ -51,18 +87,21 @@
 
 ## 🚀 Getting Started
 
-1. Get a free `api_id`/`api_hash` from [my.telegram.org](https://my.telegram.org) → API Development Tools
-2. Clone and open in Android Studio, let Gradle sync, then run
-3. Open Settings → Accounts → Telegram, enter your credentials, sign in, and pick the channel to sync.
-4. YouTube Music and Spotify sign in from the same Accounts card. Favorites remain local to TeleMusic.
+**Install:** download the APK from [Releases](https://github.com/abn3li/TeleMusic/releases/latest). Requires Android 8.0 or newer.
 
-Requires Android 8.0 (API 26) or newer.
+**Telegram:** get a free `api_id` and `api_hash` from [my.telegram.org](https://my.telegram.org) → API Development Tools. In the app, open Settings → Telegram, enter them, sign in and pick what to sync.
+
+**YouTube Music and Spotify:** sign in from the same Accounts card in Settings. Both are optional.
+
+**Build it yourself:** see [BUILDING.md](BUILDING.md).
 
 ---
-community support 
-https://t.me/telemusicco
----
 
+## 💬 Community
+
+Questions and support: [t.me/telemusicco](https://t.me/telemusicco)
+
+---
 
 ## 📄 License
 
